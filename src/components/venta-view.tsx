@@ -163,7 +163,7 @@ export function VentaView() {
     <div className="flex flex-col gap-4">
       {!shift && (
         <Alert>
-          No hay turno abierto. <Link href="/configuracion" className="font-semibold text-pos-ink underline">Abre un turno</Link> para registrar ventas.
+          No hay turno abierto. <Link href="/ajustes" className="font-semibold text-pos-ink underline">Abre un turno</Link> para registrar ventas.
         </Alert>
       )}
 
@@ -211,8 +211,8 @@ export function VentaView() {
                 {catalog.length === 0 ? (
                   <>
                     Todavía no hay productos.{" "}
-                    <Link href="/configuracion" className="font-semibold text-pos-ink underline">
-                      Créalos en CONFIGURACIÓN
+                    <Link href="/ajustes" className="font-semibold text-pos-ink underline">
+                      Créalos en AJUSTES
                     </Link>
                     .
                   </>

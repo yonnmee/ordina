@@ -1,0 +1,74 @@
+import { requireAdmin } from "@/lib/auth";
+import { getDb, withTransaction } from "@/lib/db";
+import { handleError, HttpError, readJson, text } from "@/lib/http";
+import { isCents } from "@/lib/money";
+import { listOrders, resolveLines } from "@/lib/orders";
+
+/** Pedidos recientes, con los activos primero. */
+export async function GET(request: Request) {
+  const denied = requireAdmin(request);
+  if (denied) return denied;
+  try {
+    return Response.json({ orders: await listOrders(await getDb()) });
+  } catch (error) {
+    return handleError(error, "GET /api/orders");
+  }
+}
+
+/**
+ * Crea un pedido en estado 'pending' (pedido + líneas en una transacción).
+ * Cuerpo: { channel, customer_name, customer_phone?, scheduled_for? (ISO), deposit_cents?, notes?,
+ *           items: [{ catalog_item_id, quantity } | { catalog_item_id: null, item_name, unit_price_cents, quantity }] }
+ * No registra dinero: el cobro se registra una sola vez, como venta, al entregar.
+ */
+export async function POST(request: Request) {
+  const denied = requireAdmin(request);
+  if (denied) return denied;
+  try {
+    const body = await readJson(request);
+    const channel = body.channel;
+    if (channel !== "counter" && channel !== "whatsapp") throw new HttpError(400, "Elige el canal del pedido.");
+    const customerName = text(body.customer_name, "el nombre del cliente", { max: 120 })!;
+    const phone = text(body.customer_phone, "el teléfono", { max: 30, required: false });
+    if (phone && !/^[0-9+\-\s().]{7,30}$/.test(phone)) throw new HttpError(400, "El teléfono no es válido.");
+    const notes = text(body.notes, "la nota", { max: 1000, required: false });
+
+    let scheduledFor: Date | null = null;
+    if (body.scheduled_for !== undefined && body.scheduled_for !== null && body.scheduled_for !== "") {
+      if (typeof body.scheduled_for !== "string") throw new HttpError(400, "La fecha de entrega no es válida.");
+      const date = new Date(body.scheduled_for);
+      if (Number.isNaN(date.getTime())) throw new HttpError(400, "La fecha de entrega no es válida.");
+      if (date.getTime() < Date.now() - 24 * 60 * 60 * 1000) throw new HttpError(400, "La fecha de entrega ya pasó.");
+      scheduledFor = date;
+    }
+
+    const deposit = body.deposit_cents ?? 0;
+    if (!isCents(deposit)) throw new HttpError(400, "El abono no es válido.");
+
+    const id = await withTransaction(async (conn) => {
+      const lines = await resolveLines(conn, body.items, { maxName: 120 });
+      const total = lines.reduce((sum, l) => sum + l.unit_price_cents * l.quantity, 0);
+      if (!(total > 0)) throw new HttpError(400, "El total del pedido debe ser mayor que cero.");
+      if (!Number.isSafeInteger(total) || total > 2_000_000_000) throw new HttpError(400, "El total es demasiado alto.");
+      if (deposit > total) throw new HttpError(400, "El abono no puede ser mayor que el total.");
+
+      const orderId = crypto.randomUUID();
+      await conn.query(
+        `INSERT INTO orders (id, channel, customer_name, customer_phone, scheduled_for, status, total_cents, deposit_cents, notes)
+         VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
+        [orderId, channel, customerName, phone, scheduledFor, total, deposit, notes],
+      );
+      for (const l of lines) {
+        await conn.query(
+          `INSERT INTO order_items (id, order_id, catalog_item_id, item_name, qty, unit_price_cents)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          [crypto.randomUUID(), orderId, l.catalog_item_id, l.item_name, l.quantity, l.unit_price_cents],
+        );
+      }
+      return orderId;
+    });
+    return Response.json({ id }, { status: 201 });
+  } catch (error) {
+    return handleError(error, "POST /api/orders");
+  }
+}

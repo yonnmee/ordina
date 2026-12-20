@@ -102,7 +102,7 @@ export function CategoryDialog({
   );
 }
 
-/** Tarjeta para administrar categorías en CONFIGURACIÓN. */
+/** Tarjeta para administrar categorías en AJUSTES. */
 export function CategoryManager({ kind, onChanged, version = 0 }: { kind: CategoryKind; onChanged?: () => void; version?: number }) {
   const { categories, error, reload } = useCategories(kind);
   useEffect(() => {

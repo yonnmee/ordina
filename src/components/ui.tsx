@@ -186,11 +186,13 @@ export function Modal({
   title,
   onClose,
   children,
+  size = "md",
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
+  size?: "md" | "lg";
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -209,7 +211,7 @@ export function Modal({
       onCancel={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="m-auto w-[min(92vw,420px)] rounded-2xl border border-pos-slate/25 bg-pos-card p-0 text-pos-ink backdrop:bg-pos-header/50"
+      className={cx("m-auto max-h-[92dvh] rounded-2xl border border-pos-slate/25 bg-pos-card p-0 text-pos-ink backdrop:bg-pos-header/50 overflow-y-auto", size === "lg" ? "w-[min(94vw,720px)]" : "w-[min(92vw,420px)]")}
     >
       {open && (
         <div className="p-5">

@@ -110,6 +110,9 @@ export function describeServerError(error: unknown): string {
     return "La base de datos exige conexión segura (TLS). Revisa DATABASE_URL.";
   }
   if (CONNECTION_CODES.has(code)) return `No se pudo conectar a la base de datos (${code}). Revisa DATABASE_URL.`;
+  if (code === "ER_NO_SUCH_TABLE" && /\b(orders|order_items|inventory_items|inventory_movements)\b/.test(message)) {
+    return "Faltan las tablas de pedidos e inventario. Corre db/migrations/002_orders_inventory.sql en la base de datos.";
+  }
   if (code === "ER_NO_SUCH_TABLE") return "Faltan tablas en la base de datos. Revisa que DATABASE_URL apunte a la base correcta.";
   if (e?.errno === 8200 || /unsupported modify column/i.test(message)) {
     return "TiDB no aceptó un cambio de tabla (errno 8200). Revisa los logs de Vercel.";

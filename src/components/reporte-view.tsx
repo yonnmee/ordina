@@ -119,7 +119,7 @@ export function ReporteView() {
       {error && <Alert tone="error">{error}</Alert>}
       {!loading && !report && !error && (
         <Card>
-          <Empty>Todavía no hay turnos. Abre el primero en CONFIGURACIÓN.</Empty>
+          <Empty>Todavía no hay turnos. Abre el primero en AJUSTES.</Empty>
         </Card>
       )}
 

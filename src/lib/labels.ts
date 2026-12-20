@@ -20,3 +20,39 @@ export function categoryLabel(category: string): string {
   const clean = category.trim();
   return clean ? clean.charAt(0).toUpperCase() + clean.slice(1) : clean;
 }
+
+export const ORDER_STATUSES = ["pending", "preparing", "ready", "delivered", "cancelled"] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
+  pending: "Pendiente",
+  preparing: "Preparando",
+  ready: "Listo",
+  delivered: "Entregado",
+  cancelled: "Cancelado",
+};
+/** Siguiente paso de cada estado activo (pending → preparing → ready → delivered). */
+export const NEXT_ORDER_STATUS: Partial<Record<OrderStatus, OrderStatus>> = {
+  pending: "preparing",
+  preparing: "ready",
+  ready: "delivered",
+};
+export const NEXT_ORDER_ACTION: Partial<Record<OrderStatus, string>> = {
+  pending: "Preparar",
+  preparing: "Marcar listo",
+  ready: "Entregar",
+};
+export const ACTIVE_ORDER_STATUSES: OrderStatus[] = ["pending", "preparing", "ready"];
+
+export const MOVEMENT_TYPES = ["purchase", "sale", "waste", "adjustment"] as const;
+export type MovementType = (typeof MOVEMENT_TYPES)[number];
+export const MOVEMENT_LABEL: Record<MovementType, string> = {
+  purchase: "Entrada",
+  sale: "Venta",
+  waste: "Salida",
+  adjustment: "Conteo físico",
+};
+
+const UNIT_LABEL: Record<string, string> = { unit: "unid.", l: "L", lb: "lb", kg: "kg", g: "g", ml: "ml", oz: "oz" };
+export function unitLabel(unit: string): string {
+  return UNIT_LABEL[unit.trim().toLowerCase()] ?? unit;
+}

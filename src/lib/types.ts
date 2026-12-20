@@ -1,4 +1,4 @@
-import type { Channel, PaymentSource } from "./labels";
+import type { Channel, MovementType, OrderStatus, PaymentSource } from "./labels";
 
 export type CategoryKind = "product" | "expense";
 
@@ -97,4 +97,52 @@ export type Report = {
   by_category: { category: string; category_name: string; payment_source: PaymentSource; count: number; total_cents: number }[];
   top_products: { item_name: string; units: number; total_cents: number }[];
   hourly: { hour: number; sales_cents: number; expenses_cents: number }[];
+};
+
+export type OrderItem = {
+  id: string;
+  catalog_item_id: string | null;
+  item_name: string;
+  qty: number;
+  unit_price_cents: number;
+};
+
+export type Order = {
+  id: string;
+  channel: Channel;
+  customer_name: string;
+  customer_phone: string | null;
+  scheduled_for: string | null;
+  status: OrderStatus;
+  total_cents: number;
+  deposit_cents: number;
+  sale_id: string | null;
+  /** Estado de la venta vinculada (si la hay): 'paid' o 'voided'. */
+  sale_status: "paid" | "voided" | null;
+  notes: string | null;
+  created_at: string;
+  items: OrderItem[];
+};
+
+/** Cantidades en centésimas (DECIMAL(10,2) × 100). */
+export type InventoryItem = {
+  id: string;
+  name: string;
+  unit: string;
+  stock_qty: number;
+  min_stock_qty: number;
+  status: "active" | "inactive";
+  updated_at: string;
+};
+
+export type InventoryMovement = {
+  id: string;
+  inventory_item_id: string;
+  item_name: string;
+  unit: string;
+  movement_type: MovementType;
+  qty_delta: number;
+  unit_cost_cents: number | null;
+  notes: string | null;
+  created_at: string;
 };

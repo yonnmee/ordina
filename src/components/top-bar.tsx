@@ -31,7 +31,7 @@ export function TopBar() {
 
       <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">
         <Link
-          href="/configuracion"
+          href="/ajustes"
           title="Turno activo"
           className="flex min-w-0 items-center gap-2 rounded-xl border border-white/20 px-2.5 py-1.5 text-xs text-white transition-colors hover:border-pos-ice sm:px-3"
         >

@@ -88,7 +88,7 @@ export function GastosView() {
     <div className="flex flex-col gap-4">
       {!shift && (
         <Alert>
-          No hay turno abierto. <Link href="/configuracion" className="font-semibold text-pos-ink underline">Abre un turno</Link> para registrar gastos.
+          No hay turno abierto. <Link href="/ajustes" className="font-semibold text-pos-ink underline">Abre un turno</Link> para registrar gastos.
         </Alert>
       )}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_380px]">

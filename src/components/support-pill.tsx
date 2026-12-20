@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 const TIPS = [
-  ["Abrir turno", "CONFIGURACIÓN → escribe quién abre y el fondo inicial."],
+  ["Abrir turno", "AJUSTES → escribe quién abre y el fondo inicial."],
   ["Registrar venta", "VENTA → toca los productos, elige canal y pago, y confirma."],
   ["Anular", "Ventas y gastos no se borran: se anulan con un motivo."],
   ["Cerrar el día", "REPORTE → cuenta el efectivo, escríbelo y confirma el cierre."],

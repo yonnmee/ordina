@@ -1,0 +1,800 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { api } from "@/lib/client";
+import {
+  ACTIVE_ORDER_STATUSES,
+  CHANNEL_LABEL,
+  NEXT_ORDER_ACTION,
+  NEXT_ORDER_STATUS,
+  ORDER_STATUS_LABEL,
+  type Channel,
+  type OrderStatus,
+} from "@/lib/labels";
+import { formatRD, parseRdToCents } from "@/lib/money";
+import { formatDateTime, formatTime } from "@/lib/time";
+import type { CatalogItem, Order } from "@/lib/types";
+import { useShift } from "./shift-context";
+import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, Modal, MoneyInput, Segmented, Textarea, useToast } from "./ui";
+
+type StatusFilter = "active" | OrderStatus | "all";
+type ChannelFilter = "all" | Channel;
+
+const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
+  { value: "active", label: "Activos" },
+  { value: "pending", label: "Pendientes" },
+  { value: "preparing", label: "Preparando" },
+  { value: "ready", label: "Listos" },
+  { value: "delivered", label: "Entregados" },
+  { value: "cancelled", label: "Cancelados" },
+  { value: "all", label: "Todos" },
+];
+
+function matchesStatus(order: Order, filter: StatusFilter) {
+  if (filter === "all") return true;
+  if (filter === "active") return ACTIVE_ORDER_STATUSES.includes(order.status);
+  return order.status === filter;
+}
+
+function itemsSummary(order: Order) {
+  return order.items.map((i) => `${i.qty}× ${i.item_name}`).join(" · ");
+}
+
+export function StatusPill({ status }: { status: OrderStatus }) {
+  return (
+    <span
+      className={cx(
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap",
+        status === "ready" && "border border-pos-header bg-pos-ice text-pos-ink",
+        status === "delivered" && "bg-pos-header text-white",
+        status === "cancelled" && "border border-pos-slate/30 text-pos-slate line-through decoration-pos-slate/60",
+        (status === "pending" || status === "preparing") && "bg-pos-bg text-pos-ink",
+      )}
+    >
+      <span
+        aria-hidden
+        className={cx(
+          "h-1.5 w-1.5 rounded-full",
+          status === "pending" && "border border-pos-slate",
+          status === "preparing" && "bg-pos-slate",
+          status === "ready" && "bg-pos-header",
+          status === "delivered" && "bg-pos-ice",
+          status === "cancelled" && "bg-pos-slate/40",
+        )}
+      />
+      {ORDER_STATUS_LABEL[status]}
+    </span>
+  );
+}
+
+export function PedidosView() {
+  const { shift, refresh: refreshShift } = useShift();
+  const toast = useToast();
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [status, setStatus] = useState<StatusFilter>("active");
+  const [channel, setChannel] = useState<ChannelFilter>("all");
+  const [search, setSearch] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [rowError, setRowError] = useState<string | null>(null);
+
+  const [creating, setCreating] = useState(false);
+  const [delivering, setDelivering] = useState<Order | null>(null);
+  const [cancelling, setCancelling] = useState<Order | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const d = await api<{ orders: Order[] }>("/api/orders");
+      setOrders(d.orders);
+      setLoadError(null);
+    } catch (e) {
+      setLoadError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const byChannel = useMemo(() => orders.filter((o) => channel === "all" || o.channel === channel), [orders, channel]);
+  const counts = useMemo(() => {
+    const map = new Map<StatusFilter, number>();
+    for (const f of STATUS_FILTERS) map.set(f.value, byChannel.filter((o) => matchesStatus(o, f.value)).length);
+    return map;
+  }, [byChannel]);
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return byChannel.filter(
+      (o) =>
+        matchesStatus(o, status) &&
+        (!q ||
+          o.customer_name.toLowerCase().includes(q) ||
+          (o.customer_phone ?? "").includes(q) ||
+          o.items.some((i) => i.item_name.toLowerCase().includes(q))),
+    );
+  }, [byChannel, status, search]);
+
+  const active = byChannel.filter((o) => ACTIVE_ORDER_STATUSES.includes(o.status));
+  const ready = active.filter((o) => o.status === "ready");
+  const pendingCents = active.reduce((s, o) => s + o.total_cents - o.deposit_cents, 0);
+
+  async function advance(order: Order) {
+    const next = NEXT_ORDER_STATUS[order.status];
+    if (!next) return;
+    if (next === "delivered") return setDelivering(order);
+    setBusyId(order.id);
+    setRowError(null);
+    try {
+      await api(`/api/orders/${order.id}/status`, { body: { from: order.status, to: next } });
+      toast.show(`${order.customer_name}: ${ORDER_STATUS_LABEL[next]}`);
+      await load();
+    } catch (e) {
+      setRowError((e as Error).message);
+      await load();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {!shift && (
+        <Alert>
+          Sin turno abierto puedes crear y preparar pedidos, pero para entregarlos y cobrarlos{" "}
+          <Link href="/ajustes" className="font-semibold text-pos-ink underline">
+            abre un turno
+          </Link>
+          .
+        </Alert>
+      )}
+
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+        <div className="relative flex-1">
+          <svg viewBox="0 0 24 24" className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-pos-slate" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" strokeLinecap="round" />
+          </svg>
+          <Input aria-label="Buscar pedidos" placeholder="Buscar por cliente, teléfono o producto" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
+        </div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="sm:w-72">
+            <Segmented<ChannelFilter>
+              label="Filtrar por canal"
+              value={channel}
+              onChange={setChannel}
+              options={[
+                { value: "all", label: "Todos" },
+                { value: "counter", label: CHANNEL_LABEL.counter },
+                { value: "whatsapp", label: CHANNEL_LABEL.whatsapp },
+              ]}
+            />
+          </div>
+          <Button variant="primary" onClick={() => setCreating(true)} className="whitespace-nowrap">
+            + Nuevo pedido
+          </Button>
+        </div>
+      </div>
+
+      <div role="radiogroup" aria-label="Filtrar por estado" className="flex flex-wrap gap-2">
+        {STATUS_FILTERS.map((f) => {
+          const on = f.value === status;
+          return (
+            <button
+              key={f.value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => setStatus(f.value)}
+              className={cx(
+                "inline-flex h-8 items-center gap-2 rounded-full border px-3.5 text-xs font-medium transition-colors",
+                on ? "border-pos-header bg-pos-header text-white" : "border-pos-slate/25 bg-pos-card text-pos-ink hover:border-pos-header",
+              )}
+            >
+              {f.label}
+              <span className={cx("rounded-full px-1.5 text-[11px] tabular-nums", on ? "bg-pos-ice text-pos-ink" : "bg-pos-bg text-pos-slate")}>
+                {counts.get(f.value) ?? 0}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Kpi label="Pedidos activos" value={String(active.length)} sub="Pendientes, preparando y listos" />
+        <Kpi label="Listos para entregar" value={String(ready.length)} />
+        <Kpi label="Por cobrar en pedidos activos" value={formatRD(pendingCents)} sub="Total menos abonos" />
+      </div>
+
+      <Card className="min-w-0">
+        <CardTitle
+          action={
+            <Button size="sm" variant="ghost" onClick={() => load()}>
+              Actualizar
+            </Button>
+          }
+        >
+          Pedidos
+        </CardTitle>
+        {rowError && (
+          <div className="px-5 pt-4">
+            <Alert tone="error">{rowError}</Alert>
+          </div>
+        )}
+        {loadError ? (
+          <div className="flex flex-col items-start gap-3 p-5">
+            <Alert tone="error">{loadError}</Alert>
+            <Button size="sm" onClick={() => load()}>
+              Reintentar
+            </Button>
+          </div>
+        ) : loading ? (
+          <Empty>Cargando pedidos…</Empty>
+        ) : visible.length === 0 ? (
+          <Empty>{orders.length ? "Ningún pedido coincide con los filtros." : "Todavía no hay pedidos. Crea el primero con + Nuevo pedido."}</Empty>
+        ) : (
+          <>
+          <ul className="divide-y divide-pos-slate/10 lg:hidden">
+            {visible.map((o) => {
+              const next = NEXT_ORDER_STATUS[o.status];
+              const closed = o.status === "delivered" || o.status === "cancelled";
+              return (
+                <li key={o.id} className={cx("flex flex-col gap-2.5 px-4 py-3.5", closed && "text-pos-slate")}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-pos-ink">{o.customer_name}</p>
+                      <p className="truncate text-xs text-pos-slate">
+                        {CHANNEL_LABEL[o.channel]} · {o.scheduled_for ? formatDateTime(o.scheduled_for) : `Creado ${formatTime(o.created_at)}`}
+                      </p>
+                    </div>
+                    <StatusPill status={o.status} />
+                  </div>
+                  <p className="line-clamp-2 text-sm">{itemsSummary(o)}</p>
+                  {o.notes && <p className="line-clamp-2 text-xs text-pos-slate">{o.notes}</p>}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="tabular-nums">
+                      <span className={cx("font-semibold text-pos-ink", o.status === "cancelled" && "text-pos-slate line-through")}>{formatRD(o.total_cents)}</span>
+                      {o.deposit_cents > 0 && <span className="ml-2 text-xs text-pos-slate">Abono {formatRD(o.deposit_cents)}</span>}
+                      {o.status === "delivered" && (
+                        <span className="ml-2 text-xs text-pos-slate">
+                          {o.sale_id ? (o.sale_status === "voided" ? "Venta anulada" : "Venta registrada") : "Cobrado aparte"}
+                        </span>
+                      )}
+                    </p>
+                    {!closed && (
+                      <div className="flex gap-1.5">
+                        <Button size="sm" variant="ghost" disabled={busyId === o.id} onClick={() => setCancelling(o)}>
+                          Cancelar
+                        </Button>
+                        {next && (
+                          <Button size="sm" variant={next === "delivered" ? "primary" : "dark"} disabled={busyId === o.id} onClick={() => advance(o)}>
+                            {busyId === o.id ? "Guardando…" : NEXT_ORDER_ACTION[o.status]}
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden overflow-x-auto lg:block">
+            <table className="w-full min-w-[820px] text-sm">
+              <thead>
+                <tr className="text-left text-xs text-pos-slate">
+                  <th className="px-5 py-2.5 font-medium">Cliente</th>
+                  <th className="px-3 py-2.5 font-medium">Canal</th>
+                  <th className="px-3 py-2.5 font-medium">Artículos</th>
+                  <th className="px-3 py-2.5 font-medium">Entrega</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Total (RD$)</th>
+                  <th className="px-3 py-2.5 font-medium">Estado</th>
+                  <th className="px-5 py-2.5" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-pos-slate/10">
+                {visible.map((o) => {
+                  const next = NEXT_ORDER_STATUS[o.status];
+                  const closed = o.status === "delivered" || o.status === "cancelled";
+                  return (
+                    <tr key={o.id} className={closed ? "text-pos-slate" : ""}>
+                      <td className="max-w-[200px] px-5 py-3">
+                        <p className="truncate font-semibold text-pos-ink">{o.customer_name}</p>
+                        <p className="truncate text-xs text-pos-slate">
+                          {o.customer_phone ? `${o.customer_phone} · ` : ""}
+                          {formatTime(o.created_at)}
+                        </p>
+                      </td>
+                      <td className="px-3 py-3 whitespace-nowrap">{CHANNEL_LABEL[o.channel]}</td>
+                      <td className="max-w-[260px] px-3 py-3">
+                        <p className="truncate" title={itemsSummary(o)}>
+                          {itemsSummary(o)}
+                        </p>
+                        {o.notes && (
+                          <p className="truncate text-xs text-pos-slate" title={o.notes}>
+                            {o.notes}
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-xs whitespace-nowrap">{o.scheduled_for ? formatDateTime(o.scheduled_for) : "Lo antes posible"}</td>
+                      <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums">
+                        <p className={cx("font-semibold text-pos-ink", o.status === "cancelled" && "text-pos-slate line-through")}>{formatRD(o.total_cents)}</p>
+                        {o.deposit_cents > 0 && <p className="text-xs text-pos-slate">Abono {formatRD(o.deposit_cents)}</p>}
+                      </td>
+                      <td className="px-3 py-3">
+                        <StatusPill status={o.status} />
+                        {o.status === "delivered" && (
+                          <p className="mt-1 text-[11px] text-pos-slate">
+                            {o.sale_id ? (o.sale_status === "voided" ? "Venta anulada" : "Venta registrada") : "Cobrado aparte"}
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-5 py-3">
+                        {!closed && (
+                          <div className="flex justify-end gap-1.5">
+                            {next && (
+                              <Button
+                                size="sm"
+                                variant={next === "delivered" ? "primary" : "dark"}
+                                disabled={busyId === o.id}
+                                onClick={() => advance(o)}
+                                className="whitespace-nowrap"
+                              >
+                                {busyId === o.id ? "Guardando…" : NEXT_ORDER_ACTION[o.status]}
+                              </Button>
+                            )}
+                            <Button size="sm" variant="ghost" disabled={busyId === o.id} onClick={() => setCancelling(o)}>
+                              Cancelar
+                            </Button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          </>
+        )}
+      </Card>
+
+      <NewOrderDialog
+        open={creating}
+        onClose={() => setCreating(false)}
+        onSaved={async (name, total) => {
+          setCreating(false);
+          toast.show(`Pedido de ${name} creado · ${formatRD(total)}`);
+          setStatus("active");
+          await load();
+        }}
+      />
+      <DeliverDialog
+        order={delivering}
+        hasShift={!!shift}
+        onClose={() => setDelivering(null)}
+        onDone={async (charged) => {
+          const o = delivering!;
+          setDelivering(null);
+          toast.show(charged ? `Entregado y cobrado · ${formatRD(o.total_cents)}` : `Pedido de ${o.customer_name} entregado`);
+          await Promise.all([load(), charged ? refreshShift() : Promise.resolve()]);
+        }}
+        onStale={load}
+      />
+      <CancelDialog
+        order={cancelling}
+        onClose={() => setCancelling(null)}
+        onDone={async () => {
+          const o = cancelling!;
+          setCancelling(null);
+          toast.show(`Pedido de ${o.customer_name} cancelado`);
+          await load();
+        }}
+        onStale={load}
+      />
+      {toast.node}
+    </div>
+  );
+}
+
+/* ---------- Nuevo pedido ---------- */
+
+function NewOrderDialog({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: (name: string, total: number) => Promise<void> }) {
+  const [catalog, setCatalog] = useState<CatalogItem[]>([]);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [channel, setChannel] = useState<Channel>("whatsapp");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [when, setWhen] = useState("");
+  const [deposit, setDeposit] = useState("");
+  const [notes, setNotes] = useState("");
+  const [search, setSearch] = useState("");
+  const [qty, setQty] = useState<Record<string, number>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setChannel("whatsapp");
+    setName("");
+    setPhone("");
+    setWhen("");
+    setDeposit("");
+    setNotes("");
+    setSearch("");
+    setQty({});
+    setError(null);
+    setCatalogLoading(true);
+    api<{ items: CatalogItem[] }>("/api/catalog?active=1")
+      .then((d) => {
+        setCatalog(d.items);
+        setCatalogError(null);
+      })
+      .catch((e) => setCatalogError(e.message))
+      .finally(() => setCatalogLoading(false));
+  }, [open]);
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return catalog.filter((c) => !q || c.name.toLowerCase().includes(q) || c.category_name.toLowerCase().includes(q));
+  }, [catalog, search]);
+  const lines = catalog.filter((c) => (qty[c.id] ?? 0) > 0);
+  const total = lines.reduce((s, c) => s + c.price_cents * qty[c.id], 0);
+  const units = lines.reduce((s, c) => s + qty[c.id], 0);
+
+  function step(id: string, delta: number) {
+    setQty((prev) => {
+      const n = Math.max(0, Math.min(1000, (prev[id] ?? 0) + delta));
+      return { ...prev, [id]: n };
+    });
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (!name.trim()) return setError("Escribe el nombre del cliente.");
+    if (phone.trim() && !/^[0-9+\-\s().]{7,30}$/.test(phone.trim())) return setError("El teléfono no es válido.");
+    if (lines.length === 0) return setError("Agrega al menos un producto.");
+    let depositCents = 0;
+    if (deposit.trim()) {
+      const c = parseRdToCents(deposit);
+      if (c === null) return setError("El abono no es un monto válido (máximo 2 decimales).");
+      if (c > total) return setError("El abono no puede ser mayor que el total.");
+      depositCents = c;
+    }
+    let scheduled: string | null = null;
+    if (when) {
+      const d = new Date(when);
+      if (Number.isNaN(d.getTime())) return setError("La fecha de entrega no es válida.");
+      scheduled = d.toISOString();
+    }
+    setSaving(true);
+    try {
+      await api("/api/orders", {
+        body: {
+          channel,
+          customer_name: name.trim(),
+          customer_phone: phone.trim() || null,
+          scheduled_for: scheduled,
+          deposit_cents: depositCents,
+          notes: notes.trim() || null,
+          items: lines.map((c) => ({ catalog_item_id: c.id, quantity: qty[c.id] })),
+        },
+      });
+      await onSaved(name.trim(), total);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal open={open} title="Nuevo pedido" onClose={onClose} size="lg">
+      <form className="flex flex-col gap-4" onSubmit={submit}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="Canal">
+            {() => (
+              <Segmented<Channel>
+                label="Canal"
+                value={channel}
+                onChange={setChannel}
+                options={[
+                  { value: "whatsapp", label: CHANNEL_LABEL.whatsapp },
+                  { value: "counter", label: CHANNEL_LABEL.counter },
+                ]}
+              />
+            )}
+          </Field>
+          <Field label="Entrega (opcional)">
+            {(id) => <Input id={id} type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />}
+          </Field>
+          <Field label="Cliente">
+            {(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder="Nombre o referencia" autoFocus />}
+          </Field>
+          <Field label="Teléfono (opcional)">
+            {(id) => <Input id={id} type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={30} placeholder="809-000-0000" />}
+          </Field>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs font-medium text-pos-slate">Productos</p>
+            <p className="text-xs text-pos-slate tabular-nums">
+              {units} {units === 1 ? "artículo" : "artículos"}
+            </p>
+          </div>
+          <Input aria-label="Buscar productos" placeholder="Buscar productos" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <div className="max-h-60 overflow-y-auto rounded-xl border border-pos-slate/20">
+            {catalogError ? (
+              <div className="p-3">
+                <Alert tone="error">{catalogError}</Alert>
+              </div>
+            ) : catalogLoading ? (
+              <p className="p-4 text-center text-sm text-pos-slate">Cargando productos…</p>
+            ) : visible.length === 0 ? (
+              <p className="p-4 text-center text-sm text-pos-slate">{catalog.length ? "No hay productos que coincidan." : "No hay productos activos. Créalos en AJUSTES."}</p>
+            ) : (
+              <ul className="divide-y divide-pos-slate/10">
+                {visible.map((c) => {
+                  const n = qty[c.id] ?? 0;
+                  return (
+                    <li key={c.id} className={cx("flex items-center gap-3 px-3 py-2", n > 0 && "bg-pos-bg")}>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{c.name}</p>
+                        <p className="text-xs text-pos-slate tabular-nums">
+                          {c.category_name} · {formatRD(c.price_cents)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          aria-label={`Quitar uno de ${c.name}`}
+                          disabled={n === 0}
+                          onClick={() => step(c.id, -1)}
+                          className="h-8 w-8 rounded-lg border border-pos-slate/30 text-base leading-none text-pos-ink transition-colors hover:border-pos-header disabled:opacity-40"
+                        >
+                          −
+                        </button>
+                        <span className="w-7 text-center text-sm font-semibold tabular-nums" aria-live="polite">
+                          {n}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Agregar uno de ${c.name}`}
+                          onClick={() => step(c.id, 1)}
+                          className="h-8 w-8 rounded-lg border border-pos-header bg-pos-ice text-base leading-none font-semibold text-pos-ink transition-colors hover:bg-pos-ice/80"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="Abono recibido (opcional)" hint="Informativo: el total se cobra una sola vez al entregar.">
+            {(id) => <MoneyInput id={id} value={deposit} onChange={(e) => setDeposit(e.target.value)} />}
+          </Field>
+          <Field label="Nota (opcional)">
+            {(id) => <Textarea id={id} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} placeholder="Dirección, sin cebolla…" />}
+          </Field>
+        </div>
+
+        <div className="flex items-center justify-between rounded-xl bg-pos-bg px-4 py-3">
+          <span className="text-sm font-medium text-pos-slate">Total</span>
+          <span className="text-xl font-semibold tabular-nums">{formatRD(total)}</span>
+        </div>
+
+        {error && <Alert tone="error">{error}</Alert>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Cerrar
+          </Button>
+          <Button type="submit" variant="primary" disabled={saving}>
+            {saving ? "Guardando…" : "Crear pedido"}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/* ---------- Entregar y cobrar ---------- */
+
+type Payment = "cash" | "transfer" | "mixed" | "none";
+
+function DeliverDialog({
+  order,
+  hasShift,
+  onClose,
+  onDone,
+  onStale,
+}: {
+  order: Order | null;
+  hasShift: boolean;
+  onClose: () => void;
+  onDone: (charged: boolean) => Promise<void>;
+  onStale: () => Promise<void>;
+}) {
+  const [payment, setPayment] = useState<Payment>("cash");
+  const [cash, setCash] = useState("");
+  const [transfer, setTransfer] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (order) {
+      setPayment(hasShift ? "cash" : "none");
+      setCash("");
+      setTransfer("");
+      setError(null);
+    }
+  }, [order, hasShift]);
+
+  if (!order) return <Modal open={false} title="" onClose={onClose}>{null}</Modal>;
+  const total = order.total_cents;
+  const cashCents = parseRdToCents(cash);
+  const transferCents = parseRdToCents(transfer);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (payment !== "none" && !hasShift) return setError("No hay turno abierto para registrar el cobro.");
+    if (payment === "mixed") {
+      if (cashCents === null || transferCents === null) return setError("Escribe cuánto es en efectivo y cuánto por transferencia.");
+      if (cashCents + transferCents !== total) return setError(`Efectivo + transferencia debe sumar ${formatRD(total)}.`);
+    }
+    setBusy(true);
+    try {
+      await api(`/api/orders/${order!.id}/status`, {
+        body: {
+          from: order!.status,
+          to: "delivered",
+          payment,
+          cash_cents: payment === "mixed" ? cashCents : undefined,
+          transfer_cents: payment === "mixed" ? transferCents : undefined,
+        },
+      });
+      await onDone(payment !== "none");
+    } catch (err) {
+      setError((err as Error).message);
+      if ((err as { status?: number }).status === 409) await onStale();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal open title={`Entregar pedido de ${order.customer_name}`} onClose={onClose}>
+      <form className="flex flex-col gap-4" onSubmit={submit}>
+        <div className="flex items-center justify-between rounded-xl bg-pos-bg px-4 py-3">
+          <span className="text-sm font-medium text-pos-slate">Total del pedido</span>
+          <span className="text-xl font-semibold tabular-nums">{formatRD(total)}</span>
+        </div>
+        {order.deposit_cents > 0 && (
+          <p className="text-xs text-pos-slate">
+            Abono anotado: {formatRD(order.deposit_cents)}. El cobro se registra por el total, una sola vez.
+          </p>
+        )}
+        <Field label="¿Cómo se cobró?">
+          {() => (
+            <Segmented<Payment>
+              label="Cómo se cobró"
+              size="sm"
+              value={payment}
+              onChange={setPayment}
+              options={[
+                { value: "cash", label: "Efectivo" },
+                { value: "transfer", label: "Transfer." },
+                { value: "mixed", label: "Mixto" },
+                { value: "none", label: "Ya cobrado" },
+              ]}
+            />
+          )}
+        </Field>
+        {payment === "mixed" && (
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Efectivo">{(id) => <MoneyInput id={id} value={cash} onChange={(e) => setCash(e.target.value)} />}</Field>
+            <Field label="Transferencia">{(id) => <MoneyInput id={id} value={transfer} onChange={(e) => setTransfer(e.target.value)} />}</Field>
+          </div>
+        )}
+        <p className="text-xs text-pos-slate">
+          {payment === "none"
+            ? "Se marca como entregado sin registrar otra venta. Úsalo solo si ya lo cobraste en VENTA."
+            : "Se registra una venta pagada en el turno abierto y aparece en REPORTE y en el cierre de caja."}
+        </p>
+        {payment !== "none" && !hasShift && (
+          <Alert tone="error">
+            No hay turno abierto.{" "}
+            <Link href="/ajustes" className="underline">
+              Abre uno en AJUSTES
+            </Link>
+            .
+          </Alert>
+        )}
+        {error && <Alert tone="error">{error}</Alert>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Volver
+          </Button>
+          <Button type="submit" variant="primary" disabled={busy || (payment !== "none" && !hasShift)}>
+            {busy ? "Guardando…" : payment === "none" ? "Marcar entregado" : "Entregar y cobrar"}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/* ---------- Cancelar ---------- */
+
+function CancelDialog({
+  order,
+  onClose,
+  onDone,
+  onStale,
+}: {
+  order: Order | null;
+  onClose: () => void;
+  onDone: () => Promise<void>;
+  onStale: () => Promise<void>;
+}) {
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (order) {
+      setReason("");
+      setError(null);
+    }
+  }, [order]);
+
+  if (!order) return <Modal open={false} title="" onClose={onClose}>{null}</Modal>;
+
+  return (
+    <Modal open title={`Cancelar pedido de ${order.customer_name}`} onClose={onClose}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setError(null);
+          try {
+            await api(`/api/orders/${order.id}/status`, { body: { from: order.status, to: "cancelled", reason: reason.trim() || null } });
+            await onDone();
+          } catch (err) {
+            setError((err as Error).message);
+            if ((err as { status?: number }).status === 409) await onStale();
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <p className="text-sm text-pos-slate">
+          No se borra: queda como cancelado en la lista. Total {formatRD(order.total_cents)}
+          {order.deposit_cents > 0 ? `; recuerda devolver el abono de ${formatRD(order.deposit_cents)} si aplica.` : "."}
+        </p>
+        <Field label="Motivo (opcional)">
+          {(id) => <Textarea id={id} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />}
+        </Field>
+        {error && <Alert tone="error">{error}</Alert>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Volver
+          </Button>
+          <Button type="submit" variant="dark" disabled={busy}>
+            {busy ? "Cancelando…" : "Cancelar pedido"}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

@@ -51,11 +51,13 @@ Next.js (App Router) + TypeScript + Tailwind CSS v4 + MySQL 8 (`mysql2/promise`)
 
 | Vista | Qué hace |
 |---|---|
-| Barra superior | Muestra el turno activo; al tocarlo lleva a CONFIGURACIÓN. Botón para cerrar sesión. |
+| Barra superior | Muestra el turno activo; al tocarlo lleva a AJUSTES. Botón para cerrar sesión. |
 | **VENTA** | Productos activos por categoría, producto libre, canal (Mostrador / WhatsApp), pago en efectivo, transferencia o mixto, nota y lista de ventas del turno con **Anular**. |
 | **GASTOS** | Registrar gasto (descripción, categoría, Caja / Transferencia, monto) y lista del turno con **Anular**. Se puede crear una categoría nueva desde el formulario. |
+| **PEDIDOS** | Pedidos de Mostrador y WhatsApp: filtros por estado y canal, **+ Nuevo pedido** (cliente, teléfono, entrega, productos, abono, nota) y botones para avanzar Pendiente → Preparando → Listo → Entregado o **Cancelar**. Al entregar se registra **una** venta pagada en el turno abierto (efectivo, transferencia o mixto) y queda en `orders.sale_id`; con "Ya cobrado" no se crea otra venta. El abono es informativo. |
+| **INVENTARIO** | Existencias, mínimo y aviso de stock bajo. Registrar **Entrada** (`purchase`), **Salida** (`waste`) o **Conteo físico** (`adjustment`, guarda la diferencia); cada uno escribe en `inventory_movements` y actualiza `inventory_items.stock_qty` en una transacción, sin dejar existencias negativas. **+ Nuevo insumo**. |
 | **REPORTE** | Elegir turno y canal, KPIs, gráficas, CSV, resumen para WhatsApp, imprimir y confirmar el cierre. |
-| **CONFIGURACIÓN** | Abrir turno y ver su cuadre en vivo; administrar productos, categorías de productos y categorías de gastos (crear, editar o renombrar, activar / desactivar). |
+| **AJUSTES** (antes CONFIGURACIÓN; `/configuracion` redirige a `/ajustes`) | Abrir turno y ver su cuadre en vivo; administrar productos, categorías de productos y categorías de gastos (crear, editar o renombrar, activar / desactivar). |
 
 Nada se borra: ventas y gastos se **anulan** con un motivo, y los productos se **desactivan**.
 
@@ -73,6 +75,11 @@ Nada se borra: ventas y gastos se **anulan** con un motivo, y los productos se *
   turno. Del navegador solo llegan `closed_by`, `counted_cash_cents` y `closing_note`.
 - Ventas, gastos y anulaciones solo se aceptan en el turno abierto (lo controla la app; la base de
   datos todavía no lo impide).
+- Las tablas de pedidos e inventario vienen de `db/migrations/002_orders_inventory.sql`, que se aplica
+  a mano (la app no las crea). Sus `id` usan `utf8mb4_bin`, por eso la app las une con `sales` y
+  `catalog_items` con `IN (?)` en lugar de `JOIN`.
+- Un pedido entregado y cobrado cuenta como venta del turno (REPORTE y cierre); el pedido en sí no suma
+  dinero, así el ingreso no se cuenta dos veces.
 - Balance neto del día = ventas pagadas − gastos activos, igual que `db/queries/daily_report.sql`.
 
 ## API
@@ -92,6 +99,10 @@ Todas las rutas, salvo las de `admin`, piden sesión (`requireAdmin`).
 | `GET /api/catalog[?active=1]` · `POST /api/catalog` · `PATCH /api/catalog/:id` | Catálogo. |
 | `GET/POST /api/categories/product` · `GET/POST /api/categories/expense` | Categorías (`?active=1` para solo activas). |
 | `PATCH /api/categories/:tipo/:id` | Renombrar o activar / desactivar una categoría. |
+| `GET /api/orders` · `POST /api/orders` | Pedidos recientes (activos primero) · crear pedido con sus líneas. |
+| `POST /api/orders/:id/status` | Avanzar, entregar (con cobro opcional) o cancelar (`from`, `to`, `payment`, `reason`). |
+| `GET /api/inventory` · `POST /api/inventory` | Insumos y últimos movimientos · crear insumo. |
+| `POST /api/inventory/:id/movements` | Entrada, salida o conteo físico. |
 | `GET /api/reports?shift_id=&channel=` | Reporte (cuadre, canal, categorías, productos, por hora). |
 | `GET /api/reports/csv?shift_id=&channel=` | El mismo reporte en CSV. |
 

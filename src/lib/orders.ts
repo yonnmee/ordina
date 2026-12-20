@@ -1,0 +1,111 @@
+import "server-only";
+import type { RowDataPacket } from "mysql2/promise";
+import { num, type Queryable } from "./db";
+import { HttpError, text } from "./http";
+import { isCents } from "./money";
+import type { Order } from "./types";
+
+function iso(value: unknown): string {
+  return value instanceof Date ? value.toISOString() : String(value);
+}
+
+/**
+ * Pedidos recientes: primero los activos (pendiente, preparando, listo) y luego los demás.
+ * Las tablas de 002_orders_inventory.sql usan collation utf8mb4_bin; por eso los artículos y
+ * la venta vinculada se buscan aparte (IN (?)) en vez de con JOIN contra tablas de 001.
+ */
+export async function listOrders(db: Queryable, limit = 300): Promise<Order[]> {
+  const [rows] = await db.query<RowDataPacket[]>(
+    `SELECT id, channel, customer_name, customer_phone, scheduled_for, status, total_cents, deposit_cents,
+            sale_id, notes, created_at
+       FROM orders
+      ORDER BY CASE status WHEN 'ready' THEN 0 WHEN 'preparing' THEN 1 WHEN 'pending' THEN 2 ELSE 3 END,
+               CASE WHEN status IN ('pending', 'preparing', 'ready') THEN COALESCE(scheduled_for, created_at) END ASC,
+               created_at DESC
+      LIMIT ?`,
+    [limit],
+  );
+  if (rows.length === 0) return [];
+
+  const ids = rows.map((r) => String(r.id));
+  const [items] = await db.query<RowDataPacket[]>(
+    `SELECT id, order_id, catalog_item_id, item_name, qty, unit_price_cents FROM order_items WHERE order_id IN (?)`,
+    [ids],
+  );
+  const byOrder = new Map<string, Order["items"]>();
+  for (const it of items) {
+    const list = byOrder.get(it.order_id) ?? [];
+    list.push({
+      id: it.id,
+      catalog_item_id: it.catalog_item_id ?? null,
+      item_name: it.item_name,
+      qty: num(it.qty),
+      unit_price_cents: num(it.unit_price_cents),
+    });
+    byOrder.set(it.order_id, list);
+  }
+
+  const saleIds = rows.map((r) => r.sale_id).filter((v): v is string => typeof v === "string" && v !== "");
+  const saleStatus = new Map<string, "paid" | "voided">();
+  if (saleIds.length > 0) {
+    const [sales] = await db.query<RowDataPacket[]>(`SELECT id, status FROM sales WHERE id IN (?)`, [saleIds]);
+    for (const s of sales) saleStatus.set(String(s.id), s.status);
+  }
+
+  return rows.map((r) => ({
+    id: r.id,
+    channel: r.channel,
+    customer_name: r.customer_name,
+    customer_phone: r.customer_phone ?? null,
+    scheduled_for: r.scheduled_for ? iso(r.scheduled_for) : null,
+    status: r.status,
+    total_cents: num(r.total_cents),
+    deposit_cents: num(r.deposit_cents),
+    sale_id: r.sale_id ?? null,
+    sale_status: r.sale_id ? (saleStatus.get(String(r.sale_id)) ?? null) : null,
+    notes: r.notes ?? null,
+    created_at: iso(r.created_at),
+    items: byOrder.get(r.id) ?? [],
+  }));
+}
+
+export type ResolvedLine = { catalog_item_id: string | null; item_name: string; unit_price_cents: number; quantity: number };
+
+/**
+ * Valida las líneas que manda el navegador. Los productos de catálogo toman nombre y precio
+ * de catalog_items (nunca del navegador); los productos libres traen nombre y precio.
+ */
+export async function resolveLines(db: Queryable, raw: unknown, { maxName }: { maxName: number }): Promise<ResolvedLine[]> {
+  if (!Array.isArray(raw) || raw.length === 0) throw new HttpError(400, "Agrega al menos un producto.");
+  if (raw.length > 100) throw new HttpError(400, "Demasiados productos en un solo pedido.");
+  const list = raw as Record<string, unknown>[];
+  const ids = [...new Set(list.map((i) => i?.catalog_item_id).filter((v): v is string => typeof v === "string"))];
+  const catalog = new Map<string, { name: string; price_cents: number; is_active: boolean }>();
+  if (ids.length > 0) {
+    const [rows] = await db.query<RowDataPacket[]>(
+      `SELECT id, name, price_cents, is_active FROM catalog_items WHERE id IN (?)`,
+      [ids],
+    );
+    for (const r of rows) catalog.set(r.id, { name: r.name, price_cents: num(r.price_cents), is_active: !!r.is_active });
+  }
+  return list.map((item) => {
+    const quantity = item?.quantity;
+    if (!Number.isSafeInteger(quantity) || (quantity as number) < 1 || (quantity as number) > 1000) {
+      throw new HttpError(400, "Cantidad no válida en un producto (de 1 a 1000).");
+    }
+    if (typeof item.catalog_item_id === "string") {
+      const found = catalog.get(item.catalog_item_id);
+      if (!found || !found.is_active) throw new HttpError(400, "Un producto del pedido ya no está disponible.");
+      return {
+        catalog_item_id: item.catalog_item_id,
+        item_name: found.name.slice(0, maxName),
+        unit_price_cents: found.price_cents,
+        quantity: quantity as number,
+      };
+    }
+    if (item.catalog_item_id !== null && item.catalog_item_id !== undefined) throw new HttpError(400, "Producto no válido.");
+    const name = text(item.item_name, "el nombre del producto libre", { max: maxName })!;
+    if (!isCents(item.unit_price_cents)) throw new HttpError(400, "Precio no válido en el producto libre.");
+    return { catalog_item_id: null, item_name: name, unit_price_cents: item.unit_price_cents, quantity: quantity as number };
+  });
+}
