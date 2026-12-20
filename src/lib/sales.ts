@@ -1,0 +1,64 @@
+import "server-only";
+import type { RowDataPacket } from "mysql2/promise";
+import { num, type Queryable } from "./db";
+import type { Expense, Sale } from "./types";
+
+function iso(value: unknown): string {
+  return value instanceof Date ? value.toISOString() : String(value);
+}
+
+export async function listSales(db: Queryable, shiftId: string): Promise<Sale[]> {
+  const [rows] = await db.query<RowDataPacket[]>(
+    `SELECT * FROM sales WHERE shift_id = ? ORDER BY created_at DESC, id`,
+    [shiftId],
+  );
+  if (rows.length === 0) return [];
+  const [items] = await db.query<RowDataPacket[]>(
+    `SELECT si.* FROM sale_items si INNER JOIN sales s ON s.id = si.sale_id WHERE s.shift_id = ?`,
+    [shiftId],
+  );
+  const bySale = new Map<string, Sale["items"]>();
+  for (const it of items) {
+    const list = bySale.get(it.sale_id) ?? [];
+    list.push({
+      id: it.id,
+      catalog_item_id: it.catalog_item_id ?? null,
+      item_name: it.item_name,
+      unit_price_cents: num(it.unit_price_cents),
+      quantity: num(it.quantity),
+      line_total_cents: num(it.line_total_cents),
+    });
+    bySale.set(it.sale_id, list);
+  }
+  return rows.map((r) => ({
+    id: r.id,
+    shift_id: r.shift_id,
+    channel: r.channel,
+    cash_cents: num(r.cash_cents),
+    transfer_cents: num(r.transfer_cents),
+    total_cents: num(r.total_cents),
+    status: r.status,
+    void_reason: r.void_reason ?? null,
+    note: r.note ?? null,
+    created_at: iso(r.created_at),
+    items: bySale.get(r.id) ?? [],
+  }));
+}
+
+export async function listExpenses(db: Queryable, shiftId: string): Promise<Expense[]> {
+  const [rows] = await db.query<RowDataPacket[]>(
+    `SELECT * FROM expenses WHERE shift_id = ? ORDER BY created_at DESC, id`,
+    [shiftId],
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    shift_id: r.shift_id,
+    category: r.category,
+    payment_source: r.payment_source,
+    amount_cents: num(r.amount_cents),
+    description: r.description,
+    status: r.status,
+    void_reason: r.void_reason ?? null,
+    created_at: iso(r.created_at),
+  }));
+}

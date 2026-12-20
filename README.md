@@ -1,0 +1,92 @@
+# Ordina · Sandra Empanadas
+
+Aplicación web interna para registrar ventas, gastos, turnos y el cierre diario en RD$.
+Next.js (App Router) + TypeScript + Tailwind CSS v4 + MySQL 8 (`mysql2/promise`).
+
+## Correr en local
+
+1. **Base de datos (MySQL 8.0.20 o más nuevo).** Crea el esquema y el catálogo inicial:
+
+   ```bash
+   mysql -u root -p < db/migrations/001_initial_schema.sql
+   mysql -u root -p < db/seeds/001_catalog_items.sql
+   ```
+
+   Usuario recomendado para la app (solo lee y escribe; nunca borra):
+
+   ```sql
+   CREATE USER 'ordina'@'%' IDENTIFIED BY 'una-contraseña';
+   GRANT SELECT, INSERT, UPDATE ON ordina.* TO 'ordina'@'%';
+   ```
+
+   > Si MySQL usa `caching_sha2_password` (lo normal en MySQL 8) y te conectas **sin TLS**,
+   > `mysql2` rechaza la conexión. En local crea el usuario con
+   > `IDENTIFIED WITH mysql_native_password BY '...'`; en producción conéctate con TLS
+   > (por ejemplo, `?ssl={"rejectUnauthorized":true}` al final de `DATABASE_URL`).
+
+2. **Variables de entorno.** Copia `.env.example` a `.env.local` y completa:
+
+   - `DATABASE_URL`: `mysql://usuario:contraseña@host:3306/ordina`
+   - `ADMIN_PASSWORD`: contraseña para entrar al panel.
+   - `ADMIN_SESSION_SECRET`: texto largo y aleatorio (mínimo 16 caracteres).
+
+3. **Instala y arranca:**
+
+   ```bash
+   npm install
+   npm run dev      # http://localhost:3000
+   ```
+
+   Otros comandos: `npm run build`, `npm start`, `npm run typecheck`, `npm test`.
+
+## Cómo se usa
+
+| Vista | Qué hace |
+|---|---|
+| Barra superior | Muestra el turno activo; al tocarlo lleva a CONFIGURACIÓN. Botón para cerrar sesión. |
+| **VENTA** | Productos activos por categoría, producto libre, canal (Mostrador / WhatsApp), pago en efectivo, transferencia o mixto, nota y lista de ventas del turno con **Anular**. |
+| **GASTOS** | Registrar gasto (descripción, 5 categorías, Caja / Transferencia, monto) y lista del turno con **Anular**. |
+| **REPORTE** | Elegir turno y canal, KPIs, gráficas, CSV, resumen para WhatsApp, imprimir y confirmar el cierre. |
+| **CONFIGURACIÓN** | Abrir turno y ver su cuadre en vivo; administrar el catálogo (crear, editar, activar / desactivar). |
+
+Nada se borra: ventas y gastos se **anulan** con un motivo, y los productos se **desactivan**.
+
+## Reglas importantes
+
+- Montos en centavos enteros. Lo que se escribe en RD$ se convierte desde el texto
+  (`"75.5"` → `7550`), con máximo 2 decimales (`src/lib/money.ts`).
+- Todo en UTC en la base de datos (pool con `timezone: 'Z'` y `time_zone = '+00:00'`); las horas
+  se muestran en `America/Santo_Domingo`. La fecha del turno (`business_date`) es la de Santo Domingo.
+- Los UUID de `shifts`, `sales`, `sale_items`, `expenses` y `shift_closings` se generan en el
+  servidor con `crypto.randomUUID()`.
+- El precio de los productos de catálogo lo toma el servidor de `catalog_items`; el navegador
+  solo manda id y cantidad.
+- El cierre recalcula todos los montos en el servidor, dentro de una transacción que bloquea el
+  turno. Del navegador solo llegan `closed_by`, `counted_cash_cents` y `closing_note`.
+- Ventas, gastos y anulaciones solo se aceptan en el turno abierto (lo controla la app; la base de
+  datos todavía no lo impide).
+- Balance neto del día = ventas pagadas − gastos activos, igual que `db/queries/daily_report.sql`.
+
+## API
+
+Todas las rutas, salvo las de `admin`, piden sesión (`requireAdmin`).
+
+| Método y ruta | Uso |
+|---|---|
+| `POST /api/admin/login` · `POST /api/admin/logout` · `GET /api/admin/session` | Sesión (cookie `HttpOnly` firmada con HMAC-SHA256, 12 h). |
+| `GET /api/shifts` · `POST /api/shifts` | Lista de turnos · abrir turno. |
+| `GET /api/shifts/current` | Turno abierto con su cuadre en vivo. |
+| `POST /api/shifts/:id/close` | Cerrar turno. |
+| `GET /api/sales?shift_id=` · `POST /api/sales` | Ventas del turno · registrar venta. |
+| `POST /api/sales/:id/void` | Anular venta (`void_reason`). |
+| `GET /api/expenses?shift_id=` · `POST /api/expenses` | Gastos del turno · registrar gasto. |
+| `POST /api/expenses/:id/void` | Anular gasto (`void_reason`). |
+| `GET /api/catalog[?active=1]` · `POST /api/catalog` · `PATCH /api/catalog/:id` | Catálogo. |
+| `GET /api/reports?shift_id=&channel=` | Reporte (cuadre, canal, categorías, productos, por hora). |
+| `GET /api/reports/csv?shift_id=&channel=` | El mismo reporte en CSV. |
+
+## Pendiente a propósito
+
+Fallas del esquema que quedan para después: `daily_report.sql` toma el último turno y no el
+elegido, la base de datos acepta ventas y gastos en un turno ya cerrado, y `shift_closings` no
+comprueba que la diferencia cuadre con lo contado.
