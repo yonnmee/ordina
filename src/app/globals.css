@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+/* Paleta Ordina (única permitida) */
+:root {
+  --pos-black: #000000;
+  --pos-header: #323E4F;
+  --pos-slate: #3B495D;
+  --pos-ice: #ADEEFC;
+  --pos-bg: #EBFBFF;
+  --pos-card: #FFFFFF;
+}
+
+@theme inline {
+  --color-pos-ink: var(--pos-black);
+  --color-pos-header: var(--pos-header);
+  --color-pos-slate: var(--pos-slate);
+  --color-pos-ice: var(--pos-ice);
+  --color-pos-bg: var(--pos-bg);
+  --color-pos-card: var(--pos-card);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html,
+body {
+  background: var(--pos-bg);
+  color: var(--pos-black);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Foco visible y consistente */
+:focus-visible {
+  outline: 2px solid var(--pos-header);
+  outline-offset: 2px;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Impresión del cierre: solo el contenido del reporte */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .print-card {
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+  main {
+    padding: 0 !important;
+  }
+}
+
+.print-only {
+  display: none;
+}

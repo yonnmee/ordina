@@ -1,0 +1,296 @@
+"use client";
+
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+
+export function cx(...classes: (string | false | null | undefined)[]) {
+  return classes.filter(Boolean).join(" ");
+}
+
+export function Card({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className={cx("rounded-2xl border border-pos-slate/25 bg-pos-card", className)} {...rest}>
+      {children}
+    </div>
+  );
+}
+
+export function CardTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-pos-slate/15 px-5 py-3.5">
+      <h2 className="text-xs font-semibold tracking-[0.08em] text-pos-ink uppercase">{children}</h2>
+      {action}
+    </div>
+  );
+}
+
+type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: "primary" | "dark" | "ghost" | "outline";
+  size?: "sm" | "md" | "lg";
+};
+
+export function Button({ variant = "outline", size = "md", className, ...rest }: ButtonProps) {
+  return (
+    <button
+      className={cx(
+        "inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        size === "sm" && "h-8 px-3 text-xs",
+        size === "md" && "h-10 px-4 text-sm",
+        size === "lg" && "h-12 px-5 text-base",
+        variant === "primary" && "border border-pos-header bg-pos-ice font-semibold text-pos-ink hover:bg-pos-ice/80",
+        variant === "dark" && "bg-pos-header text-white hover:bg-pos-slate",
+        variant === "outline" && "border border-pos-slate/30 bg-pos-card text-pos-ink hover:border-pos-header hover:bg-pos-bg",
+        variant === "ghost" && "text-pos-slate hover:bg-pos-bg hover:text-pos-ink",
+        className,
+      )}
+      {...rest}
+    />
+  );
+}
+
+export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: (id: string) => ReactNode }) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-xs font-medium text-pos-slate">
+        {label}
+      </label>
+      {children(id)}
+      {hint && <p className="text-xs text-pos-slate">{hint}</p>}
+    </div>
+  );
+}
+
+export const inputClass =
+  "h-10 w-full rounded-xl border border-pos-slate/30 bg-pos-card px-3 text-sm text-pos-ink placeholder:text-pos-slate/60 focus:border-pos-header focus:outline-none focus:ring-2 focus:ring-pos-ice";
+
+export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
+  return <input {...props} className={cx(inputClass, props.className)} />;
+}
+
+/** Campo de dinero en RD$: se escribe como texto y se convierte a centavos con parseRdToCents. */
+export function MoneyInput(props: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type">) {
+  return (
+    <div className="relative">
+      <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs font-medium text-pos-slate">
+        RD$
+      </span>
+      <input
+        inputMode="decimal"
+        autoComplete="off"
+        placeholder="0.00"
+        {...props}
+        className={cx(inputClass, "pl-11 tabular-nums", props.className)}
+      />
+    </div>
+  );
+}
+
+export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select {...props} className={cx(inputClass, "pr-8", props.className)} />;
+}
+
+export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return (
+    <textarea
+      rows={2}
+      {...props}
+      className={cx(inputClass, "h-auto resize-none py-2", props.className)}
+    />
+  );
+}
+
+/** Control segmentado (Caja | Transferencia, Mostrador | WhatsApp, etc.). */
+export function Segmented<T extends string>({
+  value,
+  onChange,
+  options,
+  label,
+  size = "md",
+}: {
+  value: T;
+  onChange: (value: T) => void;
+  options: { value: T; label: string }[];
+  label: string;
+  size?: "sm" | "md";
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex rounded-xl border border-pos-slate/30 bg-pos-bg p-1">
+      {options.map((o) => {
+        const active = o.value === value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => onChange(o.value)}
+            className={cx(
+              "flex-1 rounded-lg px-3 font-medium whitespace-nowrap transition-colors",
+              size === "md" ? "h-8 text-sm" : "h-7 text-xs",
+              active ? "bg-pos-header text-white" : "text-pos-slate hover:text-pos-ink",
+            )}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <Card className="print-card px-5 py-4">
+      <p className="text-xs font-medium text-pos-slate">{label}</p>
+      <p className="mt-1.5 text-2xl font-semibold tracking-tight text-pos-ink tabular-nums">{value}</p>
+      {sub && <p className="mt-1 text-xs text-pos-slate">{sub}</p>}
+    </Card>
+  );
+}
+
+export function Badge({ children, muted }: { children: ReactNode; muted?: boolean }) {
+  return (
+    <span
+      className={cx(
+        "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium",
+        muted ? "border border-pos-slate/30 text-pos-slate line-through decoration-pos-slate/60" : "bg-pos-bg text-pos-slate",
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+export function Alert({ children, tone = "info" }: { children: ReactNode; tone?: "info" | "error" }) {
+  return (
+    <div
+      role={tone === "error" ? "alert" : "status"}
+      className={cx(
+        "rounded-xl px-3 py-2 text-sm",
+        tone === "error" ? "border border-pos-ink bg-pos-card font-medium text-pos-ink" : "bg-pos-bg text-pos-slate",
+      )}
+    >
+      {tone === "error" && <span aria-hidden>⚠ </span>}
+      {children}
+    </div>
+  );
+}
+
+export function Empty({ children }: { children: ReactNode }) {
+  return <p className="px-5 py-10 text-center text-sm text-pos-slate">{children}</p>;
+}
+
+/** Ventana modal sencilla (anular, producto libre). */
+export function Modal({
+  open,
+  title,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      onCancel={onClose}
+      className="m-auto w-[min(92vw,420px)] rounded-2xl border border-pos-slate/25 bg-pos-card p-0 text-pos-ink backdrop:bg-pos-header/50"
+    >
+      {open && (
+        <div className="p-5">
+          <h3 className="mb-4 text-base font-semibold">{title}</h3>
+          {children}
+        </div>
+      )}
+    </dialog>
+  );
+}
+
+/** Pide el motivo de anulación (void_reason obligatorio). */
+export function VoidDialog({
+  open,
+  what,
+  onClose,
+  onConfirm,
+}: {
+  open: boolean;
+  what: string;
+  onClose: () => void;
+  onConfirm: (reason: string) => Promise<void>;
+}) {
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (open) {
+      setReason("");
+      setError(null);
+    }
+  }, [open]);
+  return (
+    <Modal open={open} title={`Anular ${what}`} onClose={onClose}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!reason.trim()) {
+            setError("Escribe el motivo de la anulación.");
+            return;
+          }
+          setBusy(true);
+          setError(null);
+          try {
+            await onConfirm(reason.trim());
+            onClose();
+          } catch (err) {
+            setError((err as Error).message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <p className="text-sm text-pos-slate">No se borra: queda marcada como anulada y sale de los totales.</p>
+        <Field label="Motivo (obligatorio)">
+          {(id) => <Textarea id={id} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} autoFocus />}
+        </Field>
+        {error && <Alert tone="error">{error}</Alert>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="submit" variant="dark" disabled={busy}>
+            {busy ? "Anulando…" : "Anular"}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+export function useToast() {
+  const [message, setMessage] = useState<string | null>(null);
+  useEffect(() => {
+    if (!message) return;
+    const t = setTimeout(() => setMessage(null), 2600);
+    return () => clearTimeout(t);
+  }, [message]);
+  const node = message ? (
+    <div
+      role="status"
+      className="no-print fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-pos-header px-4 py-2.5 text-sm text-white shadow-lg"
+    >
+      {message}
+    </div>
+  ) : null;
+  return { show: setMessage, node };
+}

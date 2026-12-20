@@ -1,0 +1,483 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { api } from "@/lib/client";
+import { CHANNEL_LABEL, categoryLabel, type Channel } from "@/lib/labels";
+import { centsToPlain, formatRD, parseRdToCents } from "@/lib/money";
+import { formatTime } from "@/lib/time";
+import type { CatalogItem, Sale } from "@/lib/types";
+import { useShift } from "./shift-context";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardTitle,
+  cx,
+  Empty,
+  Field,
+  Input,
+  inputClass,
+  Modal,
+  MoneyInput,
+  Segmented,
+  Textarea,
+  useToast,
+  VoidDialog,
+} from "./ui";
+
+type Line = {
+  key: string;
+  catalog_item_id: string | null;
+  name: string;
+  unit_price_cents: number;
+  quantity: number;
+};
+
+type Method = "cash" | "transfer" | "mixed";
+
+function paymentLabel(s: Pick<Sale, "cash_cents" | "transfer_cents">) {
+  if (s.cash_cents > 0 && s.transfer_cents > 0) return "Mixto";
+  return s.transfer_cents > 0 ? "Transferencia" : "Efectivo";
+}
+
+export function VentaView() {
+  const { shift, refresh: refreshShift } = useShift();
+  const toast = useToast();
+
+  const [catalog, setCatalog] = useState<CatalogItem[]>([]);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("all");
+
+  const [lines, setLines] = useState<Line[]>([]);
+  const [channel, setChannel] = useState<Channel>("counter");
+  const [method, setMethod] = useState<Method>("cash");
+  const [cashText, setCashText] = useState("");
+  const [transferText, setTransferText] = useState("");
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saleError, setSaleError] = useState<string | null>(null);
+
+  const [freeOpen, setFreeOpen] = useState(false);
+  const [sales, setSales] = useState<Sale[]>([]);
+  const [voiding, setVoiding] = useState<Sale | null>(null);
+
+  useEffect(() => {
+    api<{ items: CatalogItem[] }>("/api/catalog?active=1")
+      .then((d) => setCatalog(d.items))
+      .catch((e) => setCatalogError(e.message));
+  }, []);
+
+  const loadSales = useCallback(async () => {
+    if (!shift) {
+      setSales([]);
+      return;
+    }
+    const d = await api<{ sales: Sale[] }>(`/api/sales?shift_id=${shift.id}`);
+    setSales(d.sales);
+  }, [shift]);
+
+  useEffect(() => {
+    loadSales().catch(() => {});
+  }, [loadSales]);
+
+  const categories = useMemo(() => [...new Set(catalog.map((c) => c.category))], [catalog]);
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return catalog.filter(
+      (c) => (category === "all" || c.category === category) && (!q || c.name.toLowerCase().includes(q)),
+    );
+  }, [catalog, search, category]);
+  const grouped = useMemo(() => {
+    const map = new Map<string, CatalogItem[]>();
+    for (const item of visible) map.set(item.category, [...(map.get(item.category) ?? []), item]);
+    return [...map.entries()];
+  }, [visible]);
+
+  const total = lines.reduce((sum, l) => sum + l.unit_price_cents * l.quantity, 0);
+  const cashCents = method === "mixed" ? parseRdToCents(cashText) : null;
+  const transferCents = method === "mixed" ? parseRdToCents(transferText) : null;
+  const mixedOk = method !== "mixed" || (cashCents !== null && transferCents !== null && cashCents + transferCents === total);
+
+  function addItem(item: CatalogItem) {
+    setLines((prev) => {
+      const found = prev.find((l) => l.catalog_item_id === item.id);
+      if (found) return prev.map((l) => (l === found ? { ...l, quantity: l.quantity + 1 } : l));
+      return [...prev, { key: item.id, catalog_item_id: item.id, name: item.name, unit_price_cents: item.price_cents, quantity: 1 }];
+    });
+  }
+
+  function changeQty(key: string, delta: number) {
+    setLines((prev) =>
+      prev.flatMap((l) => (l.key !== key ? [l] : l.quantity + delta <= 0 ? [] : [{ ...l, quantity: l.quantity + delta }])),
+    );
+  }
+
+  function resetCart() {
+    setLines([]);
+    setNote("");
+    setCashText("");
+    setTransferText("");
+    setMethod("cash");
+    setChannel("counter");
+  }
+
+  async function confirmSale() {
+    setSaleError(null);
+    if (!shift) return setSaleError("No hay turno abierto.");
+    if (lines.length === 0 || total <= 0) return setSaleError("Agrega al menos un producto.");
+    if (!mixedOk) return setSaleError("Efectivo + transferencia debe ser igual al total.");
+    setSaving(true);
+    try {
+      await api("/api/sales", {
+        body: {
+          channel,
+          payment_method: method,
+          cash_cents: cashCents ?? undefined,
+          transfer_cents: transferCents ?? undefined,
+          note: note.trim() || null,
+          items: lines.map((l) =>
+            l.catalog_item_id
+              ? { catalog_item_id: l.catalog_item_id, quantity: l.quantity }
+              : { catalog_item_id: null, item_name: l.name, unit_price_cents: l.unit_price_cents, quantity: l.quantity },
+          ),
+        },
+      });
+      toast.show(`Venta registrada · ${formatRD(total)}`);
+      resetCart();
+      await Promise.all([loadSales(), refreshShift()]);
+    } catch (e) {
+      setSaleError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {!shift && (
+        <Alert>
+          No hay turno abierto. <Link href="/configuracion" className="font-semibold text-pos-ink underline">Abre un turno</Link> para registrar ventas.
+        </Alert>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_380px]">
+        {/* Productos */}
+        <Card className="flex min-w-0 flex-col">
+          <div className="flex flex-col gap-3 border-b border-pos-slate/15 p-4 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <svg viewBox="0 0 24 24" className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-pos-slate" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" strokeLinecap="round" />
+              </svg>
+              <Input
+                aria-label="Buscar productos"
+                placeholder="Buscar productos"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+            <div className="flex gap-2">
+              <select
+                aria-label="Filtrar por categoría"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className={cx(inputClass, "w-auto min-w-36")}
+              >
+                <option value="all">Todas las categorías</option>
+                {categories.map((c) => (
+                  <option key={c} value={c}>
+                    {categoryLabel(c)}
+                  </option>
+                ))}
+              </select>
+              <Button variant="dark" onClick={() => setFreeOpen(true)} className="whitespace-nowrap">
+                + Producto libre
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-5 p-4">
+            {catalogError && <Alert tone="error">{catalogError}</Alert>}
+            {grouped.length === 0 && !catalogError && <Empty>No hay productos que coincidan.</Empty>}
+            {grouped.map(([cat, items]) => (
+              <section key={cat}>
+                <h3 className="mb-2 text-xs font-semibold tracking-[0.08em] text-pos-slate uppercase">{categoryLabel(cat)}</h3>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {items.map((item) => {
+                    const inCart = lines.find((l) => l.catalog_item_id === item.id)?.quantity ?? 0;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => addItem(item)}
+                        className={cx(
+                          "relative flex min-h-24 flex-col justify-between rounded-2xl border bg-pos-card p-3.5 text-left transition-colors hover:border-pos-header",
+                          inCart ? "border-pos-header" : "border-pos-slate/25",
+                        )}
+                      >
+                        <span>
+                          <span className="block text-sm leading-snug font-semibold text-pos-ink">{item.name}</span>
+                          <span className="mt-0.5 block text-[11px] text-pos-slate">{categoryLabel(item.category)}</span>
+                        </span>
+                        <span className="mt-3 text-sm font-semibold whitespace-nowrap text-pos-ink tabular-nums">{formatRD(item.price_cents)}</span>
+                        {inCart > 0 && (
+                          <span className="absolute -top-2 -right-2 flex h-6 min-w-6 items-center justify-center rounded-full border border-pos-header bg-pos-ice px-1.5 text-xs font-semibold tabular-nums">
+                            {inCart}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
+        </Card>
+
+        {/* Detalle de venta */}
+        <Card className="flex flex-col self-start lg:sticky lg:top-4">
+          <CardTitle
+            action={
+              lines.length > 0 && (
+                <Button variant="ghost" size="sm" onClick={resetCart}>
+                  Vaciar
+                </Button>
+              )
+            }
+          >
+            Detalle de venta
+          </CardTitle>
+          <div className="flex flex-col gap-4 p-5">
+            <Field label="Canal">
+              {() => (
+                <Segmented<Channel>
+                  label="Canal"
+                  value={channel}
+                  onChange={setChannel}
+                  options={[
+                    { value: "counter", label: "Mostrador" },
+                    { value: "whatsapp", label: "WhatsApp" },
+                  ]}
+                />
+              )}
+            </Field>
+
+            <div className="flex flex-col divide-y divide-pos-slate/15 rounded-xl border border-pos-slate/20">
+              {lines.length === 0 ? (
+                <p className="px-3 py-6 text-center text-sm text-pos-slate">Toca un producto para agregarlo.</p>
+              ) : (
+                lines.map((l) => (
+                  <div key={l.key} className="flex flex-col gap-1.5 px-3 py-2.5">
+                    <div className="flex items-start gap-2">
+                      <p className="min-w-0 flex-1 text-sm leading-snug font-medium break-words">
+                        {l.name} {!l.catalog_item_id && <span className="text-xs font-normal text-pos-slate">(libre)</span>}
+                      </p>
+                      <button type="button" aria-label={`Quitar ${l.name}`} onClick={() => setLines((p) => p.filter((x) => x.key !== l.key))} className="-mt-1 -mr-1 h-7 w-7 shrink-0 rounded-lg text-pos-slate hover:bg-pos-bg hover:text-pos-ink">
+                        ×
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1">
+                        <button type="button" aria-label={`Restar ${l.name}`} onClick={() => changeQty(l.key, -1)} className="h-7 w-7 rounded-lg border border-pos-slate/30 text-sm hover:border-pos-header">
+                          −
+                        </button>
+                        <span className="w-7 text-center text-sm font-semibold tabular-nums">{l.quantity}</span>
+                        <button type="button" aria-label={`Sumar ${l.name}`} onClick={() => changeQty(l.key, 1)} className="h-7 w-7 rounded-lg border border-pos-slate/30 text-sm hover:border-pos-header">
+                          +
+                        </button>
+                      </div>
+                      <span className="text-xs text-pos-slate tabular-nums">× {formatRD(l.unit_price_cents)}</span>
+                      <span className="ml-auto text-sm font-semibold whitespace-nowrap tabular-nums">{formatRD(l.unit_price_cents * l.quantity)}</span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <Field label="Método de pago">
+              {() => (
+                <Segmented<Method>
+                  label="Método de pago"
+                  value={method}
+                  onChange={(m) => {
+                    setMethod(m);
+                    setCashText("");
+                    setTransferText("");
+                  }}
+                  options={[
+                    { value: "cash", label: "Efectivo" },
+                    { value: "transfer", label: "Transferencia" },
+                    { value: "mixed", label: "Mixto" },
+                  ]}
+                />
+              )}
+            </Field>
+
+            {method === "mixed" && (
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Efectivo">
+                  {(id) => (
+                    <MoneyInput
+                      id={id}
+                      value={cashText}
+                      onChange={(e) => {
+                        setCashText(e.target.value);
+                        const c = parseRdToCents(e.target.value);
+                        if (c !== null && c <= total) setTransferText(centsToPlain(total - c));
+                      }}
+                    />
+                  )}
+                </Field>
+                <Field label="Transferencia">
+                  {(id) => (
+                    <MoneyInput
+                      id={id}
+                      value={transferText}
+                      onChange={(e) => {
+                        setTransferText(e.target.value);
+                        const t = parseRdToCents(e.target.value);
+                        if (t !== null && t <= total) setCashText(centsToPlain(total - t));
+                      }}
+                    />
+                  )}
+                </Field>
+                {!mixedOk && total > 0 && (cashText || transferText) && (
+                  <p className="col-span-2 text-xs font-medium text-pos-ink">Efectivo + transferencia debe sumar {formatRD(total)}.</p>
+                )}
+              </div>
+            )}
+
+            <Field label="Nota (opcional)">
+              {(id) => <Textarea id={id} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder={channel === "whatsapp" ? "Cliente, dirección, hora de entrega…" : ""} />}
+            </Field>
+
+            <div className="flex items-baseline justify-between border-t border-pos-slate/15 pt-4">
+              <span className="text-sm text-pos-slate">Total</span>
+              <span className="text-2xl font-semibold tabular-nums">{formatRD(total)}</span>
+            </div>
+
+            {saleError && <Alert tone="error">{saleError}</Alert>}
+
+            <Button variant="primary" size="lg" disabled={!shift || saving || lines.length === 0 || !mixedOk} onClick={confirmSale} className="w-full">
+              {saving ? "Guardando…" : `Confirmar venta · ${formatRD(total)}`}
+            </Button>
+          </div>
+        </Card>
+      </div>
+
+      {/* Ventas del turno */}
+      <Card>
+        <CardTitle action={<span className="text-xs text-pos-slate">{sales.filter((s) => s.status === "paid").length} pagadas</span>}>
+          Ventas del turno
+        </CardTitle>
+        {sales.length === 0 ? (
+          <Empty>{shift ? "Todavía no hay ventas en este turno." : "Sin turno abierto."}</Empty>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead>
+                <tr className="text-left text-xs text-pos-slate">
+                  <th className="px-5 py-2.5 font-medium">Hora</th>
+                  <th className="px-3 py-2.5 font-medium">Canal</th>
+                  <th className="px-3 py-2.5 font-medium">Productos</th>
+                  <th className="px-3 py-2.5 font-medium">Pago</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Total (RD$)</th>
+                  <th className="px-5 py-2.5" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-pos-slate/10">
+                {sales.map((s) => (
+                  <tr key={s.id} className={s.status === "voided" ? "text-pos-slate" : ""}>
+                    <td className="px-5 py-3 whitespace-nowrap tabular-nums">{formatTime(s.created_at)}</td>
+                    <td className="px-3 py-3">{CHANNEL_LABEL[s.channel]}</td>
+                    <td className="max-w-[280px] px-3 py-3">
+                      <p className="truncate">{s.items.map((i) => `${i.quantity}× ${i.item_name}`).join(", ")}</p>
+                      {s.note && <p className="truncate text-xs text-pos-slate">Nota: {s.note}</p>}
+                      {s.status === "voided" && <p className="truncate text-xs">Motivo: {s.void_reason}</p>}
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap">{paymentLabel(s)}</td>
+                    <td className={cx("px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums", s.status === "voided" && "line-through")}>
+                      {formatRD(s.total_cents)}
+                    </td>
+                    <td className="px-5 py-3 text-right">
+                      {s.status === "paid" ? (
+                        <Button size="sm" variant="ghost" onClick={() => setVoiding(s)}>
+                          Anular
+                        </Button>
+                      ) : (
+                        <Badge muted>Anulada</Badge>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      <FreeProductDialog
+        open={freeOpen}
+        onClose={() => setFreeOpen(false)}
+        onAdd={(name, cents) => {
+          setLines((prev) => [...prev, { key: `libre-${crypto.randomUUID()}`, catalog_item_id: null, name, unit_price_cents: cents, quantity: 1 }]);
+          setFreeOpen(false);
+        }}
+      />
+      <VoidDialog
+        open={!!voiding}
+        what={voiding ? `venta de ${formatRD(voiding.total_cents)}` : "venta"}
+        onClose={() => setVoiding(null)}
+        onConfirm={async (reason) => {
+          await api(`/api/sales/${voiding!.id}/void`, { body: { void_reason: reason } });
+          toast.show("Venta anulada");
+          await Promise.all([loadSales(), refreshShift()]);
+        }}
+      />
+      {toast.node}
+    </div>
+  );
+}
+
+function FreeProductDialog({ open, onClose, onAdd }: { open: boolean; onClose: () => void; onAdd: (name: string, cents: number) => void }) {
+  const [name, setName] = useState("");
+  const [price, setPrice] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (open) {
+      setName("");
+      setPrice("");
+      setError(null);
+    }
+  }, [open]);
+  return (
+    <Modal open={open} title="Producto libre" onClose={onClose}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const cents = parseRdToCents(price);
+          if (!name.trim()) return setError("Escribe el nombre.");
+          if (cents === null || cents <= 0) return setError("Escribe un precio válido (máximo 2 decimales).");
+          onAdd(name.trim(), cents);
+        }}
+      >
+        <Field label="Nombre">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} maxLength={150} autoFocus />}</Field>
+        <Field label="Precio">{(id) => <MoneyInput id={id} value={price} onChange={(e) => setPrice(e.target.value)} />}</Field>
+        {error && <Alert tone="error">{error}</Alert>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="submit" variant="primary">
+            Agregar al carrito
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
