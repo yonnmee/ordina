@@ -17,23 +17,23 @@ export function OrdinaMark({ className = "h-7 w-7" }: { className?: string }) {
 }
 
 export function TopBar() {
-  const { shift, loading } = useShift();
+  const { shift, loading, error } = useShift();
   const [leaving, setLeaving] = useState(false);
 
   return (
-    <header className="no-print flex h-16 items-center gap-3 rounded-2xl bg-pos-header px-4 sm:px-5">
-      <div className="flex min-w-0 flex-1 items-center gap-2.5">
-        <OrdinaMark />
-        <span className="text-lg font-bold tracking-[0.18em] text-pos-ice">ORDINA</span>
+    <header className="no-print flex h-16 items-center gap-2 rounded-2xl bg-pos-header px-3 sm:gap-3 sm:px-5">
+      <div className="flex min-w-0 shrink-0 items-center gap-2 sm:flex-1 sm:gap-2.5">
+        <OrdinaMark className="h-6 w-6 sm:h-7 sm:w-7" />
+        <span className="text-sm font-bold tracking-[0.14em] text-pos-ice sm:text-lg sm:tracking-[0.18em]">ORDINA</span>
       </div>
 
       <p className="hidden flex-1 text-center text-base font-semibold text-white md:block">Sandra Empanadas</p>
 
-      <div className="flex flex-1 items-center justify-end gap-2">
+      <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">
         <Link
           href="/configuracion"
           title="Turno activo"
-          className="flex items-center gap-2 rounded-xl border border-white/20 px-3 py-1.5 text-xs text-white transition-colors hover:border-pos-ice"
+          className="flex min-w-0 items-center gap-2 rounded-xl border border-white/20 px-2.5 py-1.5 text-xs text-white transition-colors hover:border-pos-ice sm:px-3"
         >
           <span
             aria-hidden
@@ -45,16 +45,25 @@ export function TopBar() {
           />
           {loading ? (
             <span>Cargando…</span>
+          ) : error ? (
+            <span className="font-semibold whitespace-nowrap" title={error}>
+              Sin conexión
+            </span>
           ) : shift ? (
             <span className="whitespace-nowrap">
-              <span className="font-semibold">Turno abierto</span>
+              <span className="font-semibold">
+                <span className="sm:hidden">Abierto</span>
+                <span className="hidden sm:inline">Turno abierto</span>
+              </span>
               <span className="hidden lg:inline">
                 {" "}
                 · {formatBusinessDate(shift.business_date)} · {shift.opened_by}
               </span>
             </span>
           ) : (
-            <span className="font-semibold whitespace-nowrap">Sin turno abierto</span>
+            <span className="font-semibold whitespace-nowrap">
+              Sin turno<span className="hidden sm:inline"> abierto</span>
+            </span>
           )}
         </Link>
         <button
@@ -65,9 +74,10 @@ export function TopBar() {
             await api("/api/admin/logout", { method: "POST" }).catch(() => {});
             window.location.href = "/login";
           }}
-          className="rounded-xl px-3 py-1.5 text-xs font-medium whitespace-nowrap text-white transition-colors hover:bg-white/10"
+          className="rounded-xl px-2 py-1.5 text-xs font-medium whitespace-nowrap text-white transition-colors hover:bg-white/10 sm:px-3"
         >
-          Cerrar sesión
+          <span className="sm:hidden">Salir</span>
+          <span className="hidden sm:inline">Cerrar sesión</span>
         </button>
       </div>
     </header>

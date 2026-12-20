@@ -1,4 +1,8 @@
-import type { Channel, ExpenseCategory, PaymentSource } from "./labels";
+import type { Channel, PaymentSource } from "./labels";
+
+export type CategoryKind = "product" | "expense";
+
+export type Category = { id: string; name: string; is_active: boolean; usage_count: number };
 
 export type Shift = {
   id: string;
@@ -41,6 +45,7 @@ export type CatalogItem = {
   id: string;
   name: string;
   category: string;
+  category_name: string;
   price_cents: number;
   is_active: boolean;
   updated_at: string;
@@ -72,7 +77,8 @@ export type Sale = {
 export type Expense = {
   id: string;
   shift_id: string;
-  category: ExpenseCategory;
+  category: string;
+  category_name: string;
   payment_source: PaymentSource;
   amount_cents: number;
   description: string;
@@ -88,7 +94,7 @@ export type Report = {
   filtered_sales: { cash_cents: number; transfer_cents: number; total_cents: number; count: number };
   closing: ShiftClosing | null;
   by_channel: { channel: Channel; count: number; cash_cents: number; transfer_cents: number; total_cents: number }[];
-  by_category: { category: ExpenseCategory; payment_source: PaymentSource; count: number; total_cents: number }[];
+  by_category: { category: string; category_name: string; payment_source: PaymentSource; count: number; total_cents: number }[];
   top_products: { item_name: string; units: number; total_cents: number }[];
   hourly: { hour: number; sales_cents: number; expenses_cents: number }[];
 };

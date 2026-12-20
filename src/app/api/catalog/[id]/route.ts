@@ -1,6 +1,7 @@
 import type { ResultSetHeader } from "mysql2/promise";
 import { requireAdmin } from "@/lib/auth";
-import { getPool } from "@/lib/db";
+import { getCategory } from "@/lib/categories";
+import { getDb } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { isCents } from "@/lib/money";
 
@@ -11,6 +12,7 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ id: strin
   try {
     const { id } = await ctx.params;
     const body = await readJson(request);
+    const db = await getDb();
     const sets: string[] = [];
     const values: unknown[] = [];
     if (body.name !== undefined) {
@@ -19,7 +21,9 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ id: strin
     }
     if (body.category !== undefined) {
       sets.push("category = ?");
-      values.push(text(body.category, "la categoría", { max: 80 })!.toLowerCase());
+      const category = text(body.category, "la categoría", { max: 80 })!;
+      if (!(await getCategory(db, "product", category))) throw new HttpError(400, "Esa categoría no existe.");
+      values.push(category);
     }
     if (body.price_cents !== undefined) {
       if (!isCents(body.price_cents)) throw new HttpError(400, "El precio no es válido.");
@@ -32,7 +36,7 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ id: strin
       values.push(body.is_active);
     }
     if (sets.length === 0) throw new HttpError(400, "No hay cambios.");
-    const [result] = await getPool().query<ResultSetHeader>(
+    const [result] = await db.query<ResultSetHeader>(
       `UPDATE catalog_items SET ${sets.join(", ")} WHERE id = ?`,
       [...values, id],
     );

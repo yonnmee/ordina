@@ -47,13 +47,16 @@ export async function listSales(db: Queryable, shiftId: string): Promise<Sale[]>
 
 export async function listExpenses(db: Queryable, shiftId: string): Promise<Expense[]> {
   const [rows] = await db.query<RowDataPacket[]>(
-    `SELECT * FROM expenses WHERE shift_id = ? ORDER BY created_at DESC, id`,
+    `SELECT e.*, COALESCE(ec.name, e.category) AS category_name
+       FROM expenses e LEFT JOIN expense_categories ec ON ec.id = e.category
+      WHERE e.shift_id = ? ORDER BY e.created_at DESC, e.id`,
     [shiftId],
   );
   return rows.map((r) => ({
     id: r.id,
     shift_id: r.shift_id,
     category: r.category,
+    category_name: r.category_name,
     payment_source: r.payment_source,
     amount_cents: num(r.amount_cents),
     description: r.description,

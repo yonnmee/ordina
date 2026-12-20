@@ -16,7 +16,7 @@ export function Card({ className, children, ...rest }: React.HTMLAttributes<HTML
 
 export function CardTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-pos-slate/15 px-5 py-3.5">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-pos-slate/15 px-5 py-3.5">
       <h2 className="text-xs font-semibold tracking-[0.08em] text-pos-ink uppercase">{children}</h2>
       {action}
     </div>
@@ -202,8 +202,13 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
-      onCancel={onClose}
+      // Solo los eventos de esta ventana (no de una ventana abierta dentro de ella).
+      onClose={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      onCancel={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       className="m-auto w-[min(92vw,420px)] rounded-2xl border border-pos-slate/25 bg-pos-card p-0 text-pos-ink backdrop:bg-pos-header/50"
     >
       {open && (

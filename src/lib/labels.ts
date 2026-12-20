@@ -7,16 +7,6 @@ export const CHANNEL_LABEL: Record<Channel, string> = {
 
 export const SALE_STATUS_LABEL = { paid: "Pagada", voided: "Anulada" } as const;
 
-export const EXPENSE_CATEGORIES = ["insumos", "gas", "empaques", "delivery", "otros"] as const;
-export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
-export const EXPENSE_CATEGORY_LABEL: Record<ExpenseCategory, string> = {
-  insumos: "Insumos",
-  gas: "Gas",
-  empaques: "Empaques",
-  delivery: "Delivery",
-  otros: "Otros",
-};
-
 export const PAYMENT_SOURCES = ["cash_drawer", "transfer"] as const;
 export type PaymentSource = (typeof PAYMENT_SOURCES)[number];
 export const PAYMENT_SOURCE_LABEL: Record<PaymentSource, string> = {

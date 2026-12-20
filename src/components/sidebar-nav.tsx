@@ -18,7 +18,7 @@ const ITEMS = [
 export function SidebarNav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Secciones" className="no-print grid grid-cols-4 gap-2 xl:flex xl:flex-col xl:gap-2.5">
+    <nav aria-label="Secciones" className="no-print grid grid-cols-2 gap-2 sm:grid-cols-4 xl:flex xl:flex-col xl:gap-2.5">
       {ITEMS.map((item) => {
         const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
         return (

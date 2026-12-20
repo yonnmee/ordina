@@ -2,7 +2,7 @@ import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
 import { num, type Queryable } from "./db";
 import { BUSINESS_UTC_OFFSET } from "./time";
-import type { Channel, ExpenseCategory, PaymentSource } from "./labels";
+import type { Channel, PaymentSource } from "./labels";
 import type { Report, Shift, ShiftClosing, ShiftTotals } from "./types";
 
 function iso(value: unknown): string {
@@ -141,9 +141,11 @@ export async function buildReport(db: Queryable, shift: Shift, channel: Channel 
   );
 
   const [byCategory] = await db.query<RowDataPacket[]>(
-    `SELECT category, payment_source, COUNT(*) AS n, SUM(amount_cents) AS total
-       FROM expenses WHERE shift_id = ? AND status = 'active'
-      GROUP BY category, payment_source ORDER BY total DESC`,
+    `SELECT e.category, COALESCE(MAX(ec.name), e.category) AS category_name, e.payment_source,
+            COUNT(*) AS n, SUM(e.amount_cents) AS total
+       FROM expenses e LEFT JOIN expense_categories ec ON ec.id = e.category
+      WHERE e.shift_id = ? AND e.status = 'active'
+      GROUP BY e.category, e.payment_source ORDER BY total DESC`,
     [shift.id],
   );
 
@@ -199,7 +201,8 @@ export async function buildReport(db: Queryable, shift: Shift, channel: Channel 
       total_cents: num(r.total),
     })),
     by_category: byCategory.map((r) => ({
-      category: r.category as ExpenseCategory,
+      category: r.category,
+      category_name: r.category_name,
       payment_source: r.payment_source as PaymentSource,
       count: num(r.n),
       total_cents: num(r.total),

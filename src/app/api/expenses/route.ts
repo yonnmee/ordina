@@ -1,7 +1,8 @@
 import { requireAdmin } from "@/lib/auth";
-import { getPool, withTransaction } from "@/lib/db";
+import { getDb, withTransaction } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
-import { EXPENSE_CATEGORIES, PAYMENT_SOURCES } from "@/lib/labels";
+import { getCategory } from "@/lib/categories";
+import { PAYMENT_SOURCES } from "@/lib/labels";
 import { isCents } from "@/lib/money";
 import { getOpenShift, isUuid } from "@/lib/queries";
 import { listExpenses } from "@/lib/sales";
@@ -11,7 +12,7 @@ export async function GET(request: Request) {
   const denied = requireAdmin(request);
   if (denied) return denied;
   try {
-    const db = getPool();
+    const db = (await getDb());
     const param = new URL(request.url).searchParams.get("shift_id");
     let shiftId: string | null = null;
     if (param) {
@@ -33,8 +34,8 @@ export async function POST(request: Request) {
   try {
     const body = await readJson(request);
     const description = text(body.description, "la descripción", { max: 255 })!;
-    const category = body.category;
-    if (!EXPENSE_CATEGORIES.includes(category as never)) throw new HttpError(400, "Elige una categoría.");
+    const category = typeof body.category === "string" ? body.category : "";
+    if (!category) throw new HttpError(400, "Elige una categoría.");
     const source = body.payment_source;
     if (!PAYMENT_SOURCES.includes(source as never)) throw new HttpError(400, "Elige el origen del fondo.");
     if (!isCents(body.amount_cents, { allowZero: false })) throw new HttpError(400, "El monto debe ser mayor que cero.");
@@ -43,6 +44,8 @@ export async function POST(request: Request) {
     const id = await withTransaction(async (conn) => {
       const shift = await getOpenShift(conn, { forUpdate: true });
       if (!shift) throw new HttpError(409, "No hay turno abierto. Abre uno en CONFIGURACIÓN.");
+      const cat = await getCategory(conn, "expense", category);
+      if (!cat || !cat.is_active) throw new HttpError(400, "Esa categoría de gasto no existe o está desactivada.");
       const newId = crypto.randomUUID();
       await conn.query(
         `INSERT INTO expenses (id, shift_id, category, payment_source, amount_cents, description, status)

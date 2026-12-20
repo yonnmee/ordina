@@ -1,6 +1,6 @@
 import type { RowDataPacket } from "mysql2/promise";
 import { requireAdmin } from "@/lib/auth";
-import { getPool, num, withTransaction } from "@/lib/db";
+import { getDb, num, withTransaction } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { isCents } from "@/lib/money";
 import { getOpenShift, isUuid } from "@/lib/queries";
@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   const denied = requireAdmin(request);
   if (denied) return denied;
   try {
-    const db = getPool();
+    const db = (await getDb());
     const param = new URL(request.url).searchParams.get("shift_id");
     let shiftId: string | null = null;
     if (param) {

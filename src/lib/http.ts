@@ -35,5 +35,41 @@ export function handleError(error: unknown): Response {
     return Response.json({ error: error.message }, { status: error.status });
   }
   console.error(error);
-  return Response.json({ error: "Error del servidor. Intenta de nuevo." }, { status: 500 });
+  return Response.json({ error: describeServerError(error) }, { status: 500 });
+}
+
+const CONNECTION_CODES = new Set([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "ETIMEDOUT",
+  "ECONNRESET",
+  "EAI_AGAIN",
+  "PROTOCOL_CONNECTION_LOST",
+  "HANDSHAKE_SSL_ERROR",
+  "HANDSHAKE_NO_SSL_SUPPORT",
+  "PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED",
+]);
+
+/** Mensaje claro, sin datos sensibles, para saber qué revisar en Vercel o en la base de datos. */
+export function describeServerError(error: unknown): string {
+  const e = error as { code?: string; errno?: number; message?: string };
+  const code = e?.code ?? "";
+  const message = e?.message ?? "";
+  if (message.includes("DATABASE_URL")) return "Falta DATABASE_URL en las variables de Vercel.";
+  if (message.includes("ADMIN_PASSWORD")) return "Falta ADMIN_PASSWORD en las variables de Vercel.";
+  if (message.includes("ADMIN_SESSION_SECRET")) return "Falta ADMIN_SESSION_SECRET (mínimo 16 caracteres) en las variables de Vercel.";
+  if (code === "ER_ACCESS_DENIED_ERROR" || code === "ER_DBACCESS_DENIED_ERROR") {
+    return "La base de datos rechazó el usuario o la contraseña de DATABASE_URL.";
+  }
+  if (code === "ER_TABLEACCESS_DENIED_ERROR" || code === "ER_SPECIFIC_ACCESS_DENIED_ERROR") {
+    return "El usuario de la base de datos no tiene permiso para crear o cambiar tablas. Dale permisos CREATE y ALTER, o corre db/migrations/002_categories.sql.";
+  }
+  if (code === "ER_BAD_DB_ERROR") return "La base de datos de DATABASE_URL no existe. Revisa el nombre al final de la dirección.";
+  if (code === "ER_SECURE_TRANSPORT_REQUIRED" || /insecure transport|ssl|tls|certificate/i.test(message)) {
+    return "La base de datos exige conexión segura (TLS). Revisa DATABASE_URL.";
+  }
+  if (CONNECTION_CODES.has(code)) return `No se pudo conectar a la base de datos (${code}). Revisa DATABASE_URL.`;
+  if (code === "ER_NO_SUCH_TABLE") return "Faltan tablas en la base de datos. Revisa que DATABASE_URL apunte a la base correcta.";
+  if (code.startsWith("ER_")) return `Error de la base de datos (${code}). Intenta de nuevo.`;
+  return "Error del servidor. Intenta de nuevo.";
 }

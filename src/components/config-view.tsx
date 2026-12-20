@@ -1,20 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
-import { categoryLabel } from "@/lib/labels";
 import { centsToPlain, formatRD, parseRdToCents } from "@/lib/money";
 import { formatBusinessDate, formatDateTime } from "@/lib/time";
-import type { CatalogItem } from "@/lib/types";
+import type { CatalogItem, Category } from "@/lib/types";
+import { CategoryDialog, CategoryManager, useCategories } from "./categories";
 import { useShift } from "./shift-context";
-import { Alert, Badge, Button, Card, CardTitle, cx, Empty, Field, Input, Modal, MoneyInput, useToast } from "./ui";
+import { Alert, Badge, Button, Card, CardTitle, cx, Empty, Field, Input, Modal, MoneyInput, Select, useToast } from "./ui";
 
 export function ConfigView() {
+  const [version, setVersion] = useState(0);
+  const bump = () => setVersion((v) => v + 1);
   return (
-    <div className="grid gap-4 xl:grid-cols-[400px_minmax(0,1fr)]">
-      <ShiftPanel />
-      <CatalogAdmin />
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+      <div className="flex min-w-0 flex-col gap-4">
+        <ShiftPanel />
+        <CategoryManager kind="expense" />
+      </div>
+      <div className="flex min-w-0 flex-col gap-4">
+        <CatalogAdmin version={version} onCategoriesChanged={bump} />
+        <CategoryManager kind="product" onChanged={bump} version={version} />
+      </div>
     </div>
   );
 }
@@ -38,7 +46,7 @@ export function ShiftPanel() {
 
   if (!shift || !totals) {
     return (
-      <Card className="self-start">
+      <Card>
         <CardTitle>Abrir turno</CardTitle>
         <form
           className="flex flex-col gap-4 p-5"
@@ -82,7 +90,7 @@ export function ShiftPanel() {
     ["Gastos por transferencia", totals.expenses_transfer_cents],
   ];
   return (
-    <Card className="self-start">
+    <Card>
       <CardTitle
         action={
           <Button size="sm" variant="ghost" onClick={() => refresh()}>
@@ -131,7 +139,7 @@ export function ShiftPanel() {
 
 type Draft = { id: string | null; name: string; category: string; price: string; is_active: boolean };
 
-function CatalogAdmin() {
+function CatalogAdmin({ version, onCategoriesChanged }: { version: number; onCategoriesChanged: () => void }) {
   const toast = useToast();
   const [items, setItems] = useState<CatalogItem[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -148,11 +156,11 @@ function CatalogAdmin() {
     }
   }, []);
 
+  const { categories, reload: reloadCategories } = useCategories("product");
   useEffect(() => {
     load();
-  }, [load]);
-
-  const categories = useMemo(() => [...new Set(items.map((i) => i.category))], [items]);
+    reloadCategories();
+  }, [load, reloadCategories, version]);
   const visible = showInactive ? items : items.filter((i) => i.is_active);
 
   async function toggle(item: CatalogItem) {
@@ -166,7 +174,7 @@ function CatalogAdmin() {
   }
 
   return (
-    <Card className="min-w-0 self-start">
+    <Card className="min-w-0">
       <CardTitle
         action={
           <div className="flex items-center gap-2">
@@ -174,7 +182,7 @@ function CatalogAdmin() {
               <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} className="accent-pos-header" />
               Ver inactivos
             </label>
-            <Button size="sm" variant="primary" onClick={() => setDraft({ id: null, name: "", category: categories[0] ?? "", price: "", is_active: true })}>
+            <Button size="sm" variant="primary" onClick={() => setDraft({ id: null, name: "", category: categories.find((c) => c.is_active)?.id ?? "", price: "", is_active: true })}>
               + Nuevo producto
             </Button>
           </div>
@@ -205,7 +213,7 @@ function CatalogAdmin() {
               {visible.map((item) => (
                 <tr key={item.id} className={cx(!item.is_active && "text-pos-slate")}>
                   <td className="px-5 py-3 font-medium">{item.name}</td>
-                  <td className="px-3 py-3">{categoryLabel(item.category)}</td>
+                  <td className="px-3 py-3">{item.category_name}</td>
                   <td className="px-3 py-3 text-right font-semibold tabular-nums">{formatRD(item.price_cents)}</td>
                   <td className="px-3 py-3">{item.is_active ? <Badge>Activo</Badge> : <Badge muted>Inactivo</Badge>}</td>
                   <td className="px-5 py-3">
@@ -239,6 +247,10 @@ function CatalogAdmin() {
           toast.show(msg);
           await load();
         }}
+        onCategoryCreated={() => {
+          reloadCategories();
+          onCategoriesChanged();
+        }}
       />
       {toast.node}
     </Card>
@@ -250,12 +262,19 @@ function ProductDialog({
   categories,
   onClose,
   onSaved,
+  onCategoryCreated,
 }: {
   draft: Draft | null;
-  categories: string[];
+  categories: Category[];
   onClose: () => void;
   onSaved: (message: string) => Promise<void>;
+  onCategoryCreated: () => void;
 }) {
+  const [newCategoryOpen, setNewCategoryOpen] = useState(false);
+  const [extra, setExtra] = useState<Category[]>([]);
+  const options = [...categories, ...extra.filter((e) => !categories.some((c) => c.id === e.id))].filter(
+    (c) => c.is_active || c.id === draft?.category,
+  );
   const [form, setForm] = useState<Draft | null>(draft);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -274,11 +293,11 @@ function ProductDialog({
             setError(null);
             const cents = parseRdToCents(form.price);
             if (!form.name.trim()) return setError("Escribe el nombre.");
-            if (!form.category.trim()) return setError("Escribe la categoría.");
+            if (!form.category) return setError("Elige una categoría.");
             if (cents === null) return setError("Escribe un precio válido (máximo 2 decimales).");
             setBusy(true);
             try {
-              const body = { name: form.name.trim(), category: form.category.trim(), price_cents: cents, is_active: form.is_active };
+              const body = { name: form.name.trim(), category: form.category, price_cents: cents, is_active: form.is_active };
               if (form.id) await api(`/api/catalog/${encodeURIComponent(form.id)}`, { method: "PATCH", body });
               else await api("/api/catalog", { body });
               await onSaved(form.id ? "Producto actualizado" : "Producto creado");
@@ -290,18 +309,29 @@ function ProductDialog({
           }}
         >
           <Field label="Nombre">{(id) => <Input id={id} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={150} autoFocus />}</Field>
-          <Field label="Categoría" hint="Elige una existente o escribe una nueva.">
-            {(id) => (
-              <>
-                <Input id={id} list="categorias" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} maxLength={80} />
-                <datalist id="categorias">
-                  {categories.map((c) => (
-                    <option key={c} value={c} />
-                  ))}
-                </datalist>
-              </>
-            )}
-          </Field>
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between">
+              <label htmlFor="producto-categoria" className="text-xs font-medium text-pos-slate">
+                Categoría
+              </label>
+              <button
+                type="button"
+                onClick={() => setNewCategoryOpen(true)}
+                className="text-xs font-semibold text-pos-ink underline decoration-pos-slate/40 underline-offset-2 hover:decoration-pos-ink"
+              >
+                + Nueva categoría
+              </button>
+            </div>
+            <Select id="producto-categoria" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+              {!form.category && <option value="">Elige una categoría</option>}
+              {options.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                  {c.is_active ? "" : " (inactiva)"}
+                </option>
+              ))}
+            </Select>
+          </div>
           <Field label="Precio">{(id) => <MoneyInput id={id} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />}</Field>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} className="accent-pos-header" />
@@ -318,6 +348,17 @@ function ProductDialog({
           </div>
         </form>
       )}
+      <CategoryDialog
+        kind="product"
+        open={newCategoryOpen}
+        onClose={() => setNewCategoryOpen(false)}
+        onSaved={(c) => {
+          setNewCategoryOpen(false);
+          setExtra((prev) => [...prev, c]);
+          setForm((f) => (f ? { ...f, category: c.id } : f));
+          onCategoryCreated();
+        }}
+      />
     </Modal>
   );
 }

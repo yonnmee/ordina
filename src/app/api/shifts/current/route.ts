@@ -1,5 +1,5 @@
 import { requireAdmin } from "@/lib/auth";
-import { getPool } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { handleError } from "@/lib/http";
 import { computeShiftTotals, getOpenShift } from "@/lib/queries";
 
@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   const denied = requireAdmin(request);
   if (denied) return denied;
   try {
-    const db = getPool();
+    const db = (await getDb());
     const shift = await getOpenShift(db);
     const totals = shift ? await computeShiftTotals(db, shift) : null;
     return Response.json({ shift, totals }, { headers: { "Cache-Control": "no-store" } });

@@ -12,17 +12,25 @@ Next.js (App Router) + TypeScript + Tailwind CSS v4 + MySQL 8 (`mysql2/promise`)
    mysql -u root -p < db/seeds/001_catalog_items.sql
    ```
 
-   Usuario recomendado para la app (solo lee y escribe; nunca borra):
+   La app también crea sola, al arrancar, las tablas que falten y aplica
+   `db/migrations/002_categories.sql` (categorías de productos y de gastos). Funciona en MySQL 8 y en TiDB.
+
+   Usuario recomendado para la app (nunca borra datos):
 
    ```sql
    CREATE USER 'ordina'@'%' IDENTIFIED BY 'una-contraseña';
-   GRANT SELECT, INSERT, UPDATE ON ordina.* TO 'ordina'@'%';
+   GRANT SELECT, INSERT, UPDATE, CREATE, ALTER, INDEX, REFERENCES ON ordina.* TO 'ordina'@'%';
    ```
+
+   Sin permisos `CREATE` y `ALTER`, corre tú `db/migrations/002_categories.sql` una vez.
 
    > Si MySQL usa `caching_sha2_password` (lo normal en MySQL 8) y te conectas **sin TLS**,
    > `mysql2` rechaza la conexión. En local crea el usuario con
    > `IDENTIFIED WITH mysql_native_password BY '...'`; en producción conéctate con TLS
    > (por ejemplo, `?ssl={"rejectUnauthorized":true}` al final de `DATABASE_URL`).
+   >
+   > Si el servidor de la base de datos no es local (por ejemplo, TiDB Cloud), la app usa TLS
+   > automáticamente. `DATABASE_SSL=false` lo desactiva; `DATABASE_SSL=true` lo fuerza.
 
 2. **Variables de entorno.** Copia `.env.example` a `.env.local` y completa:
 
@@ -45,9 +53,9 @@ Next.js (App Router) + TypeScript + Tailwind CSS v4 + MySQL 8 (`mysql2/promise`)
 |---|---|
 | Barra superior | Muestra el turno activo; al tocarlo lleva a CONFIGURACIÓN. Botón para cerrar sesión. |
 | **VENTA** | Productos activos por categoría, producto libre, canal (Mostrador / WhatsApp), pago en efectivo, transferencia o mixto, nota y lista de ventas del turno con **Anular**. |
-| **GASTOS** | Registrar gasto (descripción, 5 categorías, Caja / Transferencia, monto) y lista del turno con **Anular**. |
+| **GASTOS** | Registrar gasto (descripción, categoría, Caja / Transferencia, monto) y lista del turno con **Anular**. Se puede crear una categoría nueva desde el formulario. |
 | **REPORTE** | Elegir turno y canal, KPIs, gráficas, CSV, resumen para WhatsApp, imprimir y confirmar el cierre. |
-| **CONFIGURACIÓN** | Abrir turno y ver su cuadre en vivo; administrar el catálogo (crear, editar, activar / desactivar). |
+| **CONFIGURACIÓN** | Abrir turno y ver su cuadre en vivo; administrar productos, categorías de productos y categorías de gastos (crear, editar o renombrar, activar / desactivar). |
 
 Nada se borra: ventas y gastos se **anulan** con un motivo, y los productos se **desactivan**.
 
@@ -82,6 +90,8 @@ Todas las rutas, salvo las de `admin`, piden sesión (`requireAdmin`).
 | `GET /api/expenses?shift_id=` · `POST /api/expenses` | Gastos del turno · registrar gasto. |
 | `POST /api/expenses/:id/void` | Anular gasto (`void_reason`). |
 | `GET /api/catalog[?active=1]` · `POST /api/catalog` · `PATCH /api/catalog/:id` | Catálogo. |
+| `GET/POST /api/categories/product` · `GET/POST /api/categories/expense` | Categorías (`?active=1` para solo activas). |
+| `PATCH /api/categories/:tipo/:id` | Renombrar o activar / desactivar una categoría. |
 | `GET /api/reports?shift_id=&channel=` | Reporte (cuadre, canal, categorías, productos, por hora). |
 | `GET /api/reports/csv?shift_id=&channel=` | El mismo reporte en CSV. |
 

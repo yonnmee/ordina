@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
-import { CHANNEL_LABEL, EXPENSE_CATEGORY_LABEL, PAYMENT_SOURCE_LABEL, type Channel } from "@/lib/labels";
+import { CHANNEL_LABEL, PAYMENT_SOURCE_LABEL, type Channel } from "@/lib/labels";
 import { describeDifference, formatRD, parseRdToCents } from "@/lib/money";
 import { reportToWhatsApp } from "@/lib/report-text";
 import { formatBusinessDate, formatDateTime } from "@/lib/time";
@@ -155,7 +155,7 @@ export function ReporteView() {
             </div>
           </Card>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
             <Card className="print-card">
               <CardTitle>Ventas por canal</CardTitle>
               <div className="p-5">
@@ -170,7 +170,7 @@ export function ReporteView() {
             </Card>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
             <Card className="print-card">
               <CardTitle>Cuadre general</CardTitle>
               <dl className="divide-y divide-pos-slate/10 text-sm">
@@ -202,7 +202,7 @@ export function ReporteView() {
                     {report.by_category.map((g) => (
                       <li key={`${g.category}-${g.payment_source}`} className="flex justify-between gap-2">
                         <span>
-                          {EXPENSE_CATEGORY_LABEL[g.category]} <span className="text-pos-slate">· {PAYMENT_SOURCE_LABEL[g.payment_source]} · {g.count}</span>
+                          {g.category_name} <span className="text-pos-slate">· {PAYMENT_SOURCE_LABEL[g.payment_source]} · {g.count}</span>
                         </span>
                         <span className="tabular-nums">{formatRD(g.total_cents)}</span>
                       </li>

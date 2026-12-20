@@ -1,5 +1,5 @@
 import "server-only";
-import { getPool } from "./db";
+import { getDb } from "./db";
 import { HttpError } from "./http";
 import { buildReport, getDefaultShift, getShift, isUuid, parseChannel } from "./queries";
 import type { Report } from "./types";
@@ -9,7 +9,7 @@ export async function reportFromRequest(request: Request): Promise<Report | null
   const params = new URL(request.url).searchParams;
   const channel = parseChannel(params.get("channel"));
   if (channel === undefined) throw new HttpError(400, "Canal no válido.");
-  const db = getPool();
+  const db = (await getDb());
   const shiftId = params.get("shift_id");
   let shift;
   if (shiftId) {

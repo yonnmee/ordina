@@ -5,13 +5,17 @@ import type { CatalogItem } from "./types";
 
 export async function listCatalog(db: Queryable, { onlyActive = false } = {}): Promise<CatalogItem[]> {
   const [rows] = await db.query<RowDataPacket[]>(
-    `SELECT id, name, category, price_cents, is_active, updated_at FROM catalog_items
-      ${onlyActive ? "WHERE is_active = TRUE" : ""} ORDER BY category, name`,
+    `SELECT ci.id, ci.name, ci.category, COALESCE(pc.name, ci.category) AS category_name,
+            ci.price_cents, ci.is_active, ci.updated_at
+       FROM catalog_items ci LEFT JOIN product_categories pc ON pc.id = ci.category
+      ${onlyActive ? "WHERE ci.is_active = TRUE AND COALESCE(pc.is_active, TRUE) = TRUE" : ""}
+      ORDER BY category_name, ci.name`,
   );
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
     category: r.category,
+    category_name: r.category_name,
     price_cents: num(r.price_cents),
     is_active: !!r.is_active,
     updated_at: r.updated_at instanceof Date ? r.updated_at.toISOString() : String(r.updated_at),

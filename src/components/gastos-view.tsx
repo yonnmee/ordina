@@ -3,16 +3,11 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
-import {
-  EXPENSE_CATEGORIES,
-  EXPENSE_CATEGORY_LABEL,
-  PAYMENT_SOURCE_LABEL,
-  type ExpenseCategory,
-  type PaymentSource,
-} from "@/lib/labels";
+import { PAYMENT_SOURCE_LABEL, type PaymentSource } from "@/lib/labels";
 import { formatRD, parseRdToCents } from "@/lib/money";
 import { formatTime } from "@/lib/time";
 import type { Expense } from "@/lib/types";
+import { CategoryDialog, useCategories } from "./categories";
 import { useShift } from "./shift-context";
 import { Alert, Badge, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, MoneyInput, Segmented, Select, useToast, VoidDialog } from "./ui";
 
@@ -27,7 +22,12 @@ export function GastosView() {
   const [voiding, setVoiding] = useState<Expense | null>(null);
 
   const [description, setDescription] = useState("");
-  const [category, setCategory] = useState<ExpenseCategory>("insumos");
+  const { categories, error: categoriesError, reload: reloadCategories } = useCategories("expense", { onlyActive: true });
+  const [category, setCategory] = useState("");
+  const [newCategoryOpen, setNewCategoryOpen] = useState(false);
+  useEffect(() => {
+    if (categories.length > 0 && !categories.some((c) => c.id === category)) setCategory(categories[0].id);
+  }, [categories, category]);
   const [paymentSource, setPaymentSource] = useState<PaymentSource>("cash_drawer");
   const [amount, setAmount] = useState("");
   const [saving, setSaving] = useState(false);
@@ -57,7 +57,7 @@ export function GastosView() {
     return expenses.filter(
       (e) =>
         (source === "all" || e.payment_source === source) &&
-        (!q || e.description.toLowerCase().includes(q) || EXPENSE_CATEGORY_LABEL[e.category].toLowerCase().includes(q)),
+        (!q || e.description.toLowerCase().includes(q) || e.category_name.toLowerCase().includes(q)),
     );
   }, [expenses, search, source]);
 
@@ -66,6 +66,7 @@ export function GastosView() {
     setError(null);
     const cents = parseRdToCents(amount);
     if (!description.trim()) return setError("Escribe la descripción.");
+    if (!category) return setError("Elige una categoría.");
     if (cents === null || cents <= 0) return setError("Escribe un monto válido (mayor que cero, máximo 2 decimales).");
     setSaving(true);
     try {
@@ -90,7 +91,7 @@ export function GastosView() {
           No hay turno abierto. <Link href="/configuracion" className="font-semibold text-pos-ink underline">Abre un turno</Link> para registrar gastos.
         </Alert>
       )}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="relative flex-1">
@@ -145,7 +146,7 @@ export function GastosView() {
                           <p className="truncate">{e.description}</p>
                           {e.status === "voided" && <p className="truncate text-xs">Motivo: {e.void_reason}</p>}
                         </td>
-                        <td className="px-3 py-3">{EXPENSE_CATEGORY_LABEL[e.category]}</td>
+                        <td className="px-3 py-3">{e.category_name}</td>
                         <td className="px-3 py-3">{PAYMENT_SOURCE_LABEL[e.payment_source]}</td>
                         <td className={cx("px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums", e.status === "voided" && "line-through")}>
                           {formatRD(e.amount_cents)}
@@ -174,17 +175,29 @@ export function GastosView() {
             <Field label="Descripción">
               {(id) => <Input id={id} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={255} placeholder="Ej.: Harina 25 lb" />}
             </Field>
-            <Field label="Categoría">
-              {(id) => (
-                <Select id={id} value={category} onChange={(e) => setCategory(e.target.value as ExpenseCategory)}>
-                  {EXPENSE_CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {EXPENSE_CATEGORY_LABEL[c]}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="gasto-categoria" className="text-xs font-medium text-pos-slate">
+                  Categoría
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setNewCategoryOpen(true)}
+                  className="text-xs font-semibold text-pos-ink underline decoration-pos-slate/40 underline-offset-2 hover:decoration-pos-ink"
+                >
+                  + Nueva categoría
+                </button>
+              </div>
+              <Select id="gasto-categoria" value={category} onChange={(e) => setCategory(e.target.value)}>
+                {categories.length === 0 && <option value="">Sin categorías</option>}
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+              {categoriesError && <p className="text-xs text-pos-ink">{categoriesError}</p>}
+            </div>
             <Field label="Origen del fondo">
               {() => (
                 <Segmented<PaymentSource>
@@ -215,6 +228,17 @@ export function GastosView() {
           await api(`/api/expenses/${voiding!.id}/void`, { body: { void_reason: reason } });
           toast.show("Gasto anulado");
           await Promise.all([load(), refreshShift()]);
+        }}
+      />
+      <CategoryDialog
+        kind="expense"
+        open={newCategoryOpen}
+        onClose={() => setNewCategoryOpen(false)}
+        onSaved={async (c) => {
+          setNewCategoryOpen(false);
+          await reloadCategories();
+          setCategory(c.id);
+          toast.show(`Categoría ${c.name} creada`);
         }}
       />
       {toast.node}

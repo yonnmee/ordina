@@ -1,5 +1,5 @@
 import { requireAdmin } from "@/lib/auth";
-import { getPool, isDuplicateKey } from "@/lib/db";
+import { getDb, isDuplicateKey } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { isCents } from "@/lib/money";
 import { getShift, listShifts } from "@/lib/queries";
@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   const denied = requireAdmin(request);
   if (denied) return denied;
   try {
-    return Response.json({ shifts: await listShifts(getPool()) });
+    return Response.json({ shifts: await listShifts((await getDb())) });
   } catch (error) {
     return handleError(error);
   }
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     if (!isCents(body.opening_cash_cents)) throw new HttpError(400, "El fondo inicial no es válido.");
     const id = crypto.randomUUID();
     try {
-      await getPool().query(
+      await (await getDb()).query(
         `INSERT INTO shifts (id, business_date, opened_by, opening_cash_cents) VALUES (?, ?, ?, ?)`,
         [id, businessDateToday(), openedBy, body.opening_cash_cents],
       );
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
       }
       throw error;
     }
-    return Response.json({ shift: await getShift(getPool(), id) }, { status: 201 });
+    return Response.json({ shift: await getShift((await getDb()), id) }, { status: 201 });
   } catch (error) {
     return handleError(error);
   }

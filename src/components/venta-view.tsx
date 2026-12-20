@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
-import { CHANNEL_LABEL, categoryLabel, type Channel } from "@/lib/labels";
+import { CHANNEL_LABEL, type Channel } from "@/lib/labels";
 import { centsToPlain, formatRD, parseRdToCents } from "@/lib/money";
 import { formatTime } from "@/lib/time";
 import type { CatalogItem, Sale } from "@/lib/types";
@@ -83,7 +83,11 @@ export function VentaView() {
     loadSales().catch(() => {});
   }, [loadSales]);
 
-  const categories = useMemo(() => [...new Set(catalog.map((c) => c.category))], [catalog]);
+  const categories = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of catalog) map.set(c.category, c.category_name);
+    return [...map.entries()];
+  }, [catalog]);
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     return catalog.filter(
@@ -163,7 +167,7 @@ export function VentaView() {
         </Alert>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_380px]">
         {/* Productos */}
         <Card className="flex min-w-0 flex-col">
           <div className="flex flex-col gap-3 border-b border-pos-slate/15 p-4 sm:flex-row sm:items-center">
@@ -188,9 +192,9 @@ export function VentaView() {
                 className={cx(inputClass, "w-auto min-w-36")}
               >
                 <option value="all">Todas las categorías</option>
-                {categories.map((c) => (
-                  <option key={c} value={c}>
-                    {categoryLabel(c)}
+                {categories.map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
                   </option>
                 ))}
               </select>
@@ -202,10 +206,24 @@ export function VentaView() {
 
           <div className="flex flex-col gap-5 p-4">
             {catalogError && <Alert tone="error">{catalogError}</Alert>}
-            {grouped.length === 0 && !catalogError && <Empty>No hay productos que coincidan.</Empty>}
+            {grouped.length === 0 && !catalogError && (
+              <Empty>
+                {catalog.length === 0 ? (
+                  <>
+                    Todavía no hay productos.{" "}
+                    <Link href="/configuracion" className="font-semibold text-pos-ink underline">
+                      Créalos en CONFIGURACIÓN
+                    </Link>
+                    .
+                  </>
+                ) : (
+                  "No hay productos que coincidan."
+                )}
+              </Empty>
+            )}
             {grouped.map(([cat, items]) => (
               <section key={cat}>
-                <h3 className="mb-2 text-xs font-semibold tracking-[0.08em] text-pos-slate uppercase">{categoryLabel(cat)}</h3>
+                <h3 className="mb-2 text-xs font-semibold tracking-[0.08em] text-pos-slate uppercase">{items[0].category_name}</h3>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {items.map((item) => {
                     const inCart = lines.find((l) => l.catalog_item_id === item.id)?.quantity ?? 0;
@@ -221,7 +239,7 @@ export function VentaView() {
                       >
                         <span>
                           <span className="block text-sm leading-snug font-semibold text-pos-ink">{item.name}</span>
-                          <span className="mt-0.5 block text-[11px] text-pos-slate">{categoryLabel(item.category)}</span>
+                          <span className="mt-0.5 block text-[11px] text-pos-slate">{item.category_name}</span>
                         </span>
                         <span className="mt-3 text-sm font-semibold whitespace-nowrap text-pos-ink tabular-nums">{formatRD(item.price_cents)}</span>
                         {inCart > 0 && (

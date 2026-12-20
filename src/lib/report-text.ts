@@ -1,5 +1,5 @@
 // Textos del reporte: CSV y resumen para WhatsApp (se usan en servidor y navegador).
-import { CHANNEL_LABEL, EXPENSE_CATEGORY_LABEL, PAYMENT_SOURCE_LABEL } from "./labels";
+import { CHANNEL_LABEL, PAYMENT_SOURCE_LABEL } from "./labels";
 import { centsToPlain, describeDifference, formatRD } from "./money";
 import { formatBusinessDate, formatHour } from "./time";
 import type { Report } from "./types";
@@ -44,7 +44,7 @@ export function reportToCsv(r: Report): string {
   lines.push("");
   lines.push(row("Gastos por categoría", "Origen", "Registros", "Total RD$"));
   for (const g of r.by_category) {
-    lines.push(row(EXPENSE_CATEGORY_LABEL[g.category], PAYMENT_SOURCE_LABEL[g.payment_source], g.count, centsToPlain(g.total_cents)));
+    lines.push(row(g.category_name, PAYMENT_SOURCE_LABEL[g.payment_source], g.count, centsToPlain(g.total_cents)));
   }
   lines.push("");
   lines.push(row("Productos más vendidos", "Unidades", "Total RD$"));
