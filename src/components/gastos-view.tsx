@@ -1,0 +1,223 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { api } from "@/lib/client";
+import {
+  EXPENSE_CATEGORIES,
+  EXPENSE_CATEGORY_LABEL,
+  PAYMENT_SOURCE_LABEL,
+  type ExpenseCategory,
+  type PaymentSource,
+} from "@/lib/labels";
+import { formatRD, parseRdToCents } from "@/lib/money";
+import { formatTime } from "@/lib/time";
+import type { Expense } from "@/lib/types";
+import { useShift } from "./shift-context";
+import { Alert, Badge, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, MoneyInput, Segmented, Select, useToast, VoidDialog } from "./ui";
+
+type SourceFilter = "all" | PaymentSource;
+
+export function GastosView() {
+  const { shift, refresh: refreshShift } = useShift();
+  const toast = useToast();
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [search, setSearch] = useState("");
+  const [source, setSource] = useState<SourceFilter>("all");
+  const [voiding, setVoiding] = useState<Expense | null>(null);
+
+  const [description, setDescription] = useState("");
+  const [category, setCategory] = useState<ExpenseCategory>("insumos");
+  const [paymentSource, setPaymentSource] = useState<PaymentSource>("cash_drawer");
+  const [amount, setAmount] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    if (!shift) {
+      setExpenses([]);
+      return;
+    }
+    const d = await api<{ expenses: Expense[] }>(`/api/expenses?shift_id=${shift.id}`);
+    setExpenses(d.expenses);
+  }, [shift]);
+
+  useEffect(() => {
+    load().catch(() => {});
+  }, [load]);
+
+  const active = expenses.filter((e) => e.status === "active");
+  const sum = (list: Expense[]) => list.reduce((s, e) => s + e.amount_cents, 0);
+  const kpiTotal = sum(active);
+  const kpiCash = sum(active.filter((e) => e.payment_source === "cash_drawer"));
+  const kpiTransfer = sum(active.filter((e) => e.payment_source === "transfer"));
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return expenses.filter(
+      (e) =>
+        (source === "all" || e.payment_source === source) &&
+        (!q || e.description.toLowerCase().includes(q) || EXPENSE_CATEGORY_LABEL[e.category].toLowerCase().includes(q)),
+    );
+  }, [expenses, search, source]);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    const cents = parseRdToCents(amount);
+    if (!description.trim()) return setError("Escribe la descripción.");
+    if (cents === null || cents <= 0) return setError("Escribe un monto válido (mayor que cero, máximo 2 decimales).");
+    setSaving(true);
+    try {
+      await api("/api/expenses", {
+        body: { description: description.trim(), category, payment_source: paymentSource, amount_cents: cents },
+      });
+      toast.show(`Gasto guardado · ${formatRD(cents)}`);
+      setDescription("");
+      setAmount("");
+      await Promise.all([load(), refreshShift()]);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {!shift && (
+        <Alert>
+          No hay turno abierto. <Link href="/configuracion" className="font-semibold text-pos-ink underline">Abre un turno</Link> para registrar gastos.
+        </Alert>
+      )}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <svg viewBox="0 0 24 24" className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-pos-slate" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" strokeLinecap="round" />
+              </svg>
+              <Input aria-label="Buscar gastos" placeholder="Buscar gastos" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
+            </div>
+            <div className="sm:w-80">
+              <Segmented<SourceFilter>
+                label="Filtrar por origen"
+                value={source}
+                onChange={setSource}
+                options={[
+                  { value: "all", label: "Todos" },
+                  { value: "cash_drawer", label: "Caja" },
+                  { value: "transfer", label: "Transferencia" },
+                ]}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Kpi label="Total gastos del turno" value={formatRD(kpiTotal)} sub={`${active.length} ${active.length === 1 ? "gasto activo" : "gastos activos"}`} />
+            <Kpi label="Desde caja" value={formatRD(kpiCash)} />
+            <Kpi label="Por transferencia" value={formatRD(kpiTransfer)} />
+          </div>
+
+          <Card className="min-w-0">
+            <CardTitle>Gastos del turno</CardTitle>
+            {visible.length === 0 ? (
+              <Empty>{shift ? (expenses.length ? "Ningún gasto coincide con el filtro." : "Todavía no hay gastos en este turno.") : "Sin turno abierto."}</Empty>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[600px] text-sm">
+                  <thead>
+                    <tr className="text-left text-xs text-pos-slate">
+                      <th className="px-5 py-2.5 font-medium">Hora</th>
+                      <th className="px-3 py-2.5 font-medium">Descripción</th>
+                      <th className="px-3 py-2.5 font-medium">Categoría</th>
+                      <th className="px-3 py-2.5 font-medium">Origen</th>
+                      <th className="px-3 py-2.5 text-right font-medium">Monto (RD$)</th>
+                      <th className="px-5 py-2.5" />
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-pos-slate/10">
+                    {visible.map((e) => (
+                      <tr key={e.id} className={e.status === "voided" ? "text-pos-slate" : ""}>
+                        <td className="px-5 py-3 whitespace-nowrap tabular-nums">{formatTime(e.created_at)}</td>
+                        <td className="max-w-[240px] px-3 py-3">
+                          <p className="truncate">{e.description}</p>
+                          {e.status === "voided" && <p className="truncate text-xs">Motivo: {e.void_reason}</p>}
+                        </td>
+                        <td className="px-3 py-3">{EXPENSE_CATEGORY_LABEL[e.category]}</td>
+                        <td className="px-3 py-3">{PAYMENT_SOURCE_LABEL[e.payment_source]}</td>
+                        <td className={cx("px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums", e.status === "voided" && "line-through")}>
+                          {formatRD(e.amount_cents)}
+                        </td>
+                        <td className="px-5 py-3 text-right">
+                          {e.status === "active" ? (
+                            <Button size="sm" variant="ghost" onClick={() => setVoiding(e)}>
+                              Anular
+                            </Button>
+                          ) : (
+                            <Badge muted>Anulado</Badge>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </div>
+
+        <Card className="self-start lg:sticky lg:top-4">
+          <CardTitle>Registrar gasto</CardTitle>
+          <form className="flex flex-col gap-4 p-5" onSubmit={save}>
+            <Field label="Descripción">
+              {(id) => <Input id={id} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={255} placeholder="Ej.: Harina 25 lb" />}
+            </Field>
+            <Field label="Categoría">
+              {(id) => (
+                <Select id={id} value={category} onChange={(e) => setCategory(e.target.value as ExpenseCategory)}>
+                  {EXPENSE_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {EXPENSE_CATEGORY_LABEL[c]}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <Field label="Origen del fondo">
+              {() => (
+                <Segmented<PaymentSource>
+                  label="Origen del fondo"
+                  value={paymentSource}
+                  onChange={setPaymentSource}
+                  options={[
+                    { value: "cash_drawer", label: "Caja" },
+                    { value: "transfer", label: "Transferencia" },
+                  ]}
+                />
+              )}
+            </Field>
+            <Field label="Monto (RD$)">{(id) => <MoneyInput id={id} value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
+            {error && <Alert tone="error">{error}</Alert>}
+            <Button type="submit" variant="primary" size="lg" disabled={!shift || saving} className="w-full">
+              {saving ? "Guardando…" : "Guardar gasto"}
+            </Button>
+          </form>
+        </Card>
+      </div>
+
+      <VoidDialog
+        open={!!voiding}
+        what={voiding ? `gasto de ${formatRD(voiding.amount_cents)}` : "gasto"}
+        onClose={() => setVoiding(null)}
+        onConfirm={async (reason) => {
+          await api(`/api/expenses/${voiding!.id}/void`, { body: { void_reason: reason } });
+          toast.show("Gasto anulado");
+          await Promise.all([load(), refreshShift()]);
+        }}
+      />
+      {toast.node}
+    </div>
+  );
+}
