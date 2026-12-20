@@ -12,7 +12,7 @@ export async function GET(request: Request) {
   try {
     return Response.json({ shifts: await listShifts((await getDb())) });
   } catch (error) {
-    return handleError(error);
+    return handleError(error, "GET /api/shifts");
   }
 }
 
@@ -38,6 +38,6 @@ export async function POST(request: Request) {
     }
     return Response.json({ shift: await getShift((await getDb()), id) }, { status: 201 });
   } catch (error) {
-    return handleError(error);
+    return handleError(error, "POST /api/shifts");
   }
 }
