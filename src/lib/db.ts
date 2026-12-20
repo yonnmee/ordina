@@ -1,5 +1,6 @@
 import "server-only";
 import mysql from "mysql2/promise";
+import { logServerError } from "./http";
 import { ensureSchema } from "./schema";
 
 declare global {
@@ -13,6 +14,9 @@ function createPool(): mysql.Pool {
     uri: url,
     ...tlsOptions(url),
     connectionLimit: 10,
+    connectTimeout: 10_000,
+    // Vercel congela las funciones entre solicitudes; mantener vivas las conexiones evita cortes.
+    enableKeepAlive: true,
     // Todo en UTC; la interfaz convierte a America/Santo_Domingo.
     timezone: "Z",
     // DATE (business_date) llega como texto "YYYY-MM-DD", sin corrimientos de zona.
@@ -20,7 +24,9 @@ function createPool(): mysql.Pool {
   });
   // Que MySQL también trabaje en UTC en cada conexión (TIMESTAMP se convierte según la sesión).
   pool.pool.on("connection", (conn) => {
-    conn.query("SET time_zone = '+00:00'");
+    conn.query("SET time_zone = '+00:00'", (error: unknown) => {
+      if (error) logServerError("SET time_zone", error);
+    });
   });
   return pool;
 }
@@ -29,19 +35,21 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
 /**
  * Servicios en la nube como TiDB Cloud exigen conexión cifrada (TLS).
- * Si DATABASE_URL no trae ?ssl=... y el servidor no es local, se activa TLS verificando el certificado.
- * DATABASE_SSL=false lo desactiva (solo para redes privadas).
+ * Si el servidor no es local, se activa TLS verificando el certificado con las CA que ya trae Node
+ * (TiDB Cloud Serverless usa un certificado público, no hace falta archivo CA).
+ * Esta opción se pasa siempre de forma explícita: mysql2 la prefiere a cualquier ?ssl=... de DATABASE_URL,
+ * así un ?ssl=true o ?sslaccept=strict copiado de otro lado no deja la conexión sin cifrar.
+ * DATABASE_SSL=false lo desactiva (solo para redes privadas); DATABASE_SSL=true lo fuerza también en local.
  */
-function tlsOptions(url: string): { ssl?: mysql.SslOptions } {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return {};
-  }
-  if (parsed.searchParams.has("ssl")) return {};
+export function tlsOptions(url: string): { ssl?: mysql.SslOptions } {
   if (process.env.DATABASE_SSL === "false") return {};
-  if (process.env.DATABASE_SSL !== "true" && LOCAL_HOSTS.has(parsed.hostname)) return {};
+  let hostname = "";
+  try {
+    hostname = new URL(url).hostname;
+  } catch {
+    // dirección rara: mejor cifrar
+  }
+  if (process.env.DATABASE_SSL !== "true" && LOCAL_HOSTS.has(hostname)) return {};
   return { ssl: { minVersion: "TLSv1.2", rejectUnauthorized: true } };
 }
 

@@ -30,12 +30,53 @@ export function text(value: unknown, field: string, { max, required = true }: { 
   return clean;
 }
 
-export function handleError(error: unknown): Response {
+export function handleError(error: unknown, context = "api"): Response {
   if (error instanceof HttpError) {
     return Response.json({ error: error.message }, { status: error.status });
   }
-  console.error(error);
+  logServerError(context, error);
   return Response.json({ error: describeServerError(error) }, { status: 500 });
+}
+
+/**
+ * Detalle del error para los logs de Vercel: code, errno, sqlState y sqlMessage de MySQL/TiDB,
+ * más el SQL sin valores. Nunca imprime DATABASE_URL ni los parámetros de la consulta.
+ */
+export function errorDetails(error: unknown): Record<string, unknown> {
+  const e = (error ?? {}) as {
+    name?: string;
+    message?: string;
+    code?: string;
+    errno?: number;
+    sqlState?: string;
+    sqlMessage?: string;
+    sql?: string;
+    fatal?: boolean;
+    cause?: unknown;
+  };
+  const details: Record<string, unknown> = {
+    name: e.name,
+    code: e.code,
+    errno: e.errno,
+    sqlState: e.sqlState,
+    sqlMessage: e.sqlMessage,
+    message: redact(e.message),
+  };
+  if (typeof e.sql === "string") details.sql = redact(e.sql.replace(/\s+/g, " ").slice(0, 300));
+  if (e.fatal) details.fatal = true;
+  if (e.cause) details.cause = errorDetails(e.cause);
+  for (const key of Object.keys(details)) if (details[key] === undefined) delete details[key];
+  return details;
+}
+
+export function logServerError(context: string, error: unknown): void {
+  console.error(`[ordina] ${context} falló`, JSON.stringify(errorDetails(error)));
+  if (error instanceof Error && error.stack) console.error(redact(error.stack));
+}
+
+/** Quita usuario y contraseña si algún mensaje trae una dirección mysql://usuario:clave@host. */
+function redact(value: string | undefined): string | undefined {
+  return value?.replace(/(mysql:\/\/)[^@\s]*@/gi, "$1***@");
 }
 
 const CONNECTION_CODES = new Set([
@@ -70,6 +111,11 @@ export function describeServerError(error: unknown): string {
   }
   if (CONNECTION_CODES.has(code)) return `No se pudo conectar a la base de datos (${code}). Revisa DATABASE_URL.`;
   if (code === "ER_NO_SUCH_TABLE") return "Faltan tablas en la base de datos. Revisa que DATABASE_URL apunte a la base correcta.";
+  if (e?.errno === 8200 || /unsupported modify column/i.test(message)) {
+    return "TiDB no aceptó un cambio de tabla (errno 8200). Revisa los logs de Vercel.";
+  }
   if (code.startsWith("ER_")) return `Error de la base de datos (${code}). Intenta de nuevo.`;
+  // TiDB usa números propios (8xxx, 9xxx) que mysql2 no traduce a un code.
+  if (typeof e?.errno === "number" && e.errno > 0) return `Error de la base de datos (errno ${e.errno}). Revisa los logs de Vercel.`;
   return "Error del servidor. Intenta de nuevo.";
 }

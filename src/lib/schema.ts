@@ -1,12 +1,13 @@
 import "server-only";
 import type mysql from "mysql2/promise";
 import type { RowDataPacket } from "mysql2/promise";
+import { logServerError } from "./http";
 
 /**
  * Prepara la base de datos al arrancar (una vez por proceso). Todo es idempotente:
  * 1. Tablas de db/migrations/001_initial_schema.sql si faltan (base nueva, por ejemplo en TiDB).
  * 2. db/migrations/002_categories.sql: categorías de productos y de gastos.
- * Nunca borra datos.
+ * Las tablas que ya existen no se vuelven a declarar. Nunca borra tablas ni datos.
  */
 
 const TABLES_001 = [
@@ -110,32 +111,123 @@ const CATEGORY_TABLE = (table: string) => `CREATE TABLE IF NOT EXISTS ${table} (
     UNIQUE KEY uq_${table}_name (name)
   ) ENGINE=InnoDB`;
 
-async function migrate(pool: mysql.Pool): Promise<void> {
-  for (const sql of TABLES_001) await pool.query(sql);
+type Step = () => Promise<unknown>;
 
-  await pool.query(CATEGORY_TABLE("product_categories"));
-  await pool.query(CATEGORY_TABLE("expense_categories"));
+const tableName = (sql: string) => /CREATE TABLE IF NOT EXISTS (\w+)/.exec(sql)![1];
+
+/** Paso obligatorio: si falla, se anota el detalle en los logs y se corta. */
+async function required(name: string, run: Step): Promise<void> {
+  try {
+    await run();
+  } catch (error) {
+    logServerError(`schema: ${name}`, error);
+    throw error;
+  }
+}
+
+/** Paso opcional: si falla, se anota en los logs y la app sigue funcionando. */
+async function optional(name: string, run: Step): Promise<void> {
+  try {
+    await run();
+  } catch (error) {
+    logServerError(`schema (opcional): ${name}`, error);
+  }
+}
+
+async function existingTables(pool: mysql.Pool): Promise<Set<string>> {
+  const [rows] = await pool.query<RowDataPacket[]>(
+    `SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()`,
+  );
+  return new Set(rows.map((r) => String(r.name).toLowerCase()));
+}
+
+async function migrate(pool: mysql.Pool): Promise<void> {
+  // Primero una consulta simple: si la conexión (usuario, TLS, base) falla, el log lo dice claro.
+  let tables = new Set<string>();
+  await required("conexión y lista de tablas", async () => {
+    tables = await existingTables(pool);
+  });
+
+  // Solo se crea lo que falta. Las tablas que ya existen (por ejemplo, creadas a mano en TiDB)
+  // no se tocan, así no importa si sus tipos o collations son un poco distintos.
+  const creates = [...TABLES_001, CATEGORY_TABLE("product_categories"), CATEGORY_TABLE("expense_categories")];
+  for (const sql of creates) {
+    const name = tableName(sql);
+    if (!tables.has(name)) await required(`crear ${name}`, () => pool.query(sql));
+  }
 
   // Categorías de gastos de siempre.
-  await pool.query(
-    `INSERT IGNORE INTO expense_categories (id, name) VALUES
-       ('insumos', 'Insumos'), ('gas', 'Gas'), ('empaques', 'Empaques'), ('delivery', 'Delivery'), ('otros', 'Otros')`,
+  await optional("categorías de gastos", () =>
+    pool.query(
+      `INSERT IGNORE INTO expense_categories (id, name) VALUES
+         ('insumos', 'Insumos'), ('gas', 'Gas'), ('empaques', 'Empaques'), ('delivery', 'Delivery'), ('otros', 'Otros')`,
+    ),
   );
 
   // Las categorías de productos que ya usan los productos.
-  await pool.query(
-    `INSERT IGNORE INTO product_categories (id, name)
-     SELECT DISTINCT category, CONCAT(UPPER(LEFT(category, 1)), SUBSTRING(category, 2))
-       FROM catalog_items`,
+  await optional("categorías de productos", () =>
+    pool.query(
+      `INSERT IGNORE INTO product_categories (id, name)
+       SELECT DISTINCT category, CONCAT(UPPER(LEFT(category, 1)), SUBSTRING(category, 2))
+         FROM catalog_items`,
+    ),
   );
 
   // expenses.category deja de ser una lista fija para aceptar categorías nuevas.
-  const [cols] = await pool.query<RowDataPacket[]>(
-    `SELECT DATA_TYPE AS t FROM information_schema.COLUMNS
-      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'expenses' AND COLUMN_NAME = 'category'`,
+  await optional("expenses.category a texto", () => expenseCategoryToText(pool));
+}
+
+async function expenseColumns(pool: mysql.Pool): Promise<Map<string, { type: string; columnType: string }>> {
+  const [rows] = await pool.query<RowDataPacket[]>(
+    `SELECT COLUMN_NAME AS name, DATA_TYPE AS t, COLUMN_TYPE AS ct FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'expenses'`,
   );
-  if (cols[0] && String(cols[0].t).toLowerCase() === "enum") {
-    await pool.query(`ALTER TABLE expenses MODIFY category VARCHAR(80) NOT NULL`);
+  return new Map(rows.map((r) => [String(r.name).toLowerCase(), { type: String(r.t).toLowerCase(), columnType: String(r.ct) }]));
+}
+
+/**
+ * Pasa expenses.category de ENUM a VARCHAR(80) sin perder datos.
+ * MySQL lo hace con un MODIFY. TiDB no permite cambiar un ENUM a otro tipo (errno 8200), así que ahí:
+ * 1. se agrega category_text y se copian los valores,
+ * 2. la columna vieja se renombra a category_enum_old (queda con sus datos, solo pasa a aceptar NULL),
+ * 3. category_text pasa a llamarse category.
+ * Cada paso revisa el estado actual, así que si algo se corta a la mitad, continúa en la próxima vez.
+ */
+async function expenseCategoryToText(pool: mysql.Pool): Promise<void> {
+  let cols = await expenseColumns(pool);
+  const current = cols.get("category");
+  if (current && current.type !== "enum") return; // ya está lista
+
+  if (current) {
+    try {
+      await pool.query(`ALTER TABLE expenses MODIFY category VARCHAR(80) NOT NULL`);
+      return;
+    } catch (error) {
+      const e = error as { errno?: number; message?: string };
+      if (e?.errno !== 8200 && !/unsupported modify column/i.test(e?.message ?? "")) throw error;
+      console.warn("[ordina] TiDB no permite MODIFY de ENUM a VARCHAR; se usa columna nueva y se conserva la vieja.");
+    }
+
+    if (!cols.has("category_text")) {
+      await pool.query(`ALTER TABLE expenses ADD COLUMN category_text VARCHAR(80) NULL`);
+    }
+    await pool.query(`UPDATE expenses SET category_text = CAST(category AS CHAR) WHERE category_text IS NULL`);
+    const [check] = await pool.query<RowDataPacket[]>(
+      `SELECT COUNT(*) AS n FROM expenses WHERE category_text IS NULL OR category_text <> CAST(category AS CHAR)`,
+    );
+    if (Number(check[0]?.n ?? 0) !== 0) throw new Error("La copia de expenses.category no coincide; no se cambió nada más.");
+    await pool.query(`ALTER TABLE expenses CHANGE COLUMN category category_enum_old ${current.columnType} NULL`);
+    cols = await expenseColumns(pool);
+  }
+
+  if (!cols.has("category") && cols.has("category_text")) {
+    if (cols.has("category_enum_old")) {
+      // Gastos que entraron justo durante el cambio.
+      await pool.query(
+        `UPDATE expenses SET category_text = CAST(category_enum_old AS CHAR) WHERE category_text IS NULL`,
+      );
+    }
+    await pool.query(`ALTER TABLE expenses CHANGE COLUMN category_text category VARCHAR(80) NOT NULL`);
   }
 }
 

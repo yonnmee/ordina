@@ -13,6 +13,6 @@ export async function GET(request: Request) {
     const totals = shift ? await computeShiftTotals(db, shift) : null;
     return Response.json({ shift, totals }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    return handleError(error);
+    return handleError(error, "GET /api/shifts/current");
   }
 }

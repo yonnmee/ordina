@@ -13,7 +13,7 @@ export async function GET(request: Request) {
     const onlyActive = new URL(request.url).searchParams.get("active") === "1";
     return Response.json({ items: await listCatalog((await getDb()), { onlyActive }) });
   } catch (error) {
-    return handleError(error);
+    return handleError(error, "GET /api/catalog");
   }
 }
 
@@ -45,6 +45,6 @@ export async function POST(request: Request) {
     }
     throw new HttpError(409, "No se pudo crear el producto. Intenta con otro nombre.");
   } catch (error) {
-    return handleError(error);
+    return handleError(error, "POST /api/catalog");
   }
 }
