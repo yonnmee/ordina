@@ -6,6 +6,7 @@ import { api } from "@/lib/client";
 import { centsToPlain, formatRD, parseRdToCents } from "@/lib/money";
 import { formatBusinessDate, formatDateTime } from "@/lib/time";
 import type { CatalogItem, Category } from "@/lib/types";
+import { AlertSettings } from "./alert-settings";
 import { BankManager } from "./banks";
 import { CategoryDialog, CategoryManager, useCategories } from "./categories";
 import { useShift } from "./shift-context";
@@ -18,6 +19,7 @@ export function ConfigView() {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-4">
         <ShiftPanel />
+        <AlertSettings />
         <BankManager />
         <CategoryManager kind="expense" />
       </div>

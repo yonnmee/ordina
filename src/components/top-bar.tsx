@@ -6,14 +6,16 @@ import { api } from "@/lib/client";
 import { formatBusinessDate } from "@/lib/time";
 import { useShift } from "./shift-context";
 
-export function OrdinaMark({ className = "h-7 w-7" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 32 32" className={className} aria-hidden>
-      <rect x="2" y="2" width="28" height="28" rx="9" fill="none" stroke="#ADEEFC" strokeWidth="2.5" />
-      <circle cx="16" cy="16" r="6" fill="none" stroke="#ADEEFC" strokeWidth="2.5" />
-      <circle cx="16" cy="16" r="1.8" fill="#ADEEFC" />
-    </svg>
-  );
+/** Logo de Ordina (marca completa). Archivo: public/ordina-logo.png */
+export function OrdinaLogo({ className = "h-10 w-auto" }: { className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/ordina-logo.png" alt="Ordina" width={678} height={209} className={className} />;
+}
+
+/** Solo la "O" del logo, para espacios pequeños. Archivo: public/ordina-mark.png */
+export function OrdinaMark({ className = "h-8 w-8" }: { className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/ordina-mark.png" alt="Ordina" width={256} height={256} className={className} />;
 }
 
 export function TopBar() {
@@ -21,15 +23,10 @@ export function TopBar() {
   const [leaving, setLeaving] = useState(false);
 
   return (
-    <header className="no-print flex h-16 items-center gap-2 rounded-2xl bg-pos-header px-3 sm:gap-3 sm:px-5">
-      <div className="flex min-w-0 shrink-0 items-center gap-2 sm:flex-1 sm:gap-2.5">
-        <OrdinaMark className="h-6 w-6 sm:h-7 sm:w-7" />
-        <span className="text-sm font-bold tracking-[0.14em] text-pos-ice sm:text-lg sm:tracking-[0.18em]">ORDINA</span>
-      </div>
+    <header className="no-print flex h-14 min-w-0 items-center gap-2 rounded-2xl bg-pos-header px-3 sm:h-16 sm:gap-3 sm:px-5">
+      <p className="hidden min-w-0 flex-1 truncate text-center text-lg font-bold tracking-wide text-white sm:block md:text-xl xl:text-2xl">Sandra Empanadas</p>
 
-      <p className="hidden flex-1 text-center text-base font-semibold text-white md:block">Sandra Empanadas</p>
-
-      <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">
+      <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:flex-none sm:gap-2">
         <Link
           href="/ajustes"
           title="Turno activo"

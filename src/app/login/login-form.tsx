@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Alert, Button, Field, Input } from "@/components/ui";
-import { OrdinaMark } from "@/components/top-bar";
+import { OrdinaLogo } from "@/components/top-bar";
 import { api } from "@/lib/client";
 
 export function LoginForm() {
@@ -12,12 +12,9 @@ export function LoginForm() {
 
   return (
     <div className="w-full max-w-sm overflow-hidden rounded-3xl border border-pos-slate/25 bg-pos-card">
-      <div className="flex flex-col items-center gap-2 bg-pos-header px-6 py-8">
-        <div className="flex items-center gap-2.5">
-          <OrdinaMark className="h-9 w-9" />
-          <span className="text-2xl font-bold tracking-[0.18em] text-pos-ice">ORDINA</span>
-        </div>
-        <p className="text-sm font-medium text-white">Sandra Empanadas</p>
+      <div className="flex flex-col items-center gap-3 border-b border-pos-slate/15 px-6 py-8">
+        <OrdinaLogo className="h-12 w-auto" />
+        <p className="text-base font-semibold text-pos-ink">Sandra Empanadas</p>
       </div>
       <form
         className="flex flex-col gap-4 p-6"

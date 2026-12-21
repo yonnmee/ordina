@@ -8,6 +8,7 @@ import { logServerError } from "./http";
  * 1. Tablas de db/migrations/001_initial_schema.sql si faltan (base nueva, por ejemplo en TiDB).
  * 2. db/migrations/002_categories.sql: categorías de productos y de gastos.
  * 3. db/migrations/003_bancos_tomado_por.sql: bancos y "Tomado por" (si falla, la app sigue sin eso).
+ * 4. db/migrations/004_ajustes_alertas.sql: ajustes (correo del admin para alertas de cierre).
  * Las tablas que ya existen no se vuelven a declarar. Nunca borra tablas ni datos.
  */
 
@@ -185,10 +186,19 @@ async function migrate(pool: mysql.Pool): Promise<void> {
   await optional("sales.transfer_bank", () => addColumn(pool, "sales", "transfer_bank", "VARCHAR(40) NULL"));
   if (tables.has("orders")) await optional("orders.taken_by", () => addColumn(pool, "orders", "taken_by", "VARCHAR(100) NULL"));
 
+  // 004: ajustes generales (solo agrega una tabla).
+  if (!tables.has("app_settings")) await optional("crear app_settings", () => pool.query(SETTINGS_TABLE));
+
   await optional("revisar columnas nuevas", async () => {
     features = await detectFeatures(pool);
   });
 }
+
+const SETTINGS_TABLE = `CREATE TABLE IF NOT EXISTS app_settings (
+    setting_key VARCHAR(60) NOT NULL PRIMARY KEY,
+    setting_value TEXT NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB`;
 
 const BANK_TABLE = `CREATE TABLE IF NOT EXISTS bank_accounts (
     id VARCHAR(40) NOT NULL PRIMARY KEY,
@@ -216,8 +226,8 @@ async function addColumn(pool: mysql.Pool, table: string, column: string, defini
 }
 
 /** Qué partes de la migración 003 están disponibles (si falló, la app sigue sin ellas). */
-export type SchemaFeatures = { bankAccounts: boolean; salesTransferBank: boolean; ordersTakenBy: boolean };
-let features: SchemaFeatures = { bankAccounts: false, salesTransferBank: false, ordersTakenBy: false };
+export type SchemaFeatures = { bankAccounts: boolean; salesTransferBank: boolean; ordersTakenBy: boolean; appSettings: boolean };
+let features: SchemaFeatures = { bankAccounts: false, salesTransferBank: false, ordersTakenBy: false, appSettings: false };
 
 async function detectFeatures(pool: mysql.Pool): Promise<SchemaFeatures> {
   const tables = await existingTables(pool);
@@ -225,6 +235,7 @@ async function detectFeatures(pool: mysql.Pool): Promise<SchemaFeatures> {
     bankAccounts: tables.has("bank_accounts"),
     salesTransferBank: (await columnsOf(pool, "sales")).has("transfer_bank"),
     ordersTakenBy: tables.has("orders") && (await columnsOf(pool, "orders")).has("taken_by"),
+    appSettings: tables.has("app_settings"),
   };
 }
 
