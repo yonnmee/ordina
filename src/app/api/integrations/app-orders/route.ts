@@ -1,10 +1,10 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import type { RowDataPacket } from "mysql2/promise";
 import { getDb, isDuplicateKey, num, withTransaction, type Queryable } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { formatRD, isCents } from "@/lib/money";
 import { appOrderReference } from "@/lib/labels";
 import { schemaFeatures } from "@/lib/schema";
+import { webOrdersSecretMatches } from "@/lib/web-orders";
 
 /**
  * Recibe los pedidos de la app web de Sandra Empanadas (modal "Mi pedido").
@@ -19,6 +19,7 @@ import { schemaFeatures } from "@/lib/schema";
  *   payment_method: "efectivo" | "transferencia",
  *   cash_tendered_cents?: number,         // "¿Con cuánto vas a pagar?" (solo efectivo)
  *   notes?: string,
+ *   scheduled_for?: string,               // fecha y hora de entrega (ISO con zona, por ejemplo 2026-12-28T12:00:00-04:00)
  *   items: [{ product_id?, description, quantity, unit_price_cents }]
  * }
  *
@@ -27,18 +28,8 @@ import { schemaFeatures } from "@/lib/schema";
  * y una nota para revisarlo. El pedido entra con canal 'app', estado 'pending' y abono 0.
  */
 
-const SECRET_HEADER = "x-orders-webhook-secret";
 const MAX_ITEMS = 100;
 const MAX_UNIT_PRICE_CENTS = 100_000_000; // RD$ 1,000,000
-
-function secretMatches(given: string | null): boolean {
-  const expected = process.env.WEB_ORDERS_SECRET;
-  if (!expected || expected.length < 16) throw new HttpError(503, "Falta WEB_ORDERS_SECRET (mínimo 16 caracteres) en las variables de Vercel.");
-  if (!given) return false;
-  const a = createHash("sha256").update(given, "utf8").digest();
-  const b = createHash("sha256").update(expected, "utf8").digest();
-  return timingSafeEqual(a, b);
-}
 
 /** Minúsculas, sin acentos ni espacios dobles: "Cativía  de Yuca" → "cativia de yuca". */
 function normalize(value: string): string {
@@ -106,7 +97,7 @@ const ok = (id: string, duplicate: boolean) =>
 
 export async function POST(request: Request) {
   try {
-    if (!secretMatches(request.headers.get(SECRET_HEADER))) {
+    if (!webOrdersSecretMatches(request)) {
       return Response.json({ error: "No autorizado." }, { status: 401 });
     }
     const db = await getDb();
@@ -145,6 +136,15 @@ export async function POST(request: Request) {
 
     const notes = text(body.notes, "las notas", { max: 800, required: false });
 
+    let scheduledFor: Date | null = null;
+    if (body.scheduled_for !== undefined && body.scheduled_for !== null && body.scheduled_for !== "") {
+      const date = typeof body.scheduled_for === "string" ? new Date(body.scheduled_for) : new Date(NaN);
+      if (Number.isNaN(date.getTime())) throw new HttpError(400, "La fecha de entrega no es válida.");
+      if (date.getTime() < Date.now() - 2 * 60 * 60 * 1000) throw new HttpError(400, "La fecha de entrega ya pasó.");
+      if (date.getTime() > Date.now() + 120 * 24 * 60 * 60 * 1000) throw new HttpError(400, "La fecha de entrega es muy lejana.");
+      scheduledFor = date;
+    }
+
     try {
       const id = await withTransaction(async (conn) => {
         const { lines, warnings } = await resolveAppLines(conn, body.items);
@@ -161,8 +161,8 @@ export async function POST(request: Request) {
         await conn.query(
           `INSERT INTO orders (id, channel, customer_name, customer_phone, scheduled_for, status, total_cents, deposit_cents, notes,
                                external_order_id, fulfillment, delivery_address, payment_method, cash_tendered_cents)
-           VALUES (?, 'app', ?, ?, NULL, 'pending', ?, 0, ?, ?, ?, ?, ?, ?)`,
-          [orderId, customerName, phone, total, fullNotes || null, externalId, fulfillment, address, paymentMethod, cashTendered],
+           VALUES (?, 'app', ?, ?, ?, 'pending', ?, 0, ?, ?, ?, ?, ?, ?)`,
+          [orderId, customerName, phone, scheduledFor, total, fullNotes || null, externalId, fulfillment, address, paymentMethod, cashTendered],
         );
         for (const l of lines) {
           await conn.query(
