@@ -69,3 +69,38 @@ export function formatDateTimeShort(value: string | Date): string {
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
   return `${get("day")}/${get("month")}/${get("year")} ${get("hour")}:${get("minute")}`;
 }
+
+/** Máximo de días que acepta un rango de fechas en REPORTE. */
+export const MAX_RANGE_DAYS = 366;
+
+/** true si es una fecha real "YYYY-MM-DD" (rechaza 2026-02-30 y años a medio escribir como 0002). */
+export function isBusinessDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^20\d{2}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+/** Mensaje de error de un rango "Desde – Hasta", o null si es válido. */
+export function dateRangeError(from: string | null, to: string | null): string | null {
+  if (!isBusinessDate(from) || !isBusinessDate(to)) return "Elige una fecha en Desde y otra en Hasta.";
+  if (from > to) return "La fecha Desde no puede ser después de la fecha Hasta.";
+  if ((Date.parse(to) - Date.parse(from)) / 86_400_000 + 1 > MAX_RANGE_DAYS) return "El rango puede ser de un año como máximo.";
+  return null;
+}
+
+/** Todas las fechas de un rango, con los dos extremos incluidos. */
+export function datesInRange(from: string, to: string): string[] {
+  const dates: string[] = [];
+  for (let t = Date.parse(from); t <= Date.parse(to); t += 86_400_000) dates.push(new Date(t).toISOString().slice(0, 10));
+  return dates;
+}
+
+/** "2026-12-20" → "20 dic". */
+export function formatShortDate(date: string): string {
+  return new Intl.DateTimeFormat("es-DO", { timeZone: "UTC", day: "numeric", month: "short" }).format(new Date(`${date}T00:00:00Z`));
+}
+
+/** "dom, 20 dic 2026", o "dom, 20 dic 2026 al lun, 21 dic 2026". */
+export function formatDateRange(from: string, to: string): string {
+  return from === to ? formatBusinessDate(from) : `${formatBusinessDate(from)} al ${formatBusinessDate(to)}`;
+}

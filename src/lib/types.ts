@@ -104,17 +104,38 @@ export type Expense = {
   created_at: string;
 };
 
-export type Report = {
-  shift: Shift;
+/** Totales de varios turnos. Sin fondo ni efectivo esperado: sumar la caja de turnos distintos no dice nada. */
+export type PeriodTotals = Omit<ShiftTotals, "opening_cash_cents" | "expected_cash_cents">;
+
+/** Lo que comparten el reporte de un turno y el de un rango de fechas. */
+type ReportData = {
   channel: Channel | null;
-  totals: ShiftTotals;
   filtered_sales: { cash_cents: number; transfer_cents: number; total_cents: number; count: number };
-  closing: ShiftClosing | null;
   by_channel: { channel: Channel; count: number; cash_cents: number; transfer_cents: number; total_cents: number }[];
   by_category: { category: string; category_name: string; payment_source: PaymentSource; count: number; total_cents: number }[];
   top_products: { item_name: string; units: number; total_cents: number }[];
   hourly: { hour: number; sales_cents: number; expenses_cents: number }[];
 };
+
+export type ShiftReport = ReportData & {
+  kind: "shift";
+  shift: Shift;
+  totals: ShiftTotals;
+  closing: ShiftClosing | null;
+};
+
+export type RangeReport = ReportData & {
+  kind: "range";
+  from: string;
+  to: string;
+  totals: PeriodTotals;
+  /** Turnos con fecha de negocio dentro del rango, del más viejo al más nuevo. */
+  shifts: (Shift & { totals: ShiftTotals; closing: ShiftClosing | null })[];
+  /** Un punto por fecha de negocio con turnos. */
+  daily: { date: string; sales_cents: number; expenses_cents: number }[];
+};
+
+export type Report = ShiftReport | RangeReport;
 
 export type OrderItem = {
   id: string;

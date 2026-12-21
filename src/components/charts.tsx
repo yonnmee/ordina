@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CHANNEL_LABEL, CHANNELS } from "@/lib/labels";
 import { formatRD } from "@/lib/money";
-import { formatHour } from "@/lib/time";
+import { datesInRange, formatBusinessDate, formatHour, formatShortDate } from "@/lib/time";
 import type { Report } from "@/lib/types";
 
 const INK = "#000000";
@@ -25,14 +25,39 @@ function niceMax(value: number): number {
   return nice * exp;
 }
 
-/** INGRESOS VS GASTOS por hora (hora de Santo Domingo). */
-export function IncomeExpenseChart({ hourly }: { hourly: Report["hourly"] }) {
+type ChartPoint = { key: string; tick: string; title: string; sales: number; expenses: number };
+
+/** Un punto por hora (hora de Santo Domingo), siempre al menos de 8 a. m. a 6 p. m. */
+function hourlyPoints(hourly: Report["hourly"]): ChartPoint[] {
   const hoursWithData = hourly.map((h) => h.hour);
   const start = Math.min(8, ...hoursWithData);
   const end = Math.max(18, ...hoursWithData);
-  const hours = Array.from({ length: end - start + 1 }, (_, i) => start + i);
   const byHour = new Map(hourly.map((h) => [h.hour, h]));
-  const series = hours.map((h) => ({ hour: h, sales: byHour.get(h)?.sales_cents ?? 0, expenses: byHour.get(h)?.expenses_cents ?? 0 }));
+  return Array.from({ length: end - start + 1 }, (_, i) => start + i).map((h) => ({
+    key: String(h),
+    tick: formatHour(h).replace(" a. m.", "a").replace(" p. m.", "p"),
+    title: formatHour(h),
+    sales: byHour.get(h)?.sales_cents ?? 0,
+    expenses: byHour.get(h)?.expenses_cents ?? 0,
+  }));
+}
+
+/** Un punto por día del rango; los días sin turnos quedan en cero. */
+function dailyPoints(from: string, to: string, daily: { date: string; sales_cents: number; expenses_cents: number }[]): ChartPoint[] {
+  const byDate = new Map(daily.map((d) => [d.date, d]));
+  return datesInRange(from, to).map((date) => ({
+    key: date,
+    tick: formatShortDate(date),
+    title: formatBusinessDate(date),
+    sales: byDate.get(date)?.sales_cents ?? 0,
+    expenses: byDate.get(date)?.expenses_cents ?? 0,
+  }));
+}
+
+/** INGRESOS VS GASTOS: por hora en un turno o un solo día; por día en un rango. */
+export function IncomeExpenseChart({ report }: { report: Report }) {
+  const byDay = report.kind === "range" && report.from !== report.to;
+  const series = byDay ? dailyPoints(report.from, report.to, report.daily) : hourlyPoints(report.hourly);
   const max = niceMax(Math.max(...series.map((s) => Math.max(s.sales, s.expenses))));
 
   // Se dibuja al ancho real para que el texto no crezca con la tarjeta.
@@ -49,13 +74,13 @@ export function IncomeExpenseChart({ hourly }: { hourly: Report["hourly"] }) {
   const pad = { l: 64, r: 16, t: 16, b: 30 };
   const iw = W - pad.l - pad.r;
   const ih = H - pad.t - pad.b;
-  const x = (i: number) => pad.l + (hours.length === 1 ? iw / 2 : (i / (hours.length - 1)) * iw);
+  const x = (i: number) => pad.l + (i / (series.length - 1)) * iw;
   const y = (v: number) => pad.t + ih - (v / max) * ih;
   const path = (key: "sales" | "expenses") => series.map((s, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(s[key]).toFixed(1)}`).join(" ");
   const area = `${path("sales")} L${x(series.length - 1)},${y(0)} L${x(0)},${y(0)} Z`;
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * max);
-  const labelEvery = Math.max(1, Math.ceil(hours.length / Math.max(2, Math.floor(iw / 48))));
-  const empty = hourly.length === 0;
+  const labelEvery = Math.max(1, Math.ceil(series.length / Math.max(2, Math.floor(iw / 48))));
+  const empty = report.hourly.length === 0;
 
   return (
     <div ref={box}>
@@ -74,7 +99,7 @@ export function IncomeExpenseChart({ hourly }: { hourly: Report["hourly"] }) {
           Gastos activos
         </span>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block" role="img" aria-label="Ingresos y gastos por hora">
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block" role="img" aria-label={`Ingresos y gastos por ${byDay ? "día" : "hora"}`}>
         {ticks.map((t) => (
           <g key={t}>
             <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke={SLATE} strokeOpacity="0.15" />
@@ -83,10 +108,10 @@ export function IncomeExpenseChart({ hourly }: { hourly: Report["hourly"] }) {
             </text>
           </g>
         ))}
-        {hours.map((h, i) =>
+        {series.map((s, i) =>
           i % labelEvery === 0 ? (
-            <text key={h} x={x(i)} y={H - 8} textAnchor="middle" fontSize="11" fill={SLATE}>
-              {formatHour(h).replace(" a. m.", "a").replace(" p. m.", "p")}
+            <text key={s.key} x={x(i)} y={H - 8} textAnchor="middle" fontSize="11" fill={SLATE}>
+              {s.tick}
             </text>
           ) : null,
         )}
@@ -97,8 +122,8 @@ export function IncomeExpenseChart({ hourly }: { hourly: Report["hourly"] }) {
             <path d={path("expenses")} fill="none" stroke={SLATE} strokeWidth="2" strokeDasharray="6 4" strokeLinejoin="round" />
             {series.map((s, i) =>
               s.sales > 0 ? (
-                <circle key={s.hour} cx={x(i)} cy={y(s.sales)} r="3.5" fill="#fff" stroke={HEADER} strokeWidth="2">
-                  <title>{`${formatHour(s.hour)}: ventas ${formatRD(s.sales)}, gastos ${formatRD(s.expenses)}`}</title>
+                <circle key={s.key} cx={x(i)} cy={y(s.sales)} r="3.5" fill="#fff" stroke={HEADER} strokeWidth="2">
+                  <title>{`${s.title}: ventas ${formatRD(s.sales)}, gastos ${formatRD(s.expenses)}`}</title>
                 </circle>
               ) : null,
             )}
@@ -106,7 +131,7 @@ export function IncomeExpenseChart({ hourly }: { hourly: Report["hourly"] }) {
         )}
         {empty && (
           <text x={pad.l + iw / 2} y={pad.t + ih / 2} textAnchor="middle" fontSize="13" fill={SLATE}>
-            Sin movimientos en este turno
+            {report.kind === "shift" ? "Sin movimientos en este turno" : "Sin movimientos en estas fechas"}
           </text>
         )}
       </svg>

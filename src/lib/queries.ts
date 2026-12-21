@@ -3,7 +3,7 @@ import type { RowDataPacket } from "mysql2/promise";
 import { num, type Queryable } from "./db";
 import { BUSINESS_UTC_OFFSET } from "./time";
 import type { Channel, PaymentSource } from "./labels";
-import type { Report, Shift, ShiftClosing, ShiftTotals } from "./types";
+import type { PeriodTotals, RangeReport, Shift, ShiftClosing, ShiftReport, ShiftTotals } from "./types";
 
 function iso(value: unknown): string {
   return value instanceof Date ? value.toISOString() : String(value);
@@ -55,52 +55,72 @@ export async function listShifts(db: Queryable, limit = 60): Promise<Shift[]> {
   return rows.map(toShift);
 }
 
+/** Turnos con fecha de negocio entre las dos fechas (incluidas), del más viejo al más nuevo. */
+async function listShiftsInRange(db: Queryable, from: string, to: string): Promise<Shift[]> {
+  const [rows] = await db.query<RowDataPacket[]>(
+    `SELECT ${SHIFT_COLUMNS} FROM shifts WHERE business_date BETWEEN ? AND ? ORDER BY business_date, opened_at`,
+    [from, to],
+  );
+  return rows.map(toShift);
+}
+
 /**
- * Cuadre del turno, con las mismas reglas que db/queries/daily_report.sql:
+ * Cuadre de cada turno (en el mismo orden), con las mismas reglas que db/queries/daily_report.sql:
  * solo ventas 'paid' y gastos 'active'.
  */
-export async function computeShiftTotals(db: Queryable, shift: Shift): Promise<ShiftTotals> {
+async function computeTotals(db: Queryable, shifts: Shift[]): Promise<ShiftTotals[]> {
+  const ids = shifts.map((s) => s.id);
   const [salesRows] = await db.query<RowDataPacket[]>(
-    `SELECT COUNT(*) AS n,
-            COALESCE(SUM(cash_cents), 0) AS cash,
-            COALESCE(SUM(transfer_cents), 0) AS transfer,
-            COALESCE(SUM(total_cents), 0) AS total
-       FROM sales WHERE shift_id = ? AND status = 'paid'`,
-    [shift.id],
+    `SELECT shift_id, COUNT(*) AS n, SUM(cash_cents) AS cash, SUM(transfer_cents) AS transfer, SUM(total_cents) AS total
+       FROM sales WHERE shift_id IN (?) AND status = 'paid' GROUP BY shift_id`,
+    [ids],
   );
   const [expenseRows] = await db.query<RowDataPacket[]>(
-    `SELECT COALESCE(SUM(CASE WHEN payment_source = 'cash_drawer' THEN amount_cents ELSE 0 END), 0) AS cash,
-            COALESCE(SUM(CASE WHEN payment_source = 'transfer' THEN amount_cents ELSE 0 END), 0) AS transfer,
-            COALESCE(SUM(amount_cents), 0) AS total
-       FROM expenses WHERE shift_id = ? AND status = 'active'`,
-    [shift.id],
+    `SELECT shift_id,
+            SUM(CASE WHEN payment_source = 'cash_drawer' THEN amount_cents ELSE 0 END) AS cash,
+            SUM(CASE WHEN payment_source = 'transfer' THEN amount_cents ELSE 0 END) AS transfer,
+            SUM(amount_cents) AS total
+       FROM expenses WHERE shift_id IN (?) AND status = 'active' GROUP BY shift_id`,
+    [ids],
   );
-  const s = salesRows[0];
-  const e = expenseRows[0];
-  const sales_cash_cents = num(s.cash);
-  const sales_transfer_cents = num(s.transfer);
-  const sales_total_cents = num(s.total);
-  const expenses_cash_cents = num(e.cash);
-  const expenses_transfer_cents = num(e.transfer);
-  const expenses_total_cents = num(e.total);
-  return {
-    opening_cash_cents: shift.opening_cash_cents,
-    sales_cash_cents,
-    sales_transfer_cents,
-    sales_total_cents,
-    sales_count: num(s.n),
-    expenses_cash_cents,
-    expenses_transfer_cents,
-    expenses_total_cents,
-    expected_cash_cents: shift.opening_cash_cents + sales_cash_cents - expenses_cash_cents,
-    net_balance_cents: sales_total_cents - expenses_total_cents,
-  };
+  const sales = new Map(salesRows.map((r) => [r.shift_id, r]));
+  const expenses = new Map(expenseRows.map((r) => [r.shift_id, r]));
+  return shifts.map((shift) => {
+    const s = sales.get(shift.id);
+    const e = expenses.get(shift.id);
+    const sales_cash_cents = num(s?.cash);
+    const sales_total_cents = num(s?.total);
+    const expenses_cash_cents = num(e?.cash);
+    const expenses_total_cents = num(e?.total);
+    return {
+      opening_cash_cents: shift.opening_cash_cents,
+      sales_cash_cents,
+      sales_transfer_cents: num(s?.transfer),
+      sales_total_cents,
+      sales_count: num(s?.n),
+      expenses_cash_cents,
+      expenses_transfer_cents: num(e?.transfer),
+      expenses_total_cents,
+      expected_cash_cents: shift.opening_cash_cents + sales_cash_cents - expenses_cash_cents,
+      net_balance_cents: sales_total_cents - expenses_total_cents,
+    };
+  });
+}
+
+export async function computeShiftTotals(db: Queryable, shift: Shift): Promise<ShiftTotals> {
+  return (await computeTotals(db, [shift]))[0];
 }
 
 export async function getClosing(db: Queryable, shiftId: string): Promise<ShiftClosing | null> {
-  const [rows] = await db.query<RowDataPacket[]>(`SELECT * FROM shift_closings WHERE shift_id = ?`, [shiftId]);
-  const r = rows[0];
-  if (!r) return null;
+  return (await listClosings(db, [shiftId]))[0] ?? null;
+}
+
+async function listClosings(db: Queryable, shiftIds: string[]): Promise<ShiftClosing[]> {
+  const [rows] = await db.query<RowDataPacket[]>(`SELECT * FROM shift_closings WHERE shift_id IN (?)`, [shiftIds]);
+  return rows.map(toClosing);
+}
+
+function toClosing(r: RowDataPacket): ShiftClosing {
   return {
     id: r.id,
     shift_id: r.shift_id,
@@ -118,24 +138,76 @@ export async function getClosing(db: Queryable, shiftId: string): Promise<ShiftC
 }
 
 /** Reporte de un turno elegido, con filtro de canal opcional para las ventas. */
-export async function buildReport(db: Queryable, shift: Shift, channel: Channel | null): Promise<Report> {
+export async function buildReport(db: Queryable, shift: Shift, channel: Channel | null): Promise<ShiftReport> {
+  return {
+    kind: "shift",
+    shift,
+    totals: await computeShiftTotals(db, shift),
+    closing: await getClosing(db, shift.id),
+    ...(await buildReportData(db, [shift.id], channel)),
+  };
+}
+
+/** Reporte con la suma de todos los turnos de un rango de fechas; null si no hay turnos en esas fechas. */
+export async function buildRangeReport(db: Queryable, from: string, to: string, channel: Channel | null): Promise<RangeReport | null> {
+  const shifts = await listShiftsInRange(db, from, to);
+  if (shifts.length === 0) return null;
+  const ids = shifts.map((s) => s.id);
+  const totals = await computeTotals(db, shifts);
+  const closings = new Map((await listClosings(db, ids)).map((c) => [c.shift_id, c]));
+  const [salesByShift] = await db.query<RowDataPacket[]>(
+    `SELECT shift_id, SUM(total_cents) AS total
+       FROM sales WHERE shift_id IN (?) AND status = 'paid'${channel ? " AND channel = ?" : ""}
+      GROUP BY shift_id`,
+    channel ? [ids, channel] : [ids],
+  );
+  const filteredSales = new Map(salesByShift.map((r) => [r.shift_id, num(r.total)]));
+
+  const days = new Map<string, RangeReport["daily"][number]>();
+  shifts.forEach((shift, i) => {
+    const day = days.get(shift.business_date) ?? { date: shift.business_date, sales_cents: 0, expenses_cents: 0 };
+    day.sales_cents += filteredSales.get(shift.id) ?? 0;
+    day.expenses_cents += totals[i].expenses_total_cents;
+    days.set(shift.business_date, day);
+  });
+  const sum = (key: keyof PeriodTotals) => totals.reduce((acc, t) => acc + t[key], 0);
+
+  return {
+    kind: "range",
+    from,
+    to,
+    totals: {
+      sales_cash_cents: sum("sales_cash_cents"),
+      sales_transfer_cents: sum("sales_transfer_cents"),
+      sales_total_cents: sum("sales_total_cents"),
+      sales_count: sum("sales_count"),
+      expenses_cash_cents: sum("expenses_cash_cents"),
+      expenses_transfer_cents: sum("expenses_transfer_cents"),
+      expenses_total_cents: sum("expenses_total_cents"),
+      net_balance_cents: sum("net_balance_cents"),
+    },
+    shifts: shifts.map((shift, i) => ({ ...shift, totals: totals[i], closing: closings.get(shift.id) ?? null })),
+    daily: [...days.values()],
+    ...(await buildReportData(db, ids, channel)),
+  };
+}
+
+/** Ventas, gastos, productos y horas sumados de los turnos dados. */
+async function buildReportData(db: Queryable, shiftIds: string[], channel: Channel | null) {
   const channelSql = channel ? " AND channel = ?" : "";
   const channelSqlS = channel ? " AND s.channel = ?" : "";
-  const params = (extra: unknown[] = []) => [shift.id, ...(channel ? [channel] : []), ...extra];
-
-  const totals = await computeShiftTotals(db, shift);
-  const closing = await getClosing(db, shift.id);
+  const params = () => [shiftIds, ...(channel ? [channel] : [])];
 
   const [filtered] = await db.query<RowDataPacket[]>(
     `SELECT COUNT(*) AS n, COALESCE(SUM(cash_cents), 0) AS cash,
             COALESCE(SUM(transfer_cents), 0) AS transfer, COALESCE(SUM(total_cents), 0) AS total
-       FROM sales WHERE shift_id = ? AND status = 'paid'${channelSql}`,
+       FROM sales WHERE shift_id IN (?) AND status = 'paid'${channelSql}`,
     params(),
   );
 
   const [byChannel] = await db.query<RowDataPacket[]>(
     `SELECT channel, COUNT(*) AS n, SUM(cash_cents) AS cash, SUM(transfer_cents) AS transfer, SUM(total_cents) AS total
-       FROM sales WHERE shift_id = ? AND status = 'paid'${channelSql}
+       FROM sales WHERE shift_id IN (?) AND status = 'paid'${channelSql}
       GROUP BY channel ORDER BY total DESC`,
     params(),
   );
@@ -144,16 +216,16 @@ export async function buildReport(db: Queryable, shift: Shift, channel: Channel 
     `SELECT e.category, COALESCE(MAX(ec.name), e.category) AS category_name, e.payment_source,
             COUNT(*) AS n, SUM(e.amount_cents) AS total
        FROM expenses e LEFT JOIN expense_categories ec ON ec.id = e.category
-      WHERE e.shift_id = ? AND e.status = 'active'
+      WHERE e.shift_id IN (?) AND e.status = 'active'
       GROUP BY e.category, e.payment_source ORDER BY total DESC`,
-    [shift.id],
+    [shiftIds],
   );
 
   const [top] = await db.query<RowDataPacket[]>(
     `SELECT si.item_name, SUM(si.quantity) AS units, SUM(si.line_total_cents) AS total
        FROM sale_items AS si
        INNER JOIN sales AS s ON s.id = si.sale_id
-      WHERE s.shift_id = ? AND s.status = 'paid'${channelSqlS}
+      WHERE s.shift_id IN (?) AND s.status = 'paid'${channelSqlS}
       GROUP BY si.item_name
       ORDER BY units DESC, total DESC`,
     params(),
@@ -163,15 +235,15 @@ export async function buildReport(db: Queryable, shift: Shift, channel: Channel 
   const hourExpr = `HOUR(CONVERT_TZ(created_at, '+00:00', '${BUSINESS_UTC_OFFSET}'))`;
   const [salesByHour] = await db.query<RowDataPacket[]>(
     `SELECT ${hourExpr} AS h, SUM(total_cents) AS total
-       FROM sales WHERE shift_id = ? AND status = 'paid'${channelSql}
+       FROM sales WHERE shift_id IN (?) AND status = 'paid'${channelSql}
       GROUP BY h ORDER BY h`,
     params(),
   );
   const [expensesByHour] = await db.query<RowDataPacket[]>(
     `SELECT ${hourExpr} AS h, SUM(amount_cents) AS total
-       FROM expenses WHERE shift_id = ? AND status = 'active'
+       FROM expenses WHERE shift_id IN (?) AND status = 'active'
       GROUP BY h ORDER BY h`,
-    [shift.id],
+    [shiftIds],
   );
   const hours = new Map<number, { hour: number; sales_cents: number; expenses_cents: number }>();
   const slot = (h: number) => {
@@ -183,16 +255,13 @@ export async function buildReport(db: Queryable, shift: Shift, channel: Channel 
 
   const f = filtered[0];
   return {
-    shift,
     channel,
-    totals,
     filtered_sales: {
       count: num(f.n),
       cash_cents: num(f.cash),
       transfer_cents: num(f.transfer),
       total_cents: num(f.total),
     },
-    closing,
     by_channel: byChannel.map((r) => ({
       channel: r.channel as Channel,
       count: num(r.n),

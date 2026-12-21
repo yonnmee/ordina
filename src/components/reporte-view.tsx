@@ -1,30 +1,40 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import { CHANNEL_LABEL, PAYMENT_SOURCE_LABEL, type Channel } from "@/lib/labels";
 import { describeDifference, formatRD, parseRdToCents } from "@/lib/money";
 import { reportToWhatsApp } from "@/lib/report-text";
-import { formatBusinessDate, formatDateTime } from "@/lib/time";
-import type { Report, Shift } from "@/lib/types";
+import { businessDateToday, dateRangeError, formatBusinessDate, formatDateRange, formatDateTime } from "@/lib/time";
+import type { RangeReport, Report, Shift, ShiftReport } from "@/lib/types";
 import { ChannelBars, IncomeExpenseChart, TopProductsDonut } from "./charts";
 import { useShift } from "./shift-context";
 import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, inputClass, Kpi, MoneyInput, Segmented, Textarea, useToast } from "./ui";
 
 type ChannelFilter = "all" | Channel;
+type Mode = "shift" | "range";
 
 export function ReporteView() {
   const { refresh: refreshShift, shift: openShift } = useShift();
   const toast = useToast();
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [shiftId, setShiftId] = useState<string>("");
+  const [mode, setMode] = useState<Mode>("shift");
+  // Rango inicial: del primer día del mes a hoy.
+  const [from, setFrom] = useState(() => `${businessDateToday().slice(0, 8)}01`);
+  const [to, setTo] = useState(() => businessDateToday());
   const [channel, setChannel] = useState<ChannelFilter>("all");
   const [report, setReport] = useState<Report | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const rangeError = mode === "range" ? dateRangeError(from, to) : null;
+
   const query = new URLSearchParams();
-  if (shiftId) query.set("shift_id", shiftId);
+  if (mode === "range") {
+    query.set("from", from);
+    query.set("to", to);
+  } else if (shiftId) query.set("shift_id", shiftId);
   if (channel !== "all") query.set("channel", channel);
   const qs = query.toString();
 
@@ -33,18 +43,30 @@ export function ReporteView() {
     setShifts(d.shifts);
   }, []);
 
+  // Al cambiar rápido de fecha o turno, solo cuenta la última respuesta pedida.
+  const lastRequest = useRef(0);
   const loadReport = useCallback(async () => {
+    const request = ++lastRequest.current;
+    if (rangeError) {
+      setReport(null);
+      setError(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const d = await api<{ report: Report | null }>(`/api/reports${qs ? `?${qs}` : ""}`);
+      if (request !== lastRequest.current) return;
       setReport(d.report);
       setError(null);
     } catch (e) {
+      if (request !== lastRequest.current) return;
+      setReport(null);
       setError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (request === lastRequest.current) setLoading(false);
     }
-  }, [qs]);
+  }, [qs, rangeError]);
 
   useEffect(() => {
     loadShifts().catch(() => {});
@@ -69,21 +91,45 @@ export function ReporteView() {
   return (
     <div className="flex flex-col gap-4">
       {/* Barra de herramientas */}
-      <Card className="no-print flex flex-col gap-3 p-3 xl:flex-row xl:items-center">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center xl:flex-1">
-          <select
-            aria-label="Turno a revisar"
-            value={shiftId}
-            onChange={(e) => setShiftId(e.target.value)}
-            className={cx(inputClass, "sm:w-60")}
-          >
-            <option value="">Turno de hoy</option>
-            {shifts.map((s) => (
-              <option key={s.id} value={s.id}>
-                {formatBusinessDate(s.business_date)} · {s.opened_by} · {s.status === "open" ? "Abierto" : "Cerrado"}
-              </option>
-            ))}
-          </select>
+      <Card className="no-print flex flex-col gap-3 p-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="sm:w-64">
+            <Segmented<Mode>
+              label="Ver por turno o por rango de fechas"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: "shift", label: "Un turno" },
+                { value: "range", label: "Rango de fechas" },
+              ]}
+            />
+          </div>
+          {mode === "shift" ? (
+            <select
+              aria-label="Turno a revisar"
+              value={shiftId}
+              onChange={(e) => setShiftId(e.target.value)}
+              className={cx(inputClass, "sm:w-80")}
+            >
+              <option value="">Turno de hoy</option>
+              {shifts.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {formatBusinessDate(s.business_date)} · {s.opened_by} · {s.status === "open" ? "Abierto" : "Cerrado"}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
+              <label className="flex items-center gap-2 text-sm font-medium text-pos-slate">
+                <span className="w-12 sm:w-auto">Desde</span>
+                <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className={cx(inputClass, "min-w-0 flex-1 sm:w-40")} />
+              </label>
+              <label className="flex items-center gap-2 text-sm font-medium text-pos-slate">
+                <span className="w-12 sm:w-auto">Hasta</span>
+                <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className={cx(inputClass, "min-w-0 flex-1 sm:w-40")} />
+              </label>
+            </div>
+          )}
           <div className="sm:w-[22rem]">
             <Segmented<ChannelFilter>
               label="Filtrar por canal"
@@ -117,10 +163,10 @@ export function ReporteView() {
         </div>
       </Card>
 
-      {error && <Alert tone="error">{error}</Alert>}
-      {!loading && !report && !error && (
+      {(rangeError ?? error) && <Alert tone="error">{rangeError ?? error}</Alert>}
+      {!loading && !report && !error && !rangeError && (
         <Card>
-          <Empty>Todavía no hay turnos. Abre el primero en AJUSTES.</Empty>
+          <Empty>{mode === "range" ? "No hay turnos en esas fechas. Prueba con otro rango." : "Todavía no hay turnos. Abre el primero en AJUSTES."}</Empty>
         </Card>
       )}
 
@@ -129,11 +175,24 @@ export function ReporteView() {
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h1 className="text-lg font-semibold">
               <span className="print-only text-sm font-normal text-pos-slate">ORDINA · Sandra Empanadas</span>
-              Cierre del {formatBusinessDate(report.shift.business_date)}
+              {report.kind === "shift"
+                ? `Cierre del ${formatBusinessDate(report.shift.business_date)}`
+                : `Cierres del ${formatDateRange(report.from, report.to)}`}
             </h1>
             <p className="text-sm text-pos-slate">
-              Abrió {report.shift.opened_by} · {formatDateTime(report.shift.opened_at)} ·{" "}
-              <span className="font-semibold text-pos-ink">{report.shift.status === "open" ? "Turno abierto" : "Turno cerrado"}</span>
+              {report.kind === "shift" ? (
+                <>
+                  Abrió {report.shift.opened_by} · {formatDateTime(report.shift.opened_at)} ·{" "}
+                  <span className="font-semibold text-pos-ink">{report.shift.status === "open" ? "Turno abierto" : "Turno cerrado"}</span>
+                </>
+              ) : (
+                <>
+                  <span className="font-semibold text-pos-ink">
+                    {report.shifts.length} {report.shifts.length === 1 ? "turno" : "turnos"}
+                  </span>
+                  {report.shifts.some((s) => s.status === "open") && " · Incluye el turno abierto"}
+                </>
+              )}
               {report.channel && <> · Canal: {CHANNEL_LABEL[report.channel]}</>}
             </p>
           </div>
@@ -141,18 +200,22 @@ export function ReporteView() {
           <div className={cx("grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4", loading && "opacity-60")}>
             <Kpi label="Ventas totales" value={formatRD(f.total_cents)} sub={`${f.count} ${f.count === 1 ? "venta pagada" : "ventas pagadas"}`} />
             <Kpi label="Gastos totales" value={formatRD(t.expenses_total_cents)} sub={`Caja ${formatRD(t.expenses_cash_cents)}`} />
-            <Kpi
-              label="Efectivo esperado en caja"
-              value={formatRD(t.expected_cash_cents)}
-              sub={report.channel ? "Todo el turno (sin filtro de canal)" : `Fondo inicial ${formatRD(t.opening_cash_cents)}`}
-            />
+            {report.kind === "shift" ? (
+              <Kpi
+                label="Efectivo esperado en caja"
+                value={formatRD(report.totals.expected_cash_cents)}
+                sub={report.channel ? "Todo el turno (sin filtro de canal)" : `Fondo inicial ${formatRD(report.totals.opening_cash_cents)}`}
+              />
+            ) : (
+              <Kpi label="Ventas en efectivo" value={formatRD(f.cash_cents)} />
+            )}
             <Kpi label="Ventas por transferencia" value={formatRD(f.transfer_cents)} />
           </div>
 
           <Card className="print-card">
             <CardTitle>Ingresos vs gastos</CardTitle>
             <div className="p-5">
-              <IncomeExpenseChart hourly={report.hourly} />
+              <IncomeExpenseChart report={report} />
             </div>
           </Card>
 
@@ -173,10 +236,10 @@ export function ReporteView() {
 
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
             <Card className="print-card">
-              <CardTitle>Cuadre general</CardTitle>
+              <CardTitle>{report.kind === "shift" ? "Cuadre general" : "Resumen del rango"}</CardTitle>
               <dl className="divide-y divide-pos-slate/10 text-sm">
                 {[
-                  ["Fondo inicial", t.opening_cash_cents],
+                  ...(report.kind === "shift" ? [["Fondo inicial", report.totals.opening_cash_cents]] : []),
                   ["Ventas en efectivo", t.sales_cash_cents],
                   ["Ventas por transferencia", t.sales_transfer_cents],
                   ["Gastos de caja", -t.expenses_cash_cents],
@@ -187,12 +250,14 @@ export function ReporteView() {
                     <dd className="tabular-nums">{formatRD(value as number)}</dd>
                   </div>
                 ))}
+                {report.kind === "shift" && (
+                  <div className="flex justify-between px-5 py-2.5 font-semibold">
+                    <dt>Efectivo esperado en caja</dt>
+                    <dd className="tabular-nums">{formatRD(report.totals.expected_cash_cents)}</dd>
+                  </div>
+                )}
                 <div className="flex justify-between px-5 py-2.5 font-semibold">
-                  <dt>Efectivo esperado en caja</dt>
-                  <dd className="tabular-nums">{formatRD(t.expected_cash_cents)}</dd>
-                </div>
-                <div className="flex justify-between px-5 py-2.5 font-semibold">
-                  <dt>Balance neto del día</dt>
+                  <dt>{report.kind === "shift" ? "Balance neto del día" : "Balance neto del rango"}</dt>
                   <dd className="tabular-nums">{formatRD(t.net_balance_cents)}</dd>
                 </div>
               </dl>
@@ -213,7 +278,9 @@ export function ReporteView() {
               )}
             </Card>
 
-            {report.shift.status === "open" ? (
+            {report.kind === "range" ? (
+              <RangeShifts report={report} />
+            ) : report.shift.status === "open" ? (
               <CloseShiftForm
                 report={report}
                 onClosed={async () => {
@@ -232,7 +299,33 @@ export function ReporteView() {
   );
 }
 
-function CloseShiftForm({ report, onClosed }: { report: Report; onClosed: () => Promise<void> }) {
+/** Cuadre de caja de cada turno del rango. */
+function RangeShifts({ report }: { report: RangeReport }) {
+  return (
+    <Card className="print-card">
+      <CardTitle>Turnos del rango</CardTitle>
+      <ul className="divide-y divide-pos-slate/10 text-sm">
+        {report.shifts.map((s) => (
+          <li key={s.id} className="flex flex-col gap-1 px-5 py-3">
+            <div className="flex justify-between gap-3">
+              <span className="font-semibold">
+                {formatBusinessDate(s.business_date)} <span className="font-normal text-pos-slate">· {s.opened_by}</span>
+              </span>
+              <span className="shrink-0 font-semibold tabular-nums">{formatRD(s.totals.sales_total_cents)}</span>
+            </div>
+            <div className="flex flex-wrap justify-between gap-x-3 text-xs text-pos-slate tabular-nums">
+              <span>Gastos {formatRD(s.totals.expenses_total_cents)}</span>
+              <span>{s.closing ? `Caja: ${describeDifference(s.closing.difference_cents)}` : s.status === "open" ? "Turno abierto" : "Sin datos de cierre"}</span>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {report.channel && <p className="border-t border-pos-slate/15 px-5 py-3 text-xs text-pos-slate">Ventas de todos los canales (sin filtro).</p>}
+    </Card>
+  );
+}
+
+function CloseShiftForm({ report, onClosed }: { report: ShiftReport; onClosed: () => Promise<void> }) {
   const [closedBy, setClosedBy] = useState("");
   const [counted, setCounted] = useState("");
   const [note, setNote] = useState("");
@@ -289,7 +382,7 @@ function CloseShiftForm({ report, onClosed }: { report: Report; onClosed: () => 
   );
 }
 
-function SavedClosing({ report }: { report: Report }) {
+function SavedClosing({ report }: { report: ShiftReport }) {
   const c = report.closing;
   if (!c) {
     return (

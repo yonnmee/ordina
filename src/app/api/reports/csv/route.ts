@@ -9,8 +9,9 @@ export async function GET(request: Request) {
   if (denied) return denied;
   try {
     const report = await reportFromRequest(request);
-    if (!report) throw new HttpError(404, "Todavía no hay turnos.");
-    const name = `ordina-reporte-${report.shift.business_date}${report.channel ? `-${report.channel}` : ""}.csv`;
+    if (!report) throw new HttpError(404, "No hay turnos para exportar.");
+    const dates = report.kind === "shift" ? report.shift.business_date : `${report.from}_a_${report.to}`;
+    const name = `ordina-reporte-${dates}${report.channel ? `-${report.channel}` : ""}.csv`;
     return new Response("\uFEFF" + reportToCsv(report), {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",

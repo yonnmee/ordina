@@ -56,7 +56,7 @@ Next.js (App Router) + TypeScript + Tailwind CSS v4 + MySQL 8 (`mysql2/promise`)
 | **GASTOS** | Registrar gasto (descripción, categoría, Caja / Transferencia, monto) y lista del turno con **Anular**. Se puede crear una categoría nueva desde el formulario. |
 | **PEDIDOS** | Pedidos de Mostrador y WhatsApp: filtros por estado y canal, **+ Nuevo pedido** (cliente, teléfono, entrega, productos, abono, nota) y botones para avanzar Pendiente → Preparando → Listo → Entregado o **Cancelar**. Al entregar se registra **una** venta pagada en el turno abierto (efectivo, transferencia o mixto) y queda en `orders.sale_id`; con "Ya cobrado" no se crea otra venta. El abono es informativo. |
 | **INVENTARIO** | Existencias, mínimo y aviso de stock bajo. Registrar **Entrada** (`purchase`), **Salida** (`waste`) o **Conteo físico** (`adjustment`, guarda la diferencia); cada uno escribe en `inventory_movements` y actualiza `inventory_items.stock_qty` en una transacción, sin dejar existencias negativas. **+ Nuevo insumo**. |
-| **REPORTE** | Elegir turno y canal, KPIs, gráficas, CSV, resumen para WhatsApp, imprimir y confirmar el cierre. |
+| **REPORTE** | Elegir un turno o un **rango de fechas** (Desde – Hasta, suma todos los turnos de esas fechas; máximo un año) y canal, KPIs, gráficas, CSV, resumen para WhatsApp, imprimir y confirmar el cierre. |
 | **AJUSTES** (antes CONFIGURACIÓN; `/configuracion` redirige a `/ajustes`) | Abrir turno y ver su cuadre en vivo; administrar productos, categorías de productos y categorías de gastos (crear, editar o renombrar, activar / desactivar). |
 
 Nada se borra: ventas y gastos se **anulan** con un motivo, y los productos se **desactivan**.
@@ -103,8 +103,8 @@ Todas las rutas, salvo las de `admin`, piden sesión (`requireAdmin`).
 | `POST /api/orders/:id/status` | Avanzar, entregar (con cobro opcional) o cancelar (`from`, `to`, `payment`, `reason`). |
 | `GET /api/inventory` · `POST /api/inventory` | Insumos y últimos movimientos · crear insumo. |
 | `POST /api/inventory/:id/movements` | Entrada, salida o conteo físico. |
-| `GET /api/reports?shift_id=&channel=` | Reporte (cuadre, canal, categorías, productos, por hora). |
-| `GET /api/reports/csv?shift_id=&channel=` | El mismo reporte en CSV. |
+| `GET /api/reports?shift_id=&channel=` · `GET /api/reports?from=&to=&channel=` | Reporte de un turno o de un rango de fechas (cuadre, canal, categorías, productos, por hora o por día). |
+| `GET /api/reports/csv` (mismos parámetros) | El mismo reporte en CSV. |
 
 ## Pendiente a propósito
 

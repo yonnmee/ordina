@@ -3,9 +3,10 @@ import { handleError } from "@/lib/http";
 import { reportFromRequest } from "@/lib/report-route";
 
 /**
- * Reporte de un turno: cuadre, ventas por canal, gastos por categoría,
+ * Reporte de un turno o de un rango de fechas: cuadre, ventas por canal, gastos por categoría,
  * productos más vendidos y ventas/gastos por hora.
- * ?shift_id=<uuid> (opcional) &channel=counter|whatsapp|app (opcional)
+ * ?shift_id=<uuid> (opcional) o ?from=YYYY-MM-DD&to=YYYY-MM-DD (suma todos los turnos de esas fechas)
+ * &channel=counter|whatsapp|app (opcional)
  */
 export async function GET(request: Request) {
   const denied = requireAdmin(request);
