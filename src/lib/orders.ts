@@ -16,9 +16,12 @@ function iso(value: unknown): string {
  * la venta vinculada se buscan aparte (IN (?)) en vez de con JOIN contra tablas de 001.
  */
 export async function listOrders(db: Queryable, limit = 300): Promise<Order[]> {
+  const { ordersTakenBy, ordersApp } = schemaFeatures();
   const [rows] = await db.query<RowDataPacket[]>(
     `SELECT id, channel, customer_name, customer_phone, scheduled_for, status, total_cents, deposit_cents,
-            sale_id, notes, created_at${schemaFeatures().ordersTakenBy ? ", taken_by" : ""}
+            sale_id, notes, created_at${ordersTakenBy ? ", taken_by" : ""}${
+              ordersApp ? ", external_order_id, fulfillment, delivery_address, payment_method, cash_tendered_cents" : ""
+            }
        FROM orders
       ORDER BY CASE status WHEN 'ready' THEN 0 WHEN 'preparing' THEN 1 WHEN 'pending' THEN 2 ELSE 3 END,
                CASE WHEN status IN ('pending', 'preparing', 'ready') THEN COALESCE(scheduled_for, created_at) END ASC,
@@ -66,6 +69,11 @@ export async function listOrders(db: Queryable, limit = 300): Promise<Order[]> {
     sale_status: r.sale_id ? (saleStatus.get(String(r.sale_id)) ?? null) : null,
     notes: r.notes ?? null,
     taken_by: r.taken_by ?? null,
+    external_order_id: r.external_order_id ?? null,
+    fulfillment: r.fulfillment === "recoger" || r.fulfillment === "delivery" ? r.fulfillment : null,
+    delivery_address: r.delivery_address ?? null,
+    payment_method: r.payment_method === "efectivo" || r.payment_method === "transferencia" ? r.payment_method : null,
+    cash_tendered_cents: r.cash_tendered_cents === null || r.cash_tendered_cents === undefined ? null : num(r.cash_tendered_cents),
     created_at: iso(r.created_at),
     items: byOrder.get(r.id) ?? [],
   }));

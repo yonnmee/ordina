@@ -134,6 +134,12 @@ export type Order = {
   notes: string | null;
   /** Quién recibió el pedido. */
   taken_by: string | null;
+  /** Solo pedidos de la app web: identificador de la app y datos de entrega y pago. */
+  external_order_id: string | null;
+  fulfillment: "recoger" | "delivery" | null;
+  delivery_address: string | null;
+  payment_method: "efectivo" | "transferencia" | null;
+  cash_tendered_cents: number | null;
   created_at: string;
   items: OrderItem[];
 };

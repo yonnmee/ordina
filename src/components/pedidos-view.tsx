@@ -5,11 +5,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 import {
   ACTIVE_ORDER_STATUSES,
+  appOrderReference,
   CHANNEL_LABEL,
+  FULFILLMENT_LABEL,
+  PAYMENT_METHOD_LABEL,
   NEXT_ORDER_ACTION,
   NEXT_ORDER_STATUS,
   ORDER_STATUS_LABEL,
   type Channel,
+  type ManualChannel,
   type OrderStatus,
 } from "@/lib/labels";
 import { formatRD, parseRdToCents } from "@/lib/money";
@@ -112,6 +116,7 @@ export function PedidosView() {
           o.customer_name.toLowerCase().includes(q) ||
           (o.customer_phone ?? "").includes(q) ||
           (o.taken_by ?? "").toLowerCase().includes(q) ||
+          (o.channel === "app" && appOrderReference(o.id).toLowerCase().includes(q)) ||
           o.items.some((i) => i.item_name.toLowerCase().includes(q))),
     );
   }, [byChannel, status, search]);
@@ -159,7 +164,7 @@ export function PedidosView() {
           <Input aria-label="Buscar pedidos" placeholder="Buscar por cliente, teléfono, producto o quién lo tomó" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
         </div>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="sm:w-72">
+          <div className="sm:w-[22rem]">
             <Segmented<ChannelFilter>
               label="Filtrar por canal"
               value={channel}
@@ -168,6 +173,7 @@ export function PedidosView() {
                 { value: "all", label: "Todos" },
                 { value: "counter", label: CHANNEL_LABEL.counter },
                 { value: "whatsapp", label: CHANNEL_LABEL.whatsapp },
+                { value: "app", label: CHANNEL_LABEL.app },
               ]}
             />
           </div>
@@ -263,10 +269,23 @@ export function PedidosView() {
                               {CHANNEL_LABEL[o.channel]}
                               {o.customer_phone ? ` · ${o.customer_phone}` : ""}
                             </p>
+                            {o.fulfillment && (
+                              <p className="text-xs break-words text-pos-slate">
+                                {FULFILLMENT_LABEL[o.fulfillment]}
+                                {o.fulfillment === "delivery" && o.delivery_address ? ` · ${o.delivery_address}` : ""}
+                              </p>
+                            )}
+                            {o.payment_method && (
+                              <p className="text-xs text-pos-slate">
+                                {PAYMENT_METHOD_LABEL[o.payment_method]}
+                                {o.payment_method === "efectivo" && o.cash_tendered_cents ? ` · paga con ${formatRD(o.cash_tendered_cents)}` : ""}
+                              </p>
+                            )}
                             <p className="text-xs text-pos-slate">
                               {o.scheduled_for ? `Entrega ${formatDateTime(o.scheduled_for)}` : `Creado ${formatDateTime(o.created_at)}`}
+                              {o.channel === "app" && <span className="whitespace-nowrap"> · Ref. {appOrderReference(o.id)}</span>}
                             </p>
-                            {o.notes && <p className="mt-1 line-clamp-3 text-xs break-words text-pos-slate">{o.notes}</p>}
+                            {o.notes && <p className="mt-1 line-clamp-3 text-xs break-words whitespace-pre-line text-pos-slate">{o.notes}</p>}
                           </td>
                         )}
                         <td className={cx("px-3 py-2 text-right font-semibold whitespace-nowrap tabular-nums", i === 0 && "pt-3")}>{it ? it.qty : "—"}</td>
@@ -275,7 +294,7 @@ export function PedidosView() {
                         {i === 0 && (
                           <>
                             <td rowSpan={span} className="px-3 py-3 whitespace-nowrap">
-                              {o.taken_by ?? <span className="text-pos-slate">—</span>}
+                              {o.taken_by ?? (o.channel === "app" ? CHANNEL_LABEL.app : <span className="text-pos-slate">—</span>)}
                             </td>
                             <td rowSpan={span} className="px-3 py-3 text-right whitespace-nowrap tabular-nums">
                               <p className={cx("font-semibold text-pos-ink", o.status === "cancelled" && "text-pos-slate line-through")}>{formatRD(o.total_cents)}</p>
@@ -376,7 +395,7 @@ function NewOrderDialog({
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(false);
-  const [channel, setChannel] = useState<Channel>("whatsapp");
+  const [channel, setChannel] = useState<ManualChannel>("whatsapp");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [when, setWhen] = useState("");
@@ -469,7 +488,7 @@ function NewOrderDialog({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Canal">
             {() => (
-              <Segmented<Channel>
+              <Segmented<ManualChannel>
                 label="Canal"
                 value={channel}
                 onChange={setChannel}

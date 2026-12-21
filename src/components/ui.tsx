@@ -196,7 +196,7 @@ export function Segmented<T extends string>({
             aria-checked={active}
             onClick={() => onChange(o.value)}
             className={cx(
-              "flex-1 rounded-lg px-3 font-medium whitespace-nowrap transition-colors",
+              "flex-1 rounded-lg px-2 font-medium whitespace-nowrap transition-colors sm:px-3",
               size === "md" ? "h-8 text-sm" : "h-7 text-xs",
               active ? "bg-pos-header text-white" : "text-pos-slate hover:text-pos-ink",
             )}

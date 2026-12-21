@@ -97,17 +97,19 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       const bank = await resolveTransferBank(conn, body.transfer_bank, transfer);
       const saleId = crypto.randomUUID();
       const saleNote = `Pedido · ${order.customer_name}`.slice(0, 1000);
+      // Si la base todavía no acepta 'app' en ventas (migración 004 sin correr), se anota como WhatsApp.
+      const saleChannel = order.channel === "app" && !schemaFeatures().salesApp ? "whatsapp" : order.channel;
       if (schemaFeatures().salesTransferBank) {
         await conn.query(
           `INSERT INTO sales (id, shift_id, channel, cash_cents, transfer_cents, total_cents, status, note, transfer_bank)
            VALUES (?, ?, ?, ?, ?, ?, 'paid', ?, ?)`,
-          [saleId, shift!.id, order.channel, cash, transfer, total, saleNote, bank],
+          [saleId, shift!.id, saleChannel, cash, transfer, total, saleNote, bank],
         );
       } else {
         await conn.query(
           `INSERT INTO sales (id, shift_id, channel, cash_cents, transfer_cents, total_cents, status, note)
            VALUES (?, ?, ?, ?, ?, ?, 'paid', ?)`,
-          [saleId, shift!.id, order.channel, cash, transfer, total, saleNote],
+          [saleId, shift!.id, saleChannel, cash, transfer, total, saleNote],
         );
       }
       for (const it of items) {

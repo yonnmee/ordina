@@ -84,7 +84,7 @@ export function ReporteView() {
               </option>
             ))}
           </select>
-          <div className="sm:w-64">
+          <div className="sm:w-[22rem]">
             <Segmented<ChannelFilter>
               label="Filtrar por canal"
               value={channel}
@@ -93,6 +93,7 @@ export function ReporteView() {
                 { value: "all", label: "Todos" },
                 { value: "counter", label: "Mostrador" },
                 { value: "whatsapp", label: "WhatsApp" },
+                { value: "app", label: "App" },
               ]}
             />
           </div>

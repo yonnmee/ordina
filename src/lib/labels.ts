@@ -1,9 +1,16 @@
-export const CHANNELS = ["counter", "whatsapp"] as const;
+export const CHANNELS = ["counter", "whatsapp", "app"] as const;
 export type Channel = (typeof CHANNELS)[number];
+/** Canales que se eligen a mano en VENTA y en "+ Nuevo pedido". 'app' solo llega desde la app web. */
+export const MANUAL_CHANNELS = ["counter", "whatsapp"] as const;
+export type ManualChannel = (typeof MANUAL_CHANNELS)[number];
 export const CHANNEL_LABEL: Record<Channel, string> = {
   counter: "Mostrador",
   whatsapp: "WhatsApp",
+  app: "App",
 };
+
+export const FULFILLMENT_LABEL: Record<string, string> = { recoger: "Recoger en el local", delivery: "Delivery" };
+export const PAYMENT_METHOD_LABEL: Record<string, string> = { efectivo: "Efectivo", transferencia: "Transferencia" };
 
 export const SALE_STATUS_LABEL = { paid: "Pagada", voided: "Anulada" } as const;
 
@@ -55,4 +62,9 @@ export const MOVEMENT_LABEL: Record<MovementType, string> = {
 const UNIT_LABEL: Record<string, string> = { unit: "unid.", l: "L", lb: "lb", kg: "kg", g: "g", ml: "ml", oz: "oz" };
 export function unitLabel(unit: string): string {
   return UNIT_LABEL[unit.trim().toLowerCase()] ?? unit;
+}
+
+/** Referencia corta que ve el cliente en WhatsApp y el equipo en PEDIDOS (por ejemplo, "A-3F9C2B"). */
+export function appOrderReference(orderId: string): string {
+  return `A-${orderId.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
 }

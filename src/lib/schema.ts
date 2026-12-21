@@ -9,6 +9,7 @@ import { logServerError } from "./http";
  * 2. db/migrations/002_categories.sql: categorías de productos y de gastos.
  * 3. db/migrations/003_bancos_tomado_por.sql: bancos y "Tomado por" (si falla, la app sigue sin eso).
  * 4. db/migrations/004_ajustes_alertas.sql: ajustes (correo del admin para alertas de cierre).
+ * 5. db/migrations/005_app_orders.sql: canal "App" y datos de pedidos de la app web (si falla, la app sigue sin eso).
  * Las tablas que ya existen no se vuelven a declarar. Nunca borra tablas ni datos.
  */
 
@@ -189,6 +190,18 @@ async function migrate(pool: mysql.Pool): Promise<void> {
   // 004: ajustes generales (solo agrega una tabla).
   if (!tables.has("app_settings")) await optional("crear app_settings", () => pool.query(SETTINGS_TABLE));
 
+  // 005: canal "App" (pedidos de la app web de Sandra Empanadas). Solo agrega.
+  if (tables.has("orders")) {
+    await optional("orders.channel con 'app'", () => addEnumValue(pool, "orders", "channel", "ENUM('counter', 'whatsapp', 'app') NOT NULL DEFAULT 'whatsapp'"));
+    await optional("orders.external_order_id", () => addColumn(pool, "orders", "external_order_id", "VARCHAR(64) NULL"));
+    await optional("índice único external_order_id", () => addUniqueIndex(pool, "orders", "uq_orders_external_order_id", "external_order_id"));
+    await optional("orders.fulfillment", () => addColumn(pool, "orders", "fulfillment", "VARCHAR(20) NULL"));
+    await optional("orders.delivery_address", () => addColumn(pool, "orders", "delivery_address", "VARCHAR(300) NULL"));
+    await optional("orders.payment_method", () => addColumn(pool, "orders", "payment_method", "VARCHAR(20) NULL"));
+    await optional("orders.cash_tendered_cents", () => addColumn(pool, "orders", "cash_tendered_cents", "INT NULL"));
+  }
+  await optional("sales.channel con 'app'", () => addEnumValue(pool, "sales", "channel", "ENUM('counter', 'whatsapp', 'app') NOT NULL"));
+
   await optional("revisar columnas nuevas", async () => {
     features = await detectFeatures(pool);
   });
@@ -225,16 +238,61 @@ async function addColumn(pool: mysql.Pool, table: string, column: string, defini
   await pool.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
 }
 
-/** Qué partes de la migración 003 están disponibles (si falló, la app sigue sin ellas). */
-export type SchemaFeatures = { bankAccounts: boolean; salesTransferBank: boolean; ordersTakenBy: boolean; appSettings: boolean };
-let features: SchemaFeatures = { bankAccounts: false, salesTransferBank: false, ordersTakenBy: false, appSettings: false };
+/** Agrega 'app' al final de un ENUM de canal, solo si falta (los valores que ya existen no cambian). */
+async function addEnumValue(pool: mysql.Pool, table: string, column: string, definition: string): Promise<void> {
+  if (await enumHasApp(pool, table, column)) return;
+  await pool.query(`ALTER TABLE ${table} MODIFY COLUMN ${column} ${definition}`);
+}
+
+async function enumHasApp(pool: mysql.Pool, table: string, column: string): Promise<boolean> {
+  const [rows] = await pool.query<RowDataPacket[]>(
+    `SELECT COLUMN_TYPE AS ct FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
+    [table, column],
+  );
+  return rows.length > 0 && /'app'/.test(String(rows[0].ct));
+}
+
+async function addUniqueIndex(pool: mysql.Pool, table: string, name: string, column: string): Promise<void> {
+  const [rows] = await pool.query<RowDataPacket[]>(
+    `SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ? LIMIT 1`,
+    [table, name],
+  );
+  if (rows.length > 0) return;
+  await pool.query(`ALTER TABLE ${table} ADD UNIQUE INDEX ${name} (${column})`);
+}
+
+/** Qué partes de las migraciones 003, 004 y 005 están disponibles (si fallaron, la app sigue sin ellas). */
+export type SchemaFeatures = {
+  bankAccounts: boolean;
+  salesTransferBank: boolean;
+  ordersTakenBy: boolean;
+  /** orders acepta el canal 'app' y tiene external_order_id único y los datos de entrega y pago. */
+  ordersApp: boolean;
+  /** sales acepta el canal 'app' (si no, la venta de un pedido de la app se anota como WhatsApp). */
+  salesApp: boolean;
+  appSettings: boolean;
+};
+let features: SchemaFeatures = { bankAccounts: false, salesTransferBank: false, ordersTakenBy: false, ordersApp: false, salesApp: false, appSettings: false };
+
+const APP_ORDER_COLUMNS = ["external_order_id", "fulfillment", "delivery_address", "payment_method", "cash_tendered_cents"];
 
 async function detectFeatures(pool: mysql.Pool): Promise<SchemaFeatures> {
   const tables = await existingTables(pool);
+  const orderCols = tables.has("orders") ? await columnsOf(pool, "orders") : new Set<string>();
+  let ordersApp = false;
+  if (tables.has("orders") && APP_ORDER_COLUMNS.every((c) => orderCols.has(c)) && (await enumHasApp(pool, "orders", "channel"))) {
+    const [idx] = await pool.query<RowDataPacket[]>(
+      `SELECT 1 FROM information_schema.STATISTICS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'external_order_id' AND NON_UNIQUE = 0 LIMIT 1`,
+    );
+    ordersApp = idx.length > 0;
+  }
   return {
     bankAccounts: tables.has("bank_accounts"),
     salesTransferBank: (await columnsOf(pool, "sales")).has("transfer_bank"),
-    ordersTakenBy: tables.has("orders") && (await columnsOf(pool, "orders")).has("taken_by"),
+    ordersTakenBy: orderCols.has("taken_by"),
+    ordersApp,
+    salesApp: await enumHasApp(pool, "sales", "channel"),
     appSettings: tables.has("app_settings"),
   };
 }

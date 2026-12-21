@@ -218,6 +218,6 @@ export function isUuid(value: unknown): value is string {
 
 export function parseChannel(value: string | null): Channel | null | undefined {
   if (value === null || value === "" || value === "all") return null;
-  if (value === "counter" || value === "whatsapp") return value;
+  if (value === "counter" || value === "whatsapp" || value === "app") return value;
   return undefined;
 }
