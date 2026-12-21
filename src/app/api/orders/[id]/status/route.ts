@@ -3,14 +3,16 @@ import { requireAdmin } from "@/lib/auth";
 import { num, withTransaction } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { NEXT_ORDER_STATUS, ORDER_STATUSES, type OrderStatus } from "@/lib/labels";
+import { resolveTransferBank } from "@/lib/banks";
 import { isCents } from "@/lib/money";
+import { schemaFeatures } from "@/lib/schema";
 import { getOpenShift, isUuid } from "@/lib/queries";
 
 type Payment = "cash" | "transfer" | "mixed" | "none";
 
 /**
  * Cambia el estado de un pedido.
- * Cuerpo: { from, to, payment?, cash_cents?, transfer_cents?, reason? }
+ * Cuerpo: { from, to, payment?, cash_cents?, transfer_cents?, transfer_bank?, reason? }
  * - from es el estado que ve la pantalla: si otro equipo ya lo cambió, se rechaza (409).
  * - Avanza un paso: pending → preparing → ready → delivered.
  * - Al entregar con payment cash/transfer/mixed se crea UNA venta pagada en el turno abierto
@@ -92,12 +94,22 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       const itemsTotal = items.reduce((s, it) => s + num(it.unit_price_cents) * num(it.qty), 0);
       if (itemsTotal !== total) throw new HttpError(409, "El total del pedido no coincide con sus productos.");
 
+      const bank = await resolveTransferBank(conn, body.transfer_bank, transfer);
       const saleId = crypto.randomUUID();
-      await conn.query(
-        `INSERT INTO sales (id, shift_id, channel, cash_cents, transfer_cents, total_cents, status, note)
-         VALUES (?, ?, ?, ?, ?, ?, 'paid', ?)`,
-        [saleId, shift!.id, order.channel, cash, transfer, total, `Pedido · ${order.customer_name}`.slice(0, 1000)],
-      );
+      const saleNote = `Pedido · ${order.customer_name}`.slice(0, 1000);
+      if (schemaFeatures().salesTransferBank) {
+        await conn.query(
+          `INSERT INTO sales (id, shift_id, channel, cash_cents, transfer_cents, total_cents, status, note, transfer_bank)
+           VALUES (?, ?, ?, ?, ?, ?, 'paid', ?, ?)`,
+          [saleId, shift!.id, order.channel, cash, transfer, total, saleNote, bank],
+        );
+      } else {
+        await conn.query(
+          `INSERT INTO sales (id, shift_id, channel, cash_cents, transfer_cents, total_cents, status, note)
+           VALUES (?, ?, ?, ?, ?, ?, 'paid', ?)`,
+          [saleId, shift!.id, order.channel, cash, transfer, total, saleNote],
+        );
+      }
       for (const it of items) {
         const qty = num(it.qty);
         const price = num(it.unit_price_cents);

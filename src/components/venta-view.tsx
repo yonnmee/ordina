@@ -7,6 +7,7 @@ import { CHANNEL_LABEL, type Channel } from "@/lib/labels";
 import { centsToPlain, formatRD, parseRdToCents } from "@/lib/money";
 import { formatTime } from "@/lib/time";
 import type { CatalogItem, Sale } from "@/lib/types";
+import { BankPicker, useBanks } from "./banks";
 import { useShift } from "./shift-context";
 import {
   Alert,
@@ -21,6 +22,7 @@ import {
   inputClass,
   Modal,
   MoneyInput,
+  QtyInput,
   Segmented,
   Textarea,
   useToast,
@@ -37,9 +39,10 @@ type Line = {
 
 type Method = "cash" | "transfer" | "mixed";
 
-function paymentLabel(s: Pick<Sale, "cash_cents" | "transfer_cents">) {
-  if (s.cash_cents > 0 && s.transfer_cents > 0) return "Mixto";
-  return s.transfer_cents > 0 ? "Transferencia" : "Efectivo";
+function paymentLabel(s: Pick<Sale, "cash_cents" | "transfer_cents" | "transfer_bank">, bankName: (id: string) => string) {
+  const bank = s.transfer_bank ? ` · ${bankName(s.transfer_bank)}` : "";
+  if (s.cash_cents > 0 && s.transfer_cents > 0) return `Mixto${bank}`;
+  return s.transfer_cents > 0 ? `Transferencia${bank}` : "Efectivo";
 }
 
 export function VentaView() {
@@ -57,6 +60,9 @@ export function VentaView() {
   const [cashText, setCashText] = useState("");
   const [transferText, setTransferText] = useState("");
   const [note, setNote] = useState("");
+  const [bank, setBank] = useState("");
+  const { banks, error: banksError } = useBanks();
+  const bankName = (id: string) => banks.find((b) => b.id === id)?.bank_name ?? id;
   const [saving, setSaving] = useState(false);
   const [saleError, setSaleError] = useState<string | null>(null);
 
@@ -104,19 +110,18 @@ export function VentaView() {
   const cashCents = method === "mixed" ? parseRdToCents(cashText) : null;
   const transferCents = method === "mixed" ? parseRdToCents(transferText) : null;
   const mixedOk = method !== "mixed" || (cashCents !== null && transferCents !== null && cashCents + transferCents === total);
+  const needsBank = (method === "transfer" || (method === "mixed" && (transferCents ?? 0) > 0)) && banks.some((b) => b.is_active);
 
   function addItem(item: CatalogItem) {
     setLines((prev) => {
       const found = prev.find((l) => l.catalog_item_id === item.id);
-      if (found) return prev.map((l) => (l === found ? { ...l, quantity: l.quantity + 1 } : l));
+      if (found) return prev.map((l) => (l === found ? { ...l, quantity: Math.min(1000, l.quantity + 1) } : l));
       return [...prev, { key: item.id, catalog_item_id: item.id, name: item.name, unit_price_cents: item.price_cents, quantity: 1 }];
     });
   }
 
-  function changeQty(key: string, delta: number) {
-    setLines((prev) =>
-      prev.flatMap((l) => (l.key !== key ? [l] : l.quantity + delta <= 0 ? [] : [{ ...l, quantity: l.quantity + delta }])),
-    );
+  function setQty(key: string, quantity: number) {
+    setLines((prev) => prev.map((l) => (l.key === key ? { ...l, quantity } : l)));
   }
 
   function resetCart() {
@@ -125,6 +130,7 @@ export function VentaView() {
     setCashText("");
     setTransferText("");
     setMethod("cash");
+    setBank("");
     setChannel("counter");
   }
 
@@ -133,6 +139,7 @@ export function VentaView() {
     if (!shift) return setSaleError("No hay turno abierto.");
     if (lines.length === 0 || total <= 0) return setSaleError("Agrega al menos un producto.");
     if (!mixedOk) return setSaleError("Efectivo + transferencia debe ser igual al total.");
+    if (needsBank && !bank) return setSaleError("Elige el banco de la transferencia.");
     setSaving(true);
     try {
       await api("/api/sales", {
@@ -141,6 +148,7 @@ export function VentaView() {
           payment_method: method,
           cash_cents: cashCents ?? undefined,
           transfer_cents: transferCents ?? undefined,
+          transfer_bank: needsBank ? bank : undefined,
           note: note.trim() || null,
           items: lines.map((l) =>
             l.catalog_item_id
@@ -298,16 +306,8 @@ export function VentaView() {
                         ×
                       </button>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <div className="flex items-center gap-1">
-                        <button type="button" aria-label={`Restar ${l.name}`} onClick={() => changeQty(l.key, -1)} className="h-7 w-7 rounded-lg border border-pos-slate/30 text-sm hover:border-pos-header">
-                          −
-                        </button>
-                        <span className="w-7 text-center text-sm font-semibold tabular-nums">{l.quantity}</span>
-                        <button type="button" aria-label={`Sumar ${l.name}`} onClick={() => changeQty(l.key, 1)} className="h-7 w-7 rounded-lg border border-pos-slate/30 text-sm hover:border-pos-header">
-                          +
-                        </button>
-                      </div>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <QtyInput size="sm" min={1} value={l.quantity} onChange={(n) => setQty(l.key, n)} label={l.name} />
                       <span className="text-xs text-pos-slate tabular-nums">× {formatRD(l.unit_price_cents)}</span>
                       <span className="ml-auto text-sm font-semibold whitespace-nowrap tabular-nums">{formatRD(l.unit_price_cents * l.quantity)}</span>
                     </div>
@@ -369,6 +369,8 @@ export function VentaView() {
               </div>
             )}
 
+            {(method === "transfer" || method === "mixed") && <BankPicker banks={banks} value={bank} onChange={setBank} error={banksError} />}
+
             <Field label="Nota (opcional)">
               {(id) => <Textarea id={id} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder={channel === "whatsapp" ? "Cliente, dirección, hora de entrega…" : ""} />}
             </Field>
@@ -380,7 +382,7 @@ export function VentaView() {
 
             {saleError && <Alert tone="error">{saleError}</Alert>}
 
-            <Button variant="primary" size="lg" disabled={!shift || saving || lines.length === 0 || !mixedOk} onClick={confirmSale} className="w-full">
+            <Button variant="primary" size="lg" disabled={!shift || saving || lines.length === 0 || !mixedOk || (needsBank && !bank)} onClick={confirmSale} className="w-full">
               {saving ? "Guardando…" : `Confirmar venta · ${formatRD(total)}`}
             </Button>
           </div>
@@ -417,7 +419,7 @@ export function VentaView() {
                       {s.note && <p className="truncate text-xs text-pos-slate">Nota: {s.note}</p>}
                       {s.status === "voided" && <p className="truncate text-xs">Motivo: {s.void_reason}</p>}
                     </td>
-                    <td className="px-3 py-3 whitespace-nowrap">{paymentLabel(s)}</td>
+                    <td className="px-3 py-3 whitespace-nowrap">{paymentLabel(s, bankName)}</td>
                     <td className={cx("px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums", s.status === "voided" && "line-through")}>
                       {formatRD(s.total_cents)}
                     </td>

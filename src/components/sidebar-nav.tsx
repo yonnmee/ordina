@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { cx } from "./ui";
 
 const ITEMS = [
@@ -17,32 +18,114 @@ const ITEMS = [
   },
 ];
 
+function Icon({ d, className }: { d: string; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={d} />
+    </svg>
+  );
+}
+
 export function SidebarNav() {
   const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const current = ITEMS.find((i) => isActive(i.href));
+
+  // Al cambiar de sección se cierra el menú.
+  useEffect(() => setOpen(false), [pathname]);
+
+  // Cerrar con Escape o tocando fuera.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onDown = (e: PointerEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+    };
+  }, [open]);
+
   return (
-    <nav aria-label="Secciones" className="no-print grid grid-cols-3 gap-2 sm:grid-cols-6 xl:flex xl:flex-col xl:gap-2.5">
-      {ITEMS.map((item) => {
-        const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            aria-current={active ? "page" : undefined}
-            className={cx(
-              "group relative flex items-center justify-center gap-2.5 rounded-2xl border px-2 py-3 text-[11px] tracking-[0.06em] transition-colors sm:text-xs xl:justify-start xl:px-4 xl:py-3.5",
-              active
-                ? "border-pos-header bg-pos-ice font-semibold text-pos-ink"
-                : "border-pos-slate/25 bg-pos-card font-medium text-pos-ink hover:border-pos-header",
-            )}
+    <>
+      {/* Móvil: menú hamburguesa desplegable */}
+      <div ref={wrapRef} className="no-print relative sm:hidden">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="menu-secciones"
+          onClick={() => setOpen((v) => !v)}
+          className="flex h-12 w-full items-center gap-3 rounded-2xl border border-pos-slate/25 bg-pos-card px-4 text-sm font-semibold tracking-[0.06em] text-pos-ink transition-colors hover:border-pos-header"
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+            {open ? <path d="M6 6l12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+          </svg>
+          <span className="sr-only">{open ? "Cerrar menú" : "Abrir menú"} · </span>
+          <span className="flex-1 truncate text-left">{current?.label ?? "MENÚ"}</span>
+          <svg viewBox="0 0 24 24" className={cx("h-4 w-4 shrink-0 text-pos-slate transition-transform", open && "rotate-180")} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+        {open && (
+          <nav
+            id="menu-secciones"
+            aria-label="Secciones"
+            className="absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-2xl border border-pos-slate/25 bg-pos-card shadow-lg"
           >
-            <svg viewBox="0 0 24 24" className="hidden h-4 w-4 shrink-0 lg:block" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d={item.icon} />
-            </svg>
-            <span className="truncate">{item.label}</span>
-            {active && <span aria-hidden className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-pos-header xl:static xl:ml-auto xl:h-2 xl:w-2" />}
-          </Link>
-        );
-      })}
-    </nav>
+            <ul className="divide-y divide-pos-slate/10">
+              {ITEMS.map((item) => {
+                const active = isActive(item.href);
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
+                      onClick={() => setOpen(false)}
+                      className={cx(
+                        "flex items-center gap-3 px-4 py-3.5 text-sm tracking-[0.06em] text-pos-ink transition-colors",
+                        active ? "bg-pos-ice font-semibold" : "font-medium hover:bg-pos-bg",
+                      )}
+                    >
+                      <Icon d={item.icon} className="h-4 w-4 shrink-0" />
+                      <span className="flex-1">{item.label}</span>
+                      {active && <span aria-hidden className="h-2 w-2 rounded-full bg-pos-header" />}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        )}
+      </div>
+
+      {/* Tableta y computadora: botones visibles */}
+      <nav aria-label="Secciones" className="no-print hidden gap-2 sm:grid sm:grid-cols-6 xl:flex xl:flex-col xl:gap-2.5">
+        {ITEMS.map((item) => {
+          const active = isActive(item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={cx(
+                "group relative flex items-center justify-center gap-2.5 rounded-2xl border px-2 py-3 text-[11px] tracking-[0.06em] transition-colors sm:text-xs xl:justify-start xl:px-4 xl:py-3.5",
+                active
+                  ? "border-pos-header bg-pos-ice font-semibold text-pos-ink"
+                  : "border-pos-slate/25 bg-pos-card font-medium text-pos-ink hover:border-pos-header",
+              )}
+            >
+              <Icon d={item.icon} className="hidden h-4 w-4 shrink-0 lg:block" />
+              <span className="truncate">{item.label}</span>
+              {active && <span aria-hidden className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-pos-header xl:static xl:ml-auto xl:h-2 xl:w-2" />}
+            </Link>
+          );
+        })}
+      </nav>
+    </>
   );
 }

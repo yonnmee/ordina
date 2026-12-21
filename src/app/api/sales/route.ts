@@ -2,7 +2,9 @@ import type { RowDataPacket } from "mysql2/promise";
 import { requireAdmin } from "@/lib/auth";
 import { getDb, num, withTransaction } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
+import { resolveTransferBank } from "@/lib/banks";
 import { isCents } from "@/lib/money";
+import { schemaFeatures } from "@/lib/schema";
 import { getOpenShift, isUuid } from "@/lib/queries";
 import { listSales } from "@/lib/sales";
 
@@ -30,7 +32,7 @@ type Line = { catalog_item_id: string | null; item_name: string; unit_price_cent
 
 /**
  * Registra una venta pagada en el turno abierto.
- * Cuerpo: { channel, payment_method: 'cash'|'transfer'|'mixed', cash_cents?, transfer_cents?, note?,
+ * Cuerpo: { channel, payment_method: 'cash'|'transfer'|'mixed', cash_cents?, transfer_cents?, transfer_bank?, note?,
  *           items: [{ catalog_item_id, quantity } | { catalog_item_id: null, item_name, unit_price_cents, quantity }] }
  * Los precios de catálogo se toman de la base de datos, no del navegador.
  */
@@ -107,12 +109,21 @@ export async function POST(request: Request) {
         }
       }
 
+      const bank = await resolveTransferBank(conn, body.transfer_bank, transfer);
       const id = crypto.randomUUID();
-      await conn.query(
-        `INSERT INTO sales (id, shift_id, channel, cash_cents, transfer_cents, total_cents, status, note)
-         VALUES (?, ?, ?, ?, ?, ?, 'paid', ?)`,
-        [id, shift.id, channel, cash, transfer, total, note],
-      );
+      if (schemaFeatures().salesTransferBank) {
+        await conn.query(
+          `INSERT INTO sales (id, shift_id, channel, cash_cents, transfer_cents, total_cents, status, note, transfer_bank)
+           VALUES (?, ?, ?, ?, ?, ?, 'paid', ?, ?)`,
+          [id, shift.id, channel, cash, transfer, total, note, bank],
+        );
+      } else {
+        await conn.query(
+          `INSERT INTO sales (id, shift_id, channel, cash_cents, transfer_cents, total_cents, status, note)
+           VALUES (?, ?, ?, ?, ?, ?, 'paid', ?)`,
+          [id, shift.id, channel, cash, transfer, total, note],
+        );
+      }
       for (const l of lines) {
         await conn.query(
           `INSERT INTO sale_items (id, sale_id, catalog_item_id, item_name, unit_price_cents, quantity, line_total_cents)

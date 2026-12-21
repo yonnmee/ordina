@@ -3,6 +3,7 @@ import type { RowDataPacket } from "mysql2/promise";
 import { num, type Queryable } from "./db";
 import { HttpError, text } from "./http";
 import { isCents } from "./money";
+import { schemaFeatures } from "./schema";
 import type { Order } from "./types";
 
 function iso(value: unknown): string {
@@ -17,7 +18,7 @@ function iso(value: unknown): string {
 export async function listOrders(db: Queryable, limit = 300): Promise<Order[]> {
   const [rows] = await db.query<RowDataPacket[]>(
     `SELECT id, channel, customer_name, customer_phone, scheduled_for, status, total_cents, deposit_cents,
-            sale_id, notes, created_at
+            sale_id, notes, created_at${schemaFeatures().ordersTakenBy ? ", taken_by" : ""}
        FROM orders
       ORDER BY CASE status WHEN 'ready' THEN 0 WHEN 'preparing' THEN 1 WHEN 'pending' THEN 2 ELSE 3 END,
                CASE WHEN status IN ('pending', 'preparing', 'ready') THEN COALESCE(scheduled_for, created_at) END ASC,
@@ -64,6 +65,7 @@ export async function listOrders(db: Queryable, limit = 300): Promise<Order[]> {
     sale_id: r.sale_id ?? null,
     sale_status: r.sale_id ? (saleStatus.get(String(r.sale_id)) ?? null) : null,
     notes: r.notes ?? null,
+    taken_by: r.taken_by ?? null,
     created_at: iso(r.created_at),
     items: byOrder.get(r.id) ?? [],
   }));

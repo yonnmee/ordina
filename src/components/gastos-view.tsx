@@ -9,7 +9,7 @@ import { formatTime } from "@/lib/time";
 import type { Expense } from "@/lib/types";
 import { CategoryDialog, useCategories } from "./categories";
 import { useShift } from "./shift-context";
-import { Alert, Badge, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, MoneyInput, Segmented, Select, useToast, VoidDialog } from "./ui";
+import { Alert, Badge, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, MoneyInput, QtyInput, Segmented, Select, useToast, VoidDialog } from "./ui";
 
 type SourceFilter = "all" | PaymentSource;
 
@@ -30,6 +30,9 @@ export function GastosView() {
   }, [categories, category]);
   const [paymentSource, setPaymentSource] = useState<PaymentSource>("cash_drawer");
   const [amount, setAmount] = useState("");
+  const [qty, setQty] = useState(1);
+  const unitCents = parseRdToCents(amount);
+  const totalCents = unitCents !== null ? unitCents * qty : null;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,18 +67,24 @@ export function GastosView() {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    const cents = parseRdToCents(amount);
+    const unit = parseRdToCents(amount);
     if (!description.trim()) return setError("Escribe la descripción.");
     if (!category) return setError("Elige una categoría.");
-    if (cents === null || cents <= 0) return setError("Escribe un monto válido (mayor que cero, máximo 2 decimales).");
+    if (unit === null || unit <= 0) return setError("Escribe un monto válido (mayor que cero, máximo 2 decimales).");
+    const cents = unit * qty;
+    if (cents > 2_000_000_000) return setError("El monto es demasiado alto.");
+    // Con más de una unidad, la descripción guarda el detalle: "Harina 25 lb (×3 a RD$ 1,200.00)".
+    const suffix = qty > 1 ? ` (×${qty} a ${formatRD(unit)})` : "";
+    const fullDescription = `${description.trim().slice(0, 255 - suffix.length)}${suffix}`;
     setSaving(true);
     try {
       await api("/api/expenses", {
-        body: { description: description.trim(), category, payment_source: paymentSource, amount_cents: cents },
+        body: { description: fullDescription, category, payment_source: paymentSource, amount_cents: cents },
       });
       toast.show(`Gasto guardado · ${formatRD(cents)}`);
       setDescription("");
       setAmount("");
+      setQty(1);
       await Promise.all([load(), refreshShift()]);
     } catch (err) {
       setError((err as Error).message);
@@ -211,7 +220,19 @@ export function GastosView() {
                 />
               )}
             </Field>
-            <Field label="Monto (RD$)">{(id) => <MoneyInput id={id} value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
+            <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-3">
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-pos-slate">Cantidad</span>
+                <QtyInput min={1} value={qty} onChange={setQty} label="unidades del gasto" />
+              </div>
+              <Field label={qty > 1 ? "Monto por unidad" : "Monto (RD$)"}>{(id) => <MoneyInput id={id} value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
+            </div>
+            {qty > 1 && (
+              <div className="flex items-center justify-between rounded-xl bg-pos-bg px-4 py-2.5">
+                <span className="text-sm text-pos-slate">Total del gasto</span>
+                <span className="text-lg font-semibold tabular-nums">{totalCents !== null ? formatRD(totalCents) : "—"}</span>
+              </div>
+            )}
             {error && <Alert tone="error">{error}</Alert>}
             <Button type="submit" variant="primary" size="lg" disabled={!shift || saving} className="w-full">
               {saving ? "Guardando…" : "Guardar gasto"}

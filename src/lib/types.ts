@@ -70,8 +70,20 @@ export type Sale = {
   status: "paid" | "voided";
   void_reason: string | null;
   note: string | null;
+  /** Banco que recibió la parte en transferencia (id de bank_accounts), si se anotó. */
+  transfer_bank: string | null;
   created_at: string;
   items: SaleItem[];
+};
+
+export type BankAccount = {
+  id: string;
+  bank_name: string;
+  account_holder: string | null;
+  account_number: string | null;
+  account_type: string | null;
+  holder_id: string | null;
+  is_active: boolean;
 };
 
 export type Expense = {
@@ -120,6 +132,8 @@ export type Order = {
   /** Estado de la venta vinculada (si la hay): 'paid' o 'voided'. */
   sale_status: "paid" | "voided" | null;
   notes: string | null;
+  /** Quién recibió el pedido. */
+  taken_by: string | null;
   created_at: string;
   items: OrderItem[];
 };

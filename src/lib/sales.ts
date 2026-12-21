@@ -40,6 +40,7 @@ export async function listSales(db: Queryable, shiftId: string): Promise<Sale[]>
     status: r.status,
     void_reason: r.void_reason ?? null,
     note: r.note ?? null,
+    transfer_bank: r.transfer_bank ?? null,
     created_at: iso(r.created_at),
     items: bySale.get(r.id) ?? [],
   }));

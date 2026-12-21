@@ -7,6 +7,7 @@ import { logServerError } from "./http";
  * Prepara la base de datos al arrancar (una vez por proceso). Todo es idempotente:
  * 1. Tablas de db/migrations/001_initial_schema.sql si faltan (base nueva, por ejemplo en TiDB).
  * 2. db/migrations/002_categories.sql: categorías de productos y de gastos.
+ * 3. db/migrations/003_bancos_tomado_por.sql: bancos y "Tomado por" (si falla, la app sigue sin eso).
  * Las tablas que ya existen no se vuelven a declarar. Nunca borra tablas ni datos.
  */
 
@@ -175,6 +176,60 @@ async function migrate(pool: mysql.Pool): Promise<void> {
 
   // expenses.category deja de ser una lista fija para aceptar categorías nuevas.
   await optional("expenses.category a texto", () => expenseCategoryToText(pool));
+
+  // 003: bancos para transferencias y "Tomado por" en pedidos (solo agrega).
+  if (!tables.has("bank_accounts")) await optional("crear bank_accounts", () => pool.query(BANK_TABLE));
+  await optional("bancos de siempre", () =>
+    pool.query(`INSERT IGNORE INTO bank_accounts (id, bank_name) VALUES ('banreservas', 'Banreservas'), ('popular', 'Popular')`),
+  );
+  await optional("sales.transfer_bank", () => addColumn(pool, "sales", "transfer_bank", "VARCHAR(40) NULL"));
+  if (tables.has("orders")) await optional("orders.taken_by", () => addColumn(pool, "orders", "taken_by", "VARCHAR(100) NULL"));
+
+  await optional("revisar columnas nuevas", async () => {
+    features = await detectFeatures(pool);
+  });
+}
+
+const BANK_TABLE = `CREATE TABLE IF NOT EXISTS bank_accounts (
+    id VARCHAR(40) NOT NULL PRIMARY KEY,
+    bank_name VARCHAR(80) NOT NULL,
+    account_holder VARCHAR(120) NULL,
+    account_number VARCHAR(40) NULL,
+    account_type VARCHAR(20) NULL,
+    holder_id VARCHAR(30) NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB`;
+
+async function columnsOf(pool: mysql.Pool, table: string): Promise<Set<string>> {
+  const [rows] = await pool.query<RowDataPacket[]>(
+    `SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`,
+    [table],
+  );
+  return new Set(rows.map((r) => String(r.name).toLowerCase()));
+}
+
+/** Agrega una columna si falta. Nunca cambia ni borra las que ya existen. */
+async function addColumn(pool: mysql.Pool, table: string, column: string, definition: string): Promise<void> {
+  if ((await columnsOf(pool, table)).has(column)) return;
+  await pool.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+}
+
+/** Qué partes de la migración 003 están disponibles (si falló, la app sigue sin ellas). */
+export type SchemaFeatures = { bankAccounts: boolean; salesTransferBank: boolean; ordersTakenBy: boolean };
+let features: SchemaFeatures = { bankAccounts: false, salesTransferBank: false, ordersTakenBy: false };
+
+async function detectFeatures(pool: mysql.Pool): Promise<SchemaFeatures> {
+  const tables = await existingTables(pool);
+  return {
+    bankAccounts: tables.has("bank_accounts"),
+    salesTransferBank: (await columnsOf(pool, "sales")).has("transfer_bank"),
+    ordersTakenBy: tables.has("orders") && (await columnsOf(pool, "orders")).has("taken_by"),
+  };
+}
+
+export function schemaFeatures(): SchemaFeatures {
+  return features;
 }
 
 async function expenseColumns(pool: mysql.Pool): Promise<Map<string, { type: string; columnType: string }>> {

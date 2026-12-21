@@ -99,6 +99,77 @@ export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement
   );
 }
 
+/**
+ * Cantidad con botones − / + y una caja para escribir el número directamente.
+ * Mientras se escribe se guarda el texto; al salir de la caja se corrige al rango [min, max].
+ */
+export function QtyInput({
+  value,
+  onChange,
+  min = 0,
+  max = 1000,
+  label,
+  size = "md",
+}: {
+  value: number;
+  onChange: (value: number) => void;
+  min?: number;
+  max?: number;
+  label: string;
+  size?: "sm" | "md";
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const box = size === "sm" ? "h-8 w-8" : "h-9 w-9";
+  const clamp = (n: number) => Math.max(min, Math.min(max, n));
+  return (
+    <div className="flex items-center gap-1">
+      <button
+        type="button"
+        aria-label={`Restar uno: ${label}`}
+        disabled={value <= min}
+        onClick={() => onChange(clamp(value - 1))}
+        className={cx(box, "shrink-0 rounded-lg border border-pos-slate/30 text-base leading-none text-pos-ink transition-colors hover:border-pos-header disabled:opacity-40")}
+      >
+        −
+      </button>
+      <input
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        autoComplete="off"
+        aria-label={`Cantidad: ${label}`}
+        value={draft ?? String(value)}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => {
+          const digits = e.target.value.replace(/[^0-9]/g, "").slice(0, 4);
+          setDraft(digits);
+          if (digits !== "") onChange(clamp(Number(digits)));
+        }}
+        onBlur={() => setDraft(null)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            (e.target as HTMLInputElement).blur();
+          }
+        }}
+        className={cx(
+          size === "sm" ? "h-8 w-12" : "h-9 w-14",
+          "rounded-lg border border-pos-slate/30 bg-pos-card text-center text-sm font-semibold text-pos-ink tabular-nums focus:border-pos-header focus:ring-2 focus:ring-pos-ice focus:outline-none",
+        )}
+      />
+      <button
+        type="button"
+        aria-label={`Sumar uno: ${label}`}
+        disabled={value >= max}
+        onClick={() => onChange(clamp(value + 1))}
+        className={cx(box, "shrink-0 rounded-lg border border-pos-header bg-pos-ice text-base leading-none font-semibold text-pos-ink transition-colors hover:bg-pos-ice/80 disabled:opacity-40")}
+      >
+        +
+      </button>
+    </div>
+  );
+}
+
 /** Control segmentado (Caja | Transferencia, Mostrador | WhatsApp, etc.). */
 export function Segmented<T extends string>({
   value,

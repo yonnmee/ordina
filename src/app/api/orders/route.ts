@@ -3,6 +3,7 @@ import { getDb, withTransaction } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { isCents } from "@/lib/money";
 import { listOrders, resolveLines } from "@/lib/orders";
+import { schemaFeatures } from "@/lib/schema";
 
 /** Pedidos recientes, con los activos primero. */
 export async function GET(request: Request) {
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
 
 /**
  * Crea un pedido en estado 'pending' (pedido + líneas en una transacción).
- * Cuerpo: { channel, customer_name, customer_phone?, scheduled_for? (ISO), deposit_cents?, notes?,
+ * Cuerpo: { channel, customer_name, customer_phone?, scheduled_for? (ISO), deposit_cents?, notes?, taken_by?,
  *           items: [{ catalog_item_id, quantity } | { catalog_item_id: null, item_name, unit_price_cents, quantity }] }
  * No registra dinero: el cobro se registra una sola vez, como venta, al entregar.
  */
@@ -32,6 +33,7 @@ export async function POST(request: Request) {
     const phone = text(body.customer_phone, "el teléfono", { max: 30, required: false });
     if (phone && !/^[0-9+\-\s().]{7,30}$/.test(phone)) throw new HttpError(400, "El teléfono no es válido.");
     const notes = text(body.notes, "la nota", { max: 1000, required: false });
+    const takenBy = text(body.taken_by, "quién tomó el pedido", { max: 100, required: false });
 
     let scheduledFor: Date | null = null;
     if (body.scheduled_for !== undefined && body.scheduled_for !== null && body.scheduled_for !== "") {
@@ -53,11 +55,19 @@ export async function POST(request: Request) {
       if (deposit > total) throw new HttpError(400, "El abono no puede ser mayor que el total.");
 
       const orderId = crypto.randomUUID();
-      await conn.query(
-        `INSERT INTO orders (id, channel, customer_name, customer_phone, scheduled_for, status, total_cents, deposit_cents, notes)
-         VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
-        [orderId, channel, customerName, phone, scheduledFor, total, deposit, notes],
-      );
+      if (schemaFeatures().ordersTakenBy) {
+        await conn.query(
+          `INSERT INTO orders (id, channel, customer_name, customer_phone, scheduled_for, status, total_cents, deposit_cents, notes, taken_by)
+           VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)`,
+          [orderId, channel, customerName, phone, scheduledFor, total, deposit, notes, takenBy],
+        );
+      } else {
+        await conn.query(
+          `INSERT INTO orders (id, channel, customer_name, customer_phone, scheduled_for, status, total_cents, deposit_cents, notes)
+           VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
+          [orderId, channel, customerName, phone, scheduledFor, total, deposit, notes],
+        );
+      }
       for (const l of lines) {
         await conn.query(
           `INSERT INTO order_items (id, order_id, catalog_item_id, item_name, qty, unit_price_cents)
