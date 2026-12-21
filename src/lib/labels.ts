@@ -10,7 +10,17 @@ export const CHANNEL_LABEL: Record<Channel, string> = {
 };
 
 export const FULFILLMENT_LABEL: Record<string, string> = { recoger: "Recoger en el local", delivery: "Delivery" };
-export const PAYMENT_METHOD_LABEL: Record<string, string> = { efectivo: "Efectivo", transferencia: "Transferencia" };
+export const PAYMENT_METHODS = ["efectivo", "tarjeta", "transferencia"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+export const PAYMENT_METHOD_LABEL: Record<string, string> = { efectivo: "Efectivo", tarjeta: "Tarjeta", transferencia: "Transferencia" };
+
+/** Estados que se eligen en PEDIDOS. "Preparando" y "Listo" (de antes) se muestran como Pendiente. */
+export const ORDER_STATE_OPTIONS = ["pending", "delivered", "cancelled"] as const;
+export type OrderState = (typeof ORDER_STATE_OPTIONS)[number];
+export const ORDER_STATE_LABEL: Record<OrderState, string> = { pending: "Pendiente", delivered: "Entregado", cancelled: "Cancelado" };
+export function orderState(status: OrderStatus): OrderState {
+  return status === "delivered" || status === "cancelled" ? status : "pending";
+}
 
 export const SALE_STATUS_LABEL = { paid: "Pagada", voided: "Anulada" } as const;
 

@@ -4,18 +4,19 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 import {
-  ACTIVE_ORDER_STATUSES,
   appOrderReference,
   CHANNEL_LABEL,
   formatOrderNumber,
   FULFILLMENT_LABEL,
+  ORDER_STATE_LABEL,
+  ORDER_STATE_OPTIONS,
+  orderState,
   PAYMENT_METHOD_LABEL,
-  NEXT_ORDER_ACTION,
-  NEXT_ORDER_STATUS,
-  ORDER_STATUS_LABEL,
+  PAYMENT_METHODS,
   type Channel,
   type ManualChannel,
-  type OrderStatus,
+  type OrderState,
+  type PaymentMethod,
 } from "@/lib/labels";
 import { formatRD, parseRdToCents } from "@/lib/money";
 import { formatDateTimeShort } from "@/lib/time";
@@ -24,14 +25,12 @@ import { BankPicker, useBanks } from "./banks";
 import { useShift } from "./shift-context";
 import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, Modal, MoneyInput, QtyInput, Segmented, Textarea, useToast } from "./ui";
 
-type StatusFilter = "active" | OrderStatus | "all";
+type StatusFilter = OrderState | "unpaid" | "all";
 type ChannelFilter = "all" | Channel;
 
 const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
-  { value: "active", label: "Activos" },
   { value: "pending", label: "Pendientes" },
-  { value: "preparing", label: "Preparando" },
-  { value: "ready", label: "Listos" },
+  { value: "unpaid", label: "Por cobrar" },
   { value: "delivered", label: "Entregados" },
   { value: "cancelled", label: "Cancelados" },
   { value: "all", label: "Todos" },
@@ -39,40 +38,19 @@ const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
 
 function matchesStatus(order: Order, filter: StatusFilter) {
   if (filter === "all") return true;
-  if (filter === "active") return ACTIVE_ORDER_STATUSES.includes(order.status);
-  return order.status === filter;
+  if (filter === "unpaid") return order.status !== "cancelled" && !order.paid;
+  return orderState(order.status) === filter;
 }
 
-export function StatusPill({ status }: { status: OrderStatus }) {
-  return (
-    <span
-      className={cx(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap",
-        status === "ready" && "border border-pos-header bg-pos-ice text-pos-ink",
-        status === "delivered" && "bg-pos-header text-white",
-        status === "cancelled" && "border border-pos-slate/30 text-pos-slate line-through decoration-pos-slate/60",
-        (status === "pending" || status === "preparing") && "bg-pos-bg text-pos-ink",
-      )}
-    >
-      <span
-        aria-hidden
-        className={cx(
-          "h-1.5 w-1.5 rounded-full",
-          status === "pending" && "border border-pos-slate",
-          status === "preparing" && "bg-pos-slate",
-          status === "ready" && "bg-pos-header",
-          status === "delivered" && "bg-pos-ice",
-          status === "cancelled" && "bg-pos-slate/40",
-        )}
-      />
-      {ORDER_STATUS_LABEL[status]}
-    </span>
-  );
+/** "000124", o la referencia A-XXXXXX de pedidos de la app de antes del número. */
+function orderLabel(o: Order): string | null {
+  if (o.order_number !== null) return formatOrderNumber(o.order_number);
+  if (o.channel === "app") return appOrderReference(o.id);
+  return null;
 }
 
 /** Columna "Entrega": fecha y hora pactadas y, si ya se entregó, cuándo se entregó de verdad. */
 function DeliveryCell({ order: o }: { order: Order }) {
-  const pending = ACTIVE_ORDER_STATUSES.includes(o.status);
   if (o.scheduled_for) {
     return (
       <>
@@ -89,8 +67,71 @@ function DeliveryCell({ order: o }: { order: Order }) {
       </>
     );
   }
-  return <span className="text-pos-slate">{pending ? "Lo antes posible" : "—"}</span>;
+  return <span className="text-pos-slate">{orderState(o.status) === "pending" ? "Lo antes posible" : "—"}</span>;
 }
+
+/** Menú desplegable compacto para las celdas de la tabla (mismo estilo de los botones). */
+function CellSelect<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  disabled,
+  tone = "neutral",
+  placeholder,
+  className,
+}: {
+  label: string;
+  value: T | "";
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+  disabled?: boolean;
+  tone?: "neutral" | "strong" | "ice" | "muted";
+  placeholder?: string;
+  className?: string;
+}) {
+  return (
+    <div className={cx("relative inline-flex", className)}>
+      <select
+        aria-label={label}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value as T)}
+        className={cx(
+          "h-8 w-full cursor-pointer appearance-none rounded-full border py-0 pr-7 pl-3 text-xs font-semibold transition-colors",
+          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pos-header disabled:cursor-not-allowed disabled:opacity-70",
+          tone === "strong" && "border-pos-header bg-pos-header text-white",
+          tone === "ice" && "border-pos-header bg-pos-ice text-pos-ink",
+          tone === "muted" && "border-pos-slate/30 bg-pos-card text-pos-slate",
+          tone === "neutral" && "border-pos-slate/30 bg-pos-bg text-pos-ink hover:border-pos-header",
+        )}
+      >
+        {placeholder !== undefined && value === "" && (
+          <option value="" disabled>
+            {placeholder}
+          </option>
+        )}
+        {options.map((o) => (
+          <option key={o.value} value={o.value} className="bg-white text-pos-ink">
+            {o.label}
+          </option>
+        ))}
+      </select>
+      <svg
+        viewBox="0 0 24 24"
+        aria-hidden
+        className={cx("pointer-events-none absolute top-1/2 right-2 h-3.5 w-3.5 -translate-y-1/2", tone === "strong" ? "text-white" : "text-pos-slate")}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.5"
+      >
+        <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </div>
+  );
+}
+
+const STATE_TONE: Record<OrderState, "neutral" | "strong" | "muted"> = { pending: "neutral", delivered: "strong", cancelled: "muted" };
 
 export function PedidosView() {
   const { shift, refresh: refreshShift } = useShift();
@@ -98,15 +139,16 @@ export function PedidosView() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [status, setStatus] = useState<StatusFilter>("active");
+  const [status, setStatus] = useState<StatusFilter>("pending");
   const [channel, setChannel] = useState<ChannelFilter>("all");
   const [search, setSearch] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
 
   const [creating, setCreating] = useState(false);
-  const [delivering, setDelivering] = useState<Order | null>(null);
+  const [paying, setPaying] = useState<Order | null>(null);
   const [cancelling, setCancelling] = useState<Order | null>(null);
+  const [detail, setDetail] = useState<Order | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -139,26 +181,39 @@ export function PedidosView() {
           o.customer_name.toLowerCase().includes(q) ||
           (o.customer_phone ?? "").includes(q) ||
           (o.taken_by ?? "").toLowerCase().includes(q) ||
-          (o.channel === "app" && appOrderReference(o.id).toLowerCase().includes(q)) ||
-          (o.order_number !== null && formatOrderNumber(o.order_number).includes(q)) ||
+          (orderLabel(o) ?? "").toLowerCase().includes(q) ||
           o.items.some((i) => i.item_name.toLowerCase().includes(q))),
     );
   }, [byChannel, status, search]);
 
-  const active = byChannel.filter((o) => ACTIVE_ORDER_STATUSES.includes(o.status));
-  const ready = active.filter((o) => o.status === "ready");
-  const pendingCents = active.reduce((s, o) => s + o.total_cents - o.deposit_cents, 0);
+  const pending = byChannel.filter((o) => orderState(o.status) === "pending");
+  const unpaid = byChannel.filter((o) => o.status !== "cancelled" && !o.paid);
+  const deliveredUnpaid = unpaid.filter((o) => o.status === "delivered");
+  const unpaidCents = unpaid.reduce((s, o) => s + o.total_cents - o.deposit_cents, 0);
 
-  async function advance(order: Order) {
-    const next = NEXT_ORDER_STATUS[order.status];
-    if (!next) return;
-    if (next === "delivered") return setDelivering(order);
+  async function changeState(order: Order, to: OrderState) {
+    if (to === orderState(order.status)) return;
+    if (to === "cancelled") return setCancelling(order);
     setBusyId(order.id);
     setRowError(null);
     try {
-      await api(`/api/orders/${order.id}/status`, { body: { from: order.status, to: next } });
-      toast.show(`${order.customer_name}: ${ORDER_STATUS_LABEL[next]}`);
+      await api(`/api/orders/${order.id}/state`, { body: { from: order.status, to } });
+      toast.show(`${order.customer_name}: ${ORDER_STATE_LABEL[to]}`);
+    } catch (e) {
+      setRowError((e as Error).message);
+    } finally {
+      setBusyId(null);
       await load();
+    }
+  }
+
+  async function changeMethod(order: Order, method: PaymentMethod) {
+    setBusyId(order.id);
+    setRowError(null);
+    // Se ve el cambio al instante; si falla, la lista se vuelve a leer.
+    setOrders((list) => list.map((o) => (o.id === order.id ? { ...o, payment_method: method } : o)));
+    try {
+      await api(`/api/orders/${order.id}/method`, { body: { method } });
     } catch (e) {
       setRowError((e as Error).message);
       await load();
@@ -171,7 +226,7 @@ export function PedidosView() {
     <div className="flex flex-col gap-4">
       {!shift && (
         <Alert>
-          Sin turno abierto puedes crear y preparar pedidos, pero para entregarlos y cobrarlos{" "}
+          Sin turno abierto puedes crear, entregar y cancelar pedidos, pero para marcarlos como pagados{" "}
           <Link href="/ajustes" className="font-semibold text-pos-ink underline">
             abre un turno
           </Link>
@@ -185,12 +240,12 @@ export function PedidosView() {
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-3.5-3.5" strokeLinecap="round" />
           </svg>
-          <Input aria-label="Buscar pedidos" placeholder="Buscar por cliente, teléfono, producto o quién lo tomó" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
+          <Input aria-label="Buscar pedidos" placeholder="Buscar por cliente, teléfono, No. Orden o producto" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
         </div>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="sm:w-[22rem]">
             <Segmented<ChannelFilter>
-              label="Filtrar por canal"
+              label="Filtrar por origen"
               value={channel}
               onChange={setChannel}
               options={[
@@ -232,9 +287,9 @@ export function PedidosView() {
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Kpi label="Pedidos activos" value={String(active.length)} sub="Pendientes, preparando y listos" />
-        <Kpi label="Listos para entregar" value={String(ready.length)} />
-        <Kpi label="Por cobrar en pedidos activos" value={formatRD(pendingCents)} sub="Total menos abonos" />
+        <Kpi label="Pedidos pendientes" value={String(pending.length)} sub="Por entregar" />
+        <Kpi label="Entregados sin cobrar" value={String(deliveredUnpaid.length)} />
+        <Kpi label="Por cobrar" value={formatRD(unpaidCents)} sub="Pedidos sin pagar, menos abonos" />
       </div>
 
       <Card className="min-w-0">
@@ -265,105 +320,123 @@ export function PedidosView() {
           <Empty>{orders.length ? "Ningún pedido coincide con los filtros." : "Todavía no hay pedidos. Crea el primero con + Nuevo pedido."}</Empty>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[880px] border-collapse text-[13px] sm:min-w-[980px] sm:text-sm">
+            <table className="w-full min-w-[1080px] border-collapse text-[13px]">
               <thead>
                 <tr className="border-b border-pos-slate/15 bg-pos-bg/60 text-left text-xs whitespace-nowrap text-pos-slate">
-                  <th className="px-4 py-2.5 font-medium">Cliente</th>
-                  <th className="px-3 py-2.5 font-medium">Entró</th>
-                  <th className="px-3 py-2.5 font-medium">Entrega</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Cantidad</th>
-                  <th className="px-3 py-2.5 font-medium">Descripción</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Precio unitario</th>
-                  <th className="px-3 py-2.5 font-medium">Tomado por</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Total</th>
-                  <th className="px-4 py-2.5 font-medium">Estado</th>
+                  <th className="px-3 py-2.5 font-medium">No. Orden</th>
+                  <th className="px-2 py-2.5 font-medium">Cliente</th>
+                  <th className="px-2 py-2.5 font-medium">Entró</th>
+                  <th className="px-2 py-2.5 font-medium">Entrega</th>
+                  <th className="px-2 py-2.5 text-right font-medium">Cant.</th>
+                  <th className="px-2 py-2.5 font-medium">Descripción</th>
+                  <th className="px-2 py-2.5 text-right font-medium">Precio</th>
+                  <th className="px-2 py-2.5 font-medium">Origen</th>
+                  <th className="px-2 py-2.5 text-right font-medium">Total</th>
+                  <th className="px-2 py-2.5 font-medium">Pago</th>
+                  <th className="px-2 py-2.5 font-medium">Método de pago</th>
+                  <th className="px-3 py-2.5 font-medium">Estado</th>
                 </tr>
               </thead>
               {visible.map((o) => {
-                const next = NEXT_ORDER_STATUS[o.status];
-                const closed = o.status === "delivered" || o.status === "cancelled";
+                const state = orderState(o.status);
+                const closed = state !== "pending";
                 const items = o.items.length > 0 ? o.items : [null];
                 const span = items.length;
+                const busy = busyId === o.id;
+                const label = orderLabel(o);
+                const voidedSale = !!o.sale_id && o.sale_status === "voided";
                 return (
-                  <tbody key={o.id} className={cx("border-b border-pos-slate/15 last:border-b-0", closed && "text-pos-slate")}>
+                  <tbody key={o.id} className={cx("border-b border-pos-slate/15 last:border-b-0", state === "cancelled" && "text-pos-slate")}>
                     {items.map((it, i) => (
                       <tr key={it?.id ?? "vacio"} className="align-top">
                         {i === 0 && (
-                          <td rowSpan={span} className="min-w-[170px] max-w-[200px] px-4 py-3 sm:max-w-[220px]">
-                            <p className="font-semibold break-words text-pos-ink">{o.customer_name}</p>
-                            <p className="text-xs text-pos-slate">
-                              {CHANNEL_LABEL[o.channel]}
-                              {o.customer_phone ? ` · ${o.customer_phone}` : ""}
-                            </p>
-                            {o.fulfillment && (
-                              <p className="text-xs break-words text-pos-slate">
-                                {FULFILLMENT_LABEL[o.fulfillment]}
-                                {o.fulfillment === "delivery" && o.delivery_address ? ` · ${o.delivery_address}` : ""}
-                              </p>
-                            )}
-                            {o.payment_method && (
-                              <p className="text-xs text-pos-slate">
-                                {PAYMENT_METHOD_LABEL[o.payment_method]}
-                                {o.payment_method === "efectivo" && o.cash_tendered_cents ? ` · paga con ${formatRD(o.cash_tendered_cents)}` : ""}
-                              </p>
-                            )}
-                            {(o.order_number !== null || o.channel === "app") && (
-                              <p className="text-xs whitespace-nowrap text-pos-slate">
-                                {o.order_number !== null ? `No. Orden ${formatOrderNumber(o.order_number)}` : `Ref. ${appOrderReference(o.id)}`}
-                              </p>
-                            )}
-                            {o.notes && <p className="mt-1 line-clamp-3 text-xs break-words whitespace-pre-line text-pos-slate">{o.notes}</p>}
-                          </td>
-                        )}
-                        {i === 0 && (
                           <>
-                            <td rowSpan={span} className="w-[92px] px-3 py-3 tabular-nums">
+                            <td rowSpan={span} className="px-3 py-3 font-semibold whitespace-nowrap tabular-nums text-pos-ink">
+                              {label ?? <span className="font-normal text-pos-slate">—</span>}
+                            </td>
+                            <td rowSpan={span} className="min-w-[100px] max-w-[170px] px-2 py-3">
+                              <button
+                                type="button"
+                                onClick={() => setDetail(o)}
+                                className="text-left font-semibold break-words text-pos-ink underline decoration-pos-slate/40 underline-offset-2 hover:decoration-pos-ink"
+                                title="Ver datos del pedido"
+                              >
+                                {o.customer_name}
+                              </button>
+                            </td>
+                            <td rowSpan={span} className="w-[92px] px-2 py-3 tabular-nums">
                               {formatDateTimeShort(o.created_at)}
                             </td>
-                            <td rowSpan={span} className="w-[104px] px-3 py-3 tabular-nums">
+                            <td rowSpan={span} className="w-[104px] px-2 py-3 tabular-nums">
                               <DeliveryCell order={o} />
                             </td>
                           </>
                         )}
-                        <td className={cx("px-3 py-2 text-right font-semibold whitespace-nowrap tabular-nums", i === 0 && "pt-3")}>{it ? it.qty : "—"}</td>
-                        <td className={cx("min-w-[110px] max-w-[240px] px-3 py-2 break-words", i === 0 && "pt-3")}>{it ? it.item_name : "Sin productos"}</td>
-                        <td className={cx("px-3 py-2 text-right whitespace-nowrap tabular-nums", i === 0 && "pt-3")}>{it ? formatRD(it.unit_price_cents) : "—"}</td>
+                        <td className={cx("px-2 py-2 text-right font-semibold whitespace-nowrap tabular-nums", i === 0 && "pt-3")}>{it ? it.qty : "—"}</td>
+                        <td className={cx("min-w-[90px] max-w-[200px] px-2 py-2 break-words", i === 0 && "pt-3")}>{it ? it.item_name : "Sin productos"}</td>
+                        <td className={cx("px-2 py-2 text-right whitespace-nowrap tabular-nums", i === 0 && "pt-3")}>{it ? formatRD(it.unit_price_cents) : "—"}</td>
                         {i === 0 && (
                           <>
-                            <td rowSpan={span} className="px-3 py-3 whitespace-nowrap">
-                              {o.taken_by ?? (o.channel === "app" ? CHANNEL_LABEL.app : <span className="text-pos-slate">—</span>)}
+                            <td rowSpan={span} className="px-2 py-3 whitespace-nowrap">
+                              <p>{CHANNEL_LABEL[o.channel]}</p>
+                              {o.taken_by && <p className="text-xs text-pos-slate">{o.taken_by}</p>}
                             </td>
-                            <td rowSpan={span} className="px-3 py-3 text-right whitespace-nowrap tabular-nums">
-                              <p className={cx("font-semibold text-pos-ink", o.status === "cancelled" && "text-pos-slate line-through")}>{formatRD(o.total_cents)}</p>
+                            <td rowSpan={span} className="px-2 py-3 text-right whitespace-nowrap tabular-nums">
+                              <p className={cx("font-semibold text-pos-ink", state === "cancelled" && "text-pos-slate line-through")}>{formatRD(o.total_cents)}</p>
                               {o.deposit_cents > 0 && <p className="text-xs text-pos-slate">Abono {formatRD(o.deposit_cents)}</p>}
                             </td>
-                            <td rowSpan={span} className="px-4 py-3">
-                              <div className="flex flex-col items-start gap-2">
-                                <StatusPill status={o.status} />
-                                {o.status === "delivered" && (
-                                  <p className="text-[11px] text-pos-slate">
-                                    {o.sale_id ? (o.sale_status === "voided" ? "Venta anulada" : "Venta registrada") : "Cobrado aparte"}
-                                  </p>
-                                )}
-                                {!closed && (
-                                  <div className="flex gap-1.5">
-                                    {next && (
-                                      <Button
-                                        size="sm"
-                                        variant={next === "delivered" ? "primary" : "dark"}
-                                        disabled={busyId === o.id}
-                                        onClick={() => advance(o)}
-                                        className="whitespace-nowrap"
-                                      >
-                                        {busyId === o.id ? "Guardando…" : NEXT_ORDER_ACTION[o.status]}
-                                      </Button>
-                                    )}
-                                    <Button size="sm" variant="ghost" disabled={busyId === o.id} onClick={() => setCancelling(o)}>
-                                      Cancelar
-                                    </Button>
-                                  </div>
-                                )}
-                              </div>
+                            <td rowSpan={span} className="px-2 py-3">
+                              {state === "cancelled" && !o.paid ? (
+                                <span className="text-pos-slate">—</span>
+                              ) : (
+                                <div className="flex flex-col items-start gap-1">
+                                  <CellSelect<"paid" | "pending">
+                                    label={`Pago del pedido de ${o.customer_name}`}
+                                    className="w-[100px]"
+                                    value={o.paid ? "paid" : "pending"}
+                                    tone={o.paid ? "ice" : "neutral"}
+                                    disabled={busy || o.paid}
+                                    options={[
+                                      { value: "pending", label: "Pendiente" },
+                                      { value: "paid", label: "Pago" },
+                                    ]}
+                                    onChange={(v) => {
+                                      if (v === "paid") setPaying(o);
+                                    }}
+                                  />
+                                  {o.paid && o.sale_id && <p className="text-[11px] text-pos-slate">Venta registrada</p>}
+                                  {o.paid && !o.sale_id && <p className="text-[11px] text-pos-slate">Cobrado aparte</p>}
+                                  {voidedSale && !o.paid && <p className="text-[11px] text-pos-slate">Venta anulada</p>}
+                                </div>
+                              )}
+                            </td>
+                            <td rowSpan={span} className="px-2 py-3">
+                              {o.paid || state === "cancelled" ? (
+                                <span className={cx(!o.payment_method && "text-pos-slate")}>{o.payment_method ? PAYMENT_METHOD_LABEL[o.payment_method] : "—"}</span>
+                              ) : (
+                                <CellSelect<PaymentMethod>
+                                  label={`Método de pago del pedido de ${o.customer_name}`}
+                                  className="w-[128px]"
+                                  value={o.payment_method ?? ""}
+                                  placeholder="Elegir"
+                                  disabled={busy}
+                                  options={PAYMENT_METHODS.map((m) => ({ value: m, label: PAYMENT_METHOD_LABEL[m] }))}
+                                  onChange={(m) => changeMethod(o, m)}
+                                />
+                              )}
+                            </td>
+                            <td rowSpan={span} className="px-3 py-3">
+                              <CellSelect<OrderState>
+                                label={`Estado del pedido de ${o.customer_name}`}
+                                className="w-[112px]"
+                                value={state}
+                                tone={STATE_TONE[state]}
+                                disabled={busy}
+                                options={ORDER_STATE_OPTIONS.map((s) => ({ value: s, label: ORDER_STATE_LABEL[s] }))}
+                                onChange={(to) => changeState(o, to)}
+                              />
+                              {busy && <p className="mt-1 text-[11px] text-pos-slate">Guardando…</p>}
+                              {closed && state === "delivered" && !o.paid && <p className="mt-1 text-[11px] text-pos-slate">Falta cobrar</p>}
                             </td>
                           </>
                         )}
@@ -384,19 +457,19 @@ export function PedidosView() {
         onSaved={async (name, total) => {
           setCreating(false);
           toast.show(`Pedido de ${name} creado · ${formatRD(total)}`);
-          setStatus("active");
+          setStatus("pending");
           await load();
         }}
       />
-      <DeliverDialog
-        order={delivering}
+      <PayDialog
+        order={paying}
         hasShift={!!shift}
-        onClose={() => setDelivering(null)}
-        onDone={async (charged) => {
-          const o = delivering!;
-          setDelivering(null);
-          toast.show(charged ? `Entregado y cobrado · ${formatRD(o.total_cents)}` : `Pedido de ${o.customer_name} entregado`);
-          await Promise.all([load(), charged ? refreshShift() : Promise.resolve()]);
+        onClose={() => setPaying(null)}
+        onDone={async () => {
+          const o = paying!;
+          setPaying(null);
+          toast.show(`Pago registrado · ${o.customer_name} · ${formatRD(o.total_cents)}`);
+          await Promise.all([load(), refreshShift()]);
         }}
         onStale={load}
       />
@@ -411,8 +484,64 @@ export function PedidosView() {
         }}
         onStale={load}
       />
+      <DetailDialog order={detail} onClose={() => setDetail(null)} />
       {toast.node}
     </div>
+  );
+}
+
+/* ---------- Datos del pedido ---------- */
+
+function DetailDialog({ order: o, onClose }: { order: Order | null; onClose: () => void }) {
+  if (!o) return <Modal open={false} title="" onClose={onClose}>{null}</Modal>;
+  const label = orderLabel(o);
+  const rows: [string, string | null][] = [
+    ["No. Orden", label],
+    ["Teléfono", o.customer_phone],
+    ["Origen", CHANNEL_LABEL[o.channel] + (o.taken_by ? ` · ${o.taken_by}` : "")],
+    [
+      "Entrega",
+      o.fulfillment
+        ? FULFILLMENT_LABEL[o.fulfillment] + (o.fulfillment === "delivery" && o.delivery_address ? ` · ${o.delivery_address}` : "")
+        : null,
+    ],
+    ["Fecha de entrega", o.scheduled_for ? formatDateTimeShort(o.scheduled_for) : "Lo antes posible"],
+    ["Entró", formatDateTimeShort(o.created_at)],
+    ["Entregado", o.delivered_at ? formatDateTimeShort(o.delivered_at) : null],
+    [
+      "Método de pago",
+      o.payment_method
+        ? PAYMENT_METHOD_LABEL[o.payment_method] +
+          (o.payment_method === "efectivo" && o.cash_tendered_cents ? ` · paga con ${formatRD(o.cash_tendered_cents)}` : "")
+        : null,
+    ],
+    ["Abono", o.deposit_cents > 0 ? formatRD(o.deposit_cents) : null],
+    ["Total", formatRD(o.total_cents)],
+  ];
+  return (
+    <Modal open title={o.customer_name} onClose={onClose}>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+        {rows
+          .filter(([, v]) => v)
+          .map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="text-pos-slate">{k}</dt>
+              <dd className="break-words">{v}</dd>
+            </div>
+          ))}
+      </dl>
+      {o.notes && (
+        <div className="mt-4">
+          <p className="text-xs font-medium text-pos-slate">Notas</p>
+          <p className="mt-1 text-sm break-words whitespace-pre-line">{o.notes}</p>
+        </div>
+      )}
+      <div className="mt-5 flex justify-end">
+        <Button variant="ghost" onClick={onClose}>
+          Cerrar
+        </Button>
+      </div>
+    </Modal>
   );
 }
 
@@ -616,11 +745,9 @@ function NewOrderDialog({
   );
 }
 
-/* ---------- Entregar y cobrar ---------- */
+/* ---------- Registrar pago ---------- */
 
-type Payment = "cash" | "transfer" | "mixed" | "none";
-
-function DeliverDialog({
+function PayDialog({
   order,
   hasShift,
   onClose,
@@ -630,12 +757,10 @@ function DeliverDialog({
   order: Order | null;
   hasShift: boolean;
   onClose: () => void;
-  onDone: (charged: boolean) => Promise<void>;
+  onDone: () => Promise<void>;
   onStale: () => Promise<void>;
 }) {
-  const [payment, setPayment] = useState<Payment>("cash");
-  const [cash, setCash] = useState("");
-  const [transfer, setTransfer] = useState("");
+  const [method, setMethod] = useState<PaymentMethod>("efectivo");
   const [bank, setBank] = useState("");
   const { banks, error: banksError } = useBanks();
   const [error, setError] = useState<string | null>(null);
@@ -643,42 +768,24 @@ function DeliverDialog({
 
   useEffect(() => {
     if (order) {
-      setPayment(hasShift ? "cash" : "none");
-      setCash("");
-      setTransfer("");
+      setMethod(order.payment_method ?? "efectivo");
       setBank("");
       setError(null);
     }
-  }, [order, hasShift]);
+  }, [order]);
 
   if (!order) return <Modal open={false} title="" onClose={onClose}>{null}</Modal>;
-  const total = order.total_cents;
-  const cashCents = parseRdToCents(cash);
-  const transferCents = parseRdToCents(transfer);
-  const needsBank = (payment === "transfer" || (payment === "mixed" && (transferCents ?? 0) > 0)) && banks.some((b) => b.is_active);
+  const needsBank = method === "transferencia" && banks.some((b) => b.is_active);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (payment !== "none" && !hasShift) return setError("No hay turno abierto para registrar el cobro.");
-    if (payment === "mixed") {
-      if (cashCents === null || transferCents === null) return setError("Escribe cuánto es en efectivo y cuánto por transferencia.");
-      if (cashCents + transferCents !== total) return setError(`Efectivo + transferencia debe sumar ${formatRD(total)}.`);
-    }
+    if (!hasShift) return setError("No hay turno abierto para registrar el pago.");
     if (needsBank && !bank) return setError("Elige el banco de la transferencia.");
     setBusy(true);
     try {
-      await api(`/api/orders/${order!.id}/status`, {
-        body: {
-          from: order!.status,
-          to: "delivered",
-          payment,
-          cash_cents: payment === "mixed" ? cashCents : undefined,
-          transfer_cents: payment === "mixed" ? transferCents : undefined,
-          transfer_bank: needsBank ? bank : undefined,
-        },
-      });
-      await onDone(payment !== "none");
+      await api(`/api/orders/${order!.id}/payment`, { body: { method, transfer_bank: needsBank ? bank : undefined } });
+      await onDone();
     } catch (err) {
       setError((err as Error).message);
       if ((err as { status?: number }).status === 409) await onStale();
@@ -688,46 +795,32 @@ function DeliverDialog({
   }
 
   return (
-    <Modal open title={`Entregar pedido de ${order.customer_name}`} onClose={onClose}>
+    <Modal open title={`Pago del pedido de ${order.customer_name}`} onClose={onClose}>
       <form className="flex flex-col gap-4" onSubmit={submit}>
         <div className="flex items-center justify-between rounded-xl bg-pos-bg px-4 py-3">
           <span className="text-sm font-medium text-pos-slate">Total del pedido</span>
-          <span className="text-xl font-semibold tabular-nums">{formatRD(total)}</span>
+          <span className="text-xl font-semibold tabular-nums">{formatRD(order.total_cents)}</span>
         </div>
         {order.deposit_cents > 0 && (
-          <p className="text-xs text-pos-slate">
-            Abono anotado: {formatRD(order.deposit_cents)}. El cobro se registra por el total, una sola vez.
-          </p>
+          <p className="text-xs text-pos-slate">Abono anotado: {formatRD(order.deposit_cents)}. El pago se registra por el total, una sola vez.</p>
         )}
-        <Field label="¿Cómo se cobró?">
+        <Field label="Método de pago">
           {() => (
-            <Segmented<Payment>
-              label="Cómo se cobró"
+            <Segmented<PaymentMethod>
+              label="Método de pago"
               size="sm"
-              value={payment}
-              onChange={setPayment}
-              options={[
-                { value: "cash", label: "Efectivo" },
-                { value: "transfer", label: "Transfer." },
-                { value: "mixed", label: "Mixto" },
-                { value: "none", label: "Ya cobrado" },
-              ]}
+              value={method}
+              onChange={setMethod}
+              options={PAYMENT_METHODS.map((m) => ({ value: m, label: PAYMENT_METHOD_LABEL[m] }))}
             />
           )}
         </Field>
-        {payment === "mixed" && (
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Efectivo">{(id) => <MoneyInput id={id} value={cash} onChange={(e) => setCash(e.target.value)} />}</Field>
-            <Field label="Transferencia">{(id) => <MoneyInput id={id} value={transfer} onChange={(e) => setTransfer(e.target.value)} />}</Field>
-          </div>
-        )}
-        {(payment === "transfer" || payment === "mixed") && <BankPicker banks={banks} value={bank} onChange={setBank} error={banksError} />}
+        {method === "transferencia" && <BankPicker banks={banks} value={bank} onChange={setBank} error={banksError} />}
         <p className="text-xs text-pos-slate">
-          {payment === "none"
-            ? "Se marca como entregado sin registrar otra venta. Úsalo solo si ya lo cobraste en VENTA."
-            : "Se registra una venta pagada en el turno abierto y aparece en REPORTE y en el cierre de caja."}
+          Se registra una venta pagada en el turno abierto y aparece en REPORTE y en el cierre de caja.
+          {method === "tarjeta" ? " Tarjeta no entra a la caja de efectivo: se cuenta con las transferencias." : ""}
         </p>
-        {payment !== "none" && !hasShift && (
+        {!hasShift && (
           <Alert tone="error">
             No hay turno abierto.{" "}
             <Link href="/ajustes" className="underline">
@@ -741,8 +834,8 @@ function DeliverDialog({
           <Button type="button" variant="ghost" onClick={onClose}>
             Volver
           </Button>
-          <Button type="submit" variant="primary" disabled={busy || (payment !== "none" && !hasShift)}>
-            {busy ? "Guardando…" : payment === "none" ? "Marcar entregado" : "Entregar y cobrar"}
+          <Button type="submit" variant="primary" disabled={busy || !hasShift}>
+            {busy ? "Guardando…" : "Registrar pago"}
           </Button>
         </div>
       </form>
@@ -784,7 +877,7 @@ function CancelDialog({
           setBusy(true);
           setError(null);
           try {
-            await api(`/api/orders/${order.id}/status`, { body: { from: order.status, to: "cancelled", reason: reason.trim() || null } });
+            await api(`/api/orders/${order.id}/state`, { body: { from: order.status, to: "cancelled", reason: reason.trim() || null } });
             await onDone();
           } catch (err) {
             setError((err as Error).message);

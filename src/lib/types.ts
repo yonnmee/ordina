@@ -164,7 +164,11 @@ export type Order = {
   external_order_id: string | null;
   fulfillment: "recoger" | "delivery" | null;
   delivery_address: string | null;
-  payment_method: "efectivo" | "transferencia" | null;
+  /** Método de pago: el que eligió el cliente en la app o el que se anotó en PEDIDOS. */
+  payment_method: "efectivo" | "tarjeta" | "transferencia" | null;
+  /** Pagado: con venta pagada ligada, o anotado como pagado sin venta (pedidos de antes con "Ya cobrado"). */
+  paid: boolean;
+  paid_at: string | null;
   cash_tendered_cents: number | null;
   /** Número de orden corto (124 → "000124"); null en pedidos de antes de la migración 007. */
   order_number: number | null;

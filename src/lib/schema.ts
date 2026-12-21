@@ -10,8 +10,9 @@ import { logServerError } from "./http";
  * 3. db/migrations/003_bancos_tomado_por.sql: bancos y "Tomado por" (si falla, la app sigue sin eso).
  * 4. db/migrations/004_ajustes_alertas.sql: ajustes (correo del admin para alertas de cierre).
  * 5. db/migrations/005_app_orders.sql: canal "App" y datos de pedidos de la app web (si falla, la app sigue sin eso).
- * 7. db/migrations/007_numero_orden_entregado.sql: número de orden y hora real de entrega (si falla, la app sigue sin eso).
  * 6. db/migrations/006_descuentos.sql: descuento de cada venta (si falla, la app sigue sin descuentos).
+ * 7. db/migrations/007_numero_orden_entregado.sql: número de orden y hora real de entrega (si falla, la app sigue sin eso).
+ * 8. db/migrations/008_pago_pedidos.sql: pago de pedidos separado de la entrega (si falla, la app sigue sin eso).
  * Las tablas que ya existen no se vuelven a declarar. Nunca borra tablas ni datos.
  */
 
@@ -221,6 +222,18 @@ async function migrate(pool: mysql.Pool): Promise<void> {
     );
   }
 
+  // 008: pago separado de la entrega. Al crear la columna, los entregados con "Ya cobrado" quedan pagados.
+  if (tables.has("orders")) {
+    await optional("orders.paid_at", async () => {
+      if ((await columnsOf(pool, "orders")).has("paid_at")) return;
+      await pool.query(`ALTER TABLE orders ADD COLUMN paid_at DATETIME NULL`);
+      await pool.query(
+        `UPDATE orders SET paid_at = COALESCE(${(await columnsOf(pool, "orders")).has("delivered_at") ? "delivered_at, " : ""}created_at)
+          WHERE status = 'delivered' AND sale_id IS NULL AND paid_at IS NULL`,
+      );
+    });
+  }
+
   await optional("revisar columnas nuevas", async () => {
     features = await detectFeatures(pool);
   });
@@ -285,7 +298,7 @@ async function addUniqueIndex(pool: mysql.Pool, table: string, name: string, col
   await pool.query(`ALTER TABLE ${table} ADD UNIQUE INDEX ${name} (${column})`);
 }
 
-/** Qué partes de las migraciones 003 a 007 están disponibles (si fallaron, la app sigue sin ellas). */
+/** Qué partes de las migraciones 003 a 008 están disponibles (si fallaron, la app sigue sin ellas). */
 export type SchemaFeatures = {
   bankAccounts: boolean;
   salesTransferBank: boolean;
@@ -301,6 +314,8 @@ export type SchemaFeatures = {
   ordersNumber: boolean;
   /** orders.delivered_at: hora real de entrega. */
   ordersDeliveredAt: boolean;
+  /** orders.paid_at: pago separado de la entrega. */
+  ordersPaidAt: boolean;
 };
 let features: SchemaFeatures = {
   bankAccounts: false,
@@ -312,6 +327,7 @@ let features: SchemaFeatures = {
   salesDiscount: false,
   ordersNumber: false,
   ordersDeliveredAt: false,
+  ordersPaidAt: false,
 };
 
 const DISCOUNT_COLUMNS = ["discount_percent", "discount_cents", "discount_authorized"];
@@ -348,6 +364,7 @@ async function detectFeatures(pool: mysql.Pool): Promise<SchemaFeatures> {
     salesDiscount: DISCOUNT_COLUMNS.every((c) => salesCols.has(c)),
     ordersNumber,
     ordersDeliveredAt: orderCols.has("delivered_at"),
+    ordersPaidAt: orderCols.has("paid_at"),
   };
 }
 

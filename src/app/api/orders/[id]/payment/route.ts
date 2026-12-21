@@ -1,0 +1,46 @@
+import { requireAdmin } from "@/lib/auth";
+import { withTransaction } from "@/lib/db";
+import { handleError, HttpError, readJson } from "@/lib/http";
+import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/labels";
+import { chargeOrder, isPaid, lockOrder } from "@/lib/order-payment";
+import { getOpenShift, isUuid } from "@/lib/queries";
+import { schemaFeatures } from "@/lib/schema";
+
+/**
+ * Marca un pedido como pagado: registra UNA venta pagada en el turno abierto por el total del pedido.
+ * Cuerpo: { method: 'efectivo' | 'tarjeta' | 'transferencia', transfer_bank? }
+ * Necesita turno abierto. Si la venta se anula en VENTA, el pedido vuelve a "Pendiente" de pago.
+ */
+export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
+  const denied = requireAdmin(request);
+  if (denied) return denied;
+  try {
+    const { id } = await ctx.params;
+    if (!isUuid(id)) throw new HttpError(404, "Pedido no encontrado.");
+    const body = await readJson(request);
+    const method = body.method as PaymentMethod;
+    if (!PAYMENT_METHODS.includes(method)) throw new HttpError(400, "Elige el método de pago.");
+
+    const saleId = await withTransaction(async (conn) => {
+      // Igual que en VENTA: primero el turno, luego el pedido.
+      const shift = await getOpenShift(conn, { forUpdate: true });
+      if (!shift) throw new HttpError(409, "No hay turno abierto para registrar el pago. Abre uno en AJUSTES.");
+      const order = await lockOrder(conn, id);
+      if (order.status === "cancelled") throw new HttpError(409, "Este pedido está cancelado.");
+      if (isPaid(order)) throw new HttpError(409, "Este pedido ya está pagado. Se actualizó la lista.");
+      const sale = await chargeOrder(conn, order, shift.id, method, body.transfer_bank);
+      const sets = ["sale_id = ?"];
+      const params: unknown[] = [sale];
+      if (schemaFeatures().ordersPaidAt) sets.push("paid_at = UTC_TIMESTAMP()");
+      if (schemaFeatures().ordersApp) {
+        sets.push("payment_method = ?");
+        params.push(method);
+      }
+      await conn.query(`UPDATE orders SET ${sets.join(", ")} WHERE id = ?`, [...params, id]);
+      return sale;
+    });
+    return Response.json({ ok: true, sale_id: saleId });
+  } catch (error) {
+    return handleError(error, "POST /api/orders/[id]/payment");
+  }
+}

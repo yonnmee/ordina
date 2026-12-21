@@ -1,0 +1,50 @@
+import { requireAdmin } from "@/lib/auth";
+import { withTransaction } from "@/lib/db";
+import { handleError, HttpError, readJson, text } from "@/lib/http";
+import { ORDER_STATE_OPTIONS, ORDER_STATUSES, type OrderState, type OrderStatus } from "@/lib/labels";
+import { lockOrder } from "@/lib/order-payment";
+import { isUuid } from "@/lib/queries";
+import { schemaFeatures } from "@/lib/schema";
+
+/**
+ * Estado del pedido desde el menú de PEDIDOS: Pendiente, Entregado o Cancelado.
+ * Cuerpo: { from, to: 'pending' | 'delivered' | 'cancelled', reason? }
+ * - from es el estado que ve la pantalla: si otro equipo ya lo cambió, se rechaza (409).
+ * - Entregar no cobra: el cobro va aparte, en la columna Pago (no necesita turno abierto).
+ * - Un pedido pagado con venta no se puede cancelar: primero se anula la venta en VENTA.
+ */
+export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
+  const denied = requireAdmin(request);
+  if (denied) return denied;
+  try {
+    const { id } = await ctx.params;
+    if (!isUuid(id)) throw new HttpError(404, "Pedido no encontrado.");
+    const body = await readJson(request);
+    const from = body.from as OrderStatus;
+    const to = body.to as OrderState;
+    if (!ORDER_STATUSES.includes(from) || !ORDER_STATE_OPTIONS.includes(to)) throw new HttpError(400, "Estado no válido.");
+    const reason = to === "cancelled" ? text(body.reason, "el motivo", { max: 500, required: false }) : null;
+
+    await withTransaction(async (conn) => {
+      const order = await lockOrder(conn, id);
+      if (order.status !== from) throw new HttpError(409, "Este pedido ya cambió de estado. Se actualizó la lista.");
+      const deliveredAt = schemaFeatures().ordersDeliveredAt;
+      if (to === "cancelled") {
+        if (order.sale_id && order.sale_status === "paid") {
+          throw new HttpError(409, "Este pedido tiene una venta registrada: anúlala en VENTA antes de cancelarlo.");
+        }
+        await conn.query(
+          `UPDATE orders SET status = 'cancelled', notes = CONCAT_WS('\n', NULLIF(notes, ''), ?) WHERE id = ?`,
+          [reason ? `Cancelado: ${reason}` : null, id],
+        );
+      } else if (to === "delivered") {
+        await conn.query(`UPDATE orders SET status = 'delivered'${deliveredAt ? ", delivered_at = UTC_TIMESTAMP()" : ""} WHERE id = ?`, [id]);
+      } else {
+        await conn.query(`UPDATE orders SET status = 'pending'${deliveredAt ? ", delivered_at = NULL" : ""} WHERE id = ?`, [id]);
+      }
+    });
+    return Response.json({ ok: true });
+  } catch (error) {
+    return handleError(error, "POST /api/orders/[id]/state");
+  }
+}
