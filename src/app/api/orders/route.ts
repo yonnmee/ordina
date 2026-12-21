@@ -2,7 +2,7 @@ import { requireAdmin } from "@/lib/auth";
 import { getDb, withTransaction } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { isCents } from "@/lib/money";
-import { listOrders, resolveLines } from "@/lib/orders";
+import { listOrders, nextOrderNumber, resolveLines } from "@/lib/orders";
 import { schemaFeatures } from "@/lib/schema";
 
 /** Pedidos recientes, con los activos primero. */
@@ -55,6 +55,7 @@ export async function POST(request: Request) {
       if (deposit > total) throw new HttpError(400, "El abono no puede ser mayor que el total.");
 
       const orderId = crypto.randomUUID();
+      const orderNumber = await nextOrderNumber(conn); // primero el contador: evita bloqueos cruzados
       if (schemaFeatures().ordersTakenBy) {
         await conn.query(
           `INSERT INTO orders (id, channel, customer_name, customer_phone, scheduled_for, status, total_cents, deposit_cents, notes, taken_by)
@@ -68,6 +69,7 @@ export async function POST(request: Request) {
           [orderId, channel, customerName, phone, scheduledFor, total, deposit, notes],
         );
       }
+      if (orderNumber !== null) await conn.query(`UPDATE orders SET order_number = ? WHERE id = ?`, [orderNumber, orderId]);
       for (const l of lines) {
         await conn.query(
           `INSERT INTO order_items (id, order_id, catalog_item_id, item_name, qty, unit_price_cents)

@@ -145,6 +145,10 @@ export type Order = {
   delivery_address: string | null;
   payment_method: "efectivo" | "transferencia" | null;
   cash_tendered_cents: number | null;
+  /** Número de orden corto (124 → "000124"); null en pedidos de antes de la migración 007. */
+  order_number: number | null;
+  /** Cuándo se marcó como entregado (null si aún no, o si es de antes de la migración 007). */
+  delivered_at: string | null;
   created_at: string;
   items: OrderItem[];
 };

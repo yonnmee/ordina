@@ -1,5 +1,5 @@
 import "server-only";
-import type { RowDataPacket } from "mysql2/promise";
+import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { num, type Queryable } from "./db";
 import { HttpError, text } from "./http";
 import { isCents } from "./money";
@@ -16,12 +16,12 @@ function iso(value: unknown): string {
  * la venta vinculada se buscan aparte (IN (?)) en vez de con JOIN contra tablas de 001.
  */
 export async function listOrders(db: Queryable, limit = 300): Promise<Order[]> {
-  const { ordersTakenBy, ordersApp } = schemaFeatures();
+  const { ordersTakenBy, ordersApp, ordersNumber, ordersDeliveredAt } = schemaFeatures();
   const [rows] = await db.query<RowDataPacket[]>(
     `SELECT id, channel, customer_name, customer_phone, scheduled_for, status, total_cents, deposit_cents,
             sale_id, notes, created_at${ordersTakenBy ? ", taken_by" : ""}${
               ordersApp ? ", external_order_id, fulfillment, delivery_address, payment_method, cash_tendered_cents" : ""
-            }
+            }${ordersNumber ? ", order_number" : ""}${ordersDeliveredAt ? ", delivered_at" : ""}
        FROM orders
       ORDER BY CASE status WHEN 'ready' THEN 0 WHEN 'preparing' THEN 1 WHEN 'pending' THEN 2 ELSE 3 END,
                CASE WHEN status IN ('pending', 'preparing', 'ready') THEN COALESCE(scheduled_for, created_at) END ASC,
@@ -74,6 +74,8 @@ export async function listOrders(db: Queryable, limit = 300): Promise<Order[]> {
     delivery_address: r.delivery_address ?? null,
     payment_method: r.payment_method === "efectivo" || r.payment_method === "transferencia" ? r.payment_method : null,
     cash_tendered_cents: r.cash_tendered_cents === null || r.cash_tendered_cents === undefined ? null : num(r.cash_tendered_cents),
+    order_number: r.order_number === null || r.order_number === undefined ? null : num(r.order_number),
+    delivered_at: r.delivered_at ? iso(r.delivered_at) : null,
     created_at: iso(r.created_at),
     items: byOrder.get(r.id) ?? [],
   }));
@@ -118,4 +120,21 @@ export async function resolveLines(db: Queryable, raw: unknown, { maxName }: { m
     if (!isCents(item.unit_price_cents)) throw new HttpError(400, "Precio no válido en el producto libre.");
     return { catalog_item_id: null, item_name: name, unit_price_cents: item.unit_price_cents, quantity: quantity as number };
   });
+}
+
+/**
+ * Siguiente número de orden (1, 2, 3…), o null si la migración 007 no está.
+ * Llamar al principio de la transacción que crea el pedido: el UPDATE bloquea la fila del
+ * contador hasta el commit, así dos pedidos a la vez nunca reciben el mismo número.
+ */
+export async function nextOrderNumber(conn: Queryable): Promise<number | null> {
+  if (!schemaFeatures().ordersNumber) return null;
+  const [res] = await conn.query<ResultSetHeader>(`UPDATE order_counters SET value = value + 1 WHERE name = 'orders'`);
+  if (res.affectedRows === 0) {
+    // Falta la fila del contador (normalmente la crea schema.ts al arrancar).
+    await conn.query(`INSERT IGNORE INTO order_counters (name, value) VALUES ('orders', 0)`);
+    await conn.query(`UPDATE order_counters SET value = value + 1 WHERE name = 'orders'`);
+  }
+  const [rows] = await conn.query<RowDataPacket[]>(`SELECT value FROM order_counters WHERE name = 'orders'`);
+  return num(rows[0]?.value);
 }

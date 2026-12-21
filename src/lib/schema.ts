@@ -10,6 +10,7 @@ import { logServerError } from "./http";
  * 3. db/migrations/003_bancos_tomado_por.sql: bancos y "Tomado por" (si falla, la app sigue sin eso).
  * 4. db/migrations/004_ajustes_alertas.sql: ajustes (correo del admin para alertas de cierre).
  * 5. db/migrations/005_app_orders.sql: canal "App" y datos de pedidos de la app web (si falla, la app sigue sin eso).
+ * 7. db/migrations/007_numero_orden_entregado.sql: número de orden y hora real de entrega (si falla, la app sigue sin eso).
  * 6. db/migrations/006_descuentos.sql: descuento de cada venta (si falla, la app sigue sin descuentos).
  * Las tablas que ya existen no se vuelven a declarar. Nunca borra tablas ni datos.
  */
@@ -208,10 +209,27 @@ async function migrate(pool: mysql.Pool): Promise<void> {
   await optional("sales.discount_cents", () => addColumn(pool, "sales", "discount_cents", "INT NOT NULL DEFAULT 0"));
   await optional("sales.discount_authorized", () => addColumn(pool, "sales", "discount_authorized", "BOOLEAN NOT NULL DEFAULT FALSE"));
 
+  // 007: número de orden corto y hora real de entrega (solo agrega).
+  if (!tables.has("order_counters")) await optional("crear order_counters", () => pool.query(COUNTERS_TABLE));
+  if (tables.has("orders")) {
+    await optional("orders.order_number", () => addColumn(pool, "orders", "order_number", "INT NULL"));
+    await optional("índice único order_number", () => addUniqueIndex(pool, "orders", "uq_orders_order_number", "order_number"));
+    await optional("orders.delivered_at", () => addColumn(pool, "orders", "delivered_at", "DATETIME NULL"));
+    // El contador arranca después del número más alto que ya exista (solo la primera vez).
+    await optional("contador de órdenes", () =>
+      pool.query(`INSERT IGNORE INTO order_counters (name, value) SELECT 'orders', COALESCE(MAX(order_number), 0) FROM orders`),
+    );
+  }
+
   await optional("revisar columnas nuevas", async () => {
     features = await detectFeatures(pool);
   });
 }
+
+const COUNTERS_TABLE = `CREATE TABLE IF NOT EXISTS order_counters (
+    name VARCHAR(40) NOT NULL PRIMARY KEY,
+    value INT NOT NULL DEFAULT 0
+  ) ENGINE=InnoDB`;
 
 const SETTINGS_TABLE = `CREATE TABLE IF NOT EXISTS app_settings (
     setting_key VARCHAR(60) NOT NULL PRIMARY KEY,
@@ -267,7 +285,7 @@ async function addUniqueIndex(pool: mysql.Pool, table: string, name: string, col
   await pool.query(`ALTER TABLE ${table} ADD UNIQUE INDEX ${name} (${column})`);
 }
 
-/** Qué partes de las migraciones 003, 004, 005 y 006 están disponibles (si fallaron, la app sigue sin ellas). */
+/** Qué partes de las migraciones 003 a 007 están disponibles (si fallaron, la app sigue sin ellas). */
 export type SchemaFeatures = {
   bankAccounts: boolean;
   salesTransferBank: boolean;
@@ -279,6 +297,10 @@ export type SchemaFeatures = {
   appSettings: boolean;
   /** sales tiene discount_percent, discount_cents y discount_authorized. */
   salesDiscount: boolean;
+  /** orders.order_number (único) y la tabla order_counters. */
+  ordersNumber: boolean;
+  /** orders.delivered_at: hora real de entrega. */
+  ordersDeliveredAt: boolean;
 };
 let features: SchemaFeatures = {
   bankAccounts: false,
@@ -288,6 +310,8 @@ let features: SchemaFeatures = {
   salesApp: false,
   appSettings: false,
   salesDiscount: false,
+  ordersNumber: false,
+  ordersDeliveredAt: false,
 };
 
 const DISCOUNT_COLUMNS = ["discount_percent", "discount_cents", "discount_authorized"];
@@ -306,6 +330,14 @@ async function detectFeatures(pool: mysql.Pool): Promise<SchemaFeatures> {
     ordersApp = idx.length > 0;
   }
   const salesCols = await columnsOf(pool, "sales");
+  let ordersNumber = false;
+  if (tables.has("order_counters") && orderCols.has("order_number")) {
+    const [idx] = await pool.query<RowDataPacket[]>(
+      `SELECT 1 FROM information_schema.STATISTICS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'order_number' AND NON_UNIQUE = 0 LIMIT 1`,
+    );
+    ordersNumber = idx.length > 0;
+  }
   return {
     bankAccounts: tables.has("bank_accounts"),
     salesTransferBank: salesCols.has("transfer_bank"),
@@ -314,6 +346,8 @@ async function detectFeatures(pool: mysql.Pool): Promise<SchemaFeatures> {
     salesApp: await enumHasApp(pool, "sales", "channel"),
     appSettings: tables.has("app_settings"),
     salesDiscount: DISCOUNT_COLUMNS.every((c) => salesCols.has(c)),
+    ordersNumber,
+    ordersDeliveredAt: orderCols.has("delivered_at"),
   };
 }
 

@@ -7,6 +7,12 @@ import { resolveTransferBank } from "@/lib/banks";
 import { isCents } from "@/lib/money";
 import { schemaFeatures } from "@/lib/schema";
 import { getOpenShift, isUuid } from "@/lib/queries";
+import type { Queryable } from "@/lib/db";
+
+/** Anota la hora real de entrega (si la migración 007 está). */
+async function markDelivered(conn: Queryable, id: string): Promise<void> {
+  if (schemaFeatures().ordersDeliveredAt) await conn.query(`UPDATE orders SET delivered_at = UTC_TIMESTAMP() WHERE id = ?`, [id]);
+}
 
 type Payment = "cash" | "transfer" | "mixed" | "none";
 
@@ -67,6 +73,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
 
       if (to !== "delivered" || !charging) {
         await conn.query(`UPDATE orders SET status = ? WHERE id = ?`, [to, id]);
+        if (to === "delivered") await markDelivered(conn, id);
         return { sale_id: null };
       }
 
@@ -122,6 +129,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
         );
       }
       await conn.query(`UPDATE orders SET status = 'delivered', sale_id = ? WHERE id = ?`, [saleId, id]);
+      await markDelivered(conn, id);
       return { sale_id: saleId };
     });
     return Response.json({ ok: true, ...result });

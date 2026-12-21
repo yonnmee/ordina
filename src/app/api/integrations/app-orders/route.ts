@@ -2,7 +2,8 @@ import type { RowDataPacket } from "mysql2/promise";
 import { getDb, isDuplicateKey, num, withTransaction, type Queryable } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { formatRD, isCents } from "@/lib/money";
-import { appOrderReference } from "@/lib/labels";
+import { appOrderReference, formatOrderNumber } from "@/lib/labels";
+import { nextOrderNumber } from "@/lib/orders";
 import { schemaFeatures } from "@/lib/schema";
 import { webOrdersSecretMatches } from "@/lib/web-orders";
 
@@ -84,14 +85,27 @@ async function resolveAppLines(db: Queryable, raw: unknown): Promise<{ lines: Li
   return { lines, warnings };
 }
 
-async function findByExternalId(db: Queryable, externalId: string): Promise<string | null> {
-  const [rows] = await db.query<RowDataPacket[]>(`SELECT id FROM orders WHERE external_order_id = ? LIMIT 1`, [externalId]);
-  return rows.length > 0 ? String(rows[0].id) : null;
+type Saved = { id: string; orderNumber: number | null };
+
+async function findByExternalId(db: Queryable, externalId: string): Promise<Saved | null> {
+  const [rows] = await db.query<RowDataPacket[]>(
+    `SELECT id${schemaFeatures().ordersNumber ? ", order_number" : ""} FROM orders WHERE external_order_id = ? LIMIT 1`,
+    [externalId],
+  );
+  if (rows.length === 0) return null;
+  return { id: String(rows[0].id), orderNumber: rows[0].order_number == null ? null : num(rows[0].order_number) };
 }
 
-const ok = (id: string, duplicate: boolean) =>
+/** reference: A-XXXXXX (siempre); order_number: "000124" (si la migración 007 está). */
+const ok = ({ id, orderNumber }: Saved, duplicate: boolean) =>
   Response.json(
-    { ok: true, id, reference: appOrderReference(id), duplicate },
+    {
+      ok: true,
+      id,
+      reference: appOrderReference(id),
+      order_number: orderNumber === null ? null : formatOrderNumber(orderNumber),
+      duplicate,
+    },
     { status: duplicate ? 200 : 201, headers: { "Cache-Control": "no-store" } },
   );
 
@@ -146,7 +160,7 @@ export async function POST(request: Request) {
     }
 
     try {
-      const id = await withTransaction(async (conn) => {
+      const saved = await withTransaction(async (conn) => {
         const { lines, warnings } = await resolveAppLines(conn, body.items);
         const total = lines.reduce((sum, l) => sum + l.unit_price_cents * l.quantity, 0);
         if (!(total > 0)) throw new HttpError(400, "El total del pedido debe ser mayor que cero.");
@@ -158,12 +172,14 @@ export async function POST(request: Request) {
           .slice(0, 2000);
 
         const orderId = crypto.randomUUID();
+        const orderNumber = await nextOrderNumber(conn); // primero el contador: evita bloqueos cruzados
         await conn.query(
           `INSERT INTO orders (id, channel, customer_name, customer_phone, scheduled_for, status, total_cents, deposit_cents, notes,
                                external_order_id, fulfillment, delivery_address, payment_method, cash_tendered_cents)
            VALUES (?, 'app', ?, ?, ?, 'pending', ?, 0, ?, ?, ?, ?, ?, ?)`,
           [orderId, customerName, phone, scheduledFor, total, fullNotes || null, externalId, fulfillment, address, paymentMethod, cashTendered],
         );
+        if (orderNumber !== null) await conn.query(`UPDATE orders SET order_number = ? WHERE id = ?`, [orderNumber, orderId]);
         for (const l of lines) {
           await conn.query(
             `INSERT INTO order_items (id, order_id, catalog_item_id, item_name, qty, unit_price_cents)
@@ -171,9 +187,9 @@ export async function POST(request: Request) {
             [crypto.randomUUID(), orderId, l.catalog_item_id, l.item_name, l.quantity, l.unit_price_cents],
           );
         }
-        return orderId;
+        return { id: orderId, orderNumber };
       });
-      return ok(id, false);
+      return ok(saved, false);
     } catch (error) {
       // Dos envíos al mismo tiempo: el segundo choca con el índice único y devuelve el primero.
       if (isDuplicateKey(error, "external_order_id")) {

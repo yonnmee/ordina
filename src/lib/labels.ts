@@ -68,3 +68,8 @@ export function unitLabel(unit: string): string {
 export function appOrderReference(orderId: string): string {
   return `A-${orderId.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
 }
+
+/** 124 → "000124" */
+export function formatOrderNumber(n: number): string {
+  return String(n).padStart(6, "0");
+}

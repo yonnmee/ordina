@@ -7,6 +7,7 @@ import {
   ACTIVE_ORDER_STATUSES,
   appOrderReference,
   CHANNEL_LABEL,
+  formatOrderNumber,
   FULFILLMENT_LABEL,
   PAYMENT_METHOD_LABEL,
   NEXT_ORDER_ACTION,
@@ -17,7 +18,7 @@ import {
   type OrderStatus,
 } from "@/lib/labels";
 import { formatRD, parseRdToCents } from "@/lib/money";
-import { formatDateTime } from "@/lib/time";
+import { formatDateTimeShort } from "@/lib/time";
 import type { CatalogItem, Order } from "@/lib/types";
 import { BankPicker, useBanks } from "./banks";
 import { useShift } from "./shift-context";
@@ -69,6 +70,28 @@ export function StatusPill({ status }: { status: OrderStatus }) {
   );
 }
 
+/** Columna "Entrega": fecha y hora pactadas y, si ya se entregó, cuándo se entregó de verdad. */
+function DeliveryCell({ order: o }: { order: Order }) {
+  const pending = ACTIVE_ORDER_STATUSES.includes(o.status);
+  if (o.scheduled_for) {
+    return (
+      <>
+        <p>{formatDateTimeShort(o.scheduled_for)}</p>
+        {o.delivered_at && <p className="text-xs text-pos-slate">Entregado {formatDateTimeShort(o.delivered_at)}</p>}
+      </>
+    );
+  }
+  if (o.delivered_at) {
+    return (
+      <>
+        <p>{formatDateTimeShort(o.delivered_at)}</p>
+        <p className="text-xs text-pos-slate">Entregado</p>
+      </>
+    );
+  }
+  return <span className="text-pos-slate">{pending ? "Lo antes posible" : "—"}</span>;
+}
+
 export function PedidosView() {
   const { shift, refresh: refreshShift } = useShift();
   const toast = useToast();
@@ -117,6 +140,7 @@ export function PedidosView() {
           (o.customer_phone ?? "").includes(q) ||
           (o.taken_by ?? "").toLowerCase().includes(q) ||
           (o.channel === "app" && appOrderReference(o.id).toLowerCase().includes(q)) ||
+          (o.order_number !== null && formatOrderNumber(o.order_number).includes(q)) ||
           o.items.some((i) => i.item_name.toLowerCase().includes(q))),
     );
   }, [byChannel, status, search]);
@@ -241,10 +265,12 @@ export function PedidosView() {
           <Empty>{orders.length ? "Ningún pedido coincide con los filtros." : "Todavía no hay pedidos. Crea el primero con + Nuevo pedido."}</Empty>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-collapse text-[13px] sm:min-w-[900px] sm:text-sm">
+            <table className="w-full min-w-[880px] border-collapse text-[13px] sm:min-w-[980px] sm:text-sm">
               <thead>
                 <tr className="border-b border-pos-slate/15 bg-pos-bg/60 text-left text-xs whitespace-nowrap text-pos-slate">
                   <th className="px-4 py-2.5 font-medium">Cliente</th>
+                  <th className="px-3 py-2.5 font-medium">Entró</th>
+                  <th className="px-3 py-2.5 font-medium">Entrega</th>
                   <th className="px-3 py-2.5 text-right font-medium">Cantidad</th>
                   <th className="px-3 py-2.5 font-medium">Descripción</th>
                   <th className="px-3 py-2.5 text-right font-medium">Precio unitario</th>
@@ -281,12 +307,23 @@ export function PedidosView() {
                                 {o.payment_method === "efectivo" && o.cash_tendered_cents ? ` · paga con ${formatRD(o.cash_tendered_cents)}` : ""}
                               </p>
                             )}
-                            <p className="text-xs text-pos-slate">
-                              {o.scheduled_for ? `Entrega ${formatDateTime(o.scheduled_for)}` : `Creado ${formatDateTime(o.created_at)}`}
-                              {o.channel === "app" && <span className="whitespace-nowrap"> · Ref. {appOrderReference(o.id)}</span>}
-                            </p>
+                            {(o.order_number !== null || o.channel === "app") && (
+                              <p className="text-xs whitespace-nowrap text-pos-slate">
+                                {o.order_number !== null ? `No. Orden ${formatOrderNumber(o.order_number)}` : `Ref. ${appOrderReference(o.id)}`}
+                              </p>
+                            )}
                             {o.notes && <p className="mt-1 line-clamp-3 text-xs break-words whitespace-pre-line text-pos-slate">{o.notes}</p>}
                           </td>
+                        )}
+                        {i === 0 && (
+                          <>
+                            <td rowSpan={span} className="w-[92px] px-3 py-3 tabular-nums">
+                              {formatDateTimeShort(o.created_at)}
+                            </td>
+                            <td rowSpan={span} className="w-[104px] px-3 py-3 tabular-nums">
+                              <DeliveryCell order={o} />
+                            </td>
+                          </>
                         )}
                         <td className={cx("px-3 py-2 text-right font-semibold whitespace-nowrap tabular-nums", i === 0 && "pt-3")}>{it ? it.qty : "—"}</td>
                         <td className={cx("min-w-[110px] max-w-[240px] px-3 py-2 break-words", i === 0 && "pt-3")}>{it ? it.item_name : "Sin productos"}</td>
