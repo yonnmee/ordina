@@ -52,7 +52,7 @@ Next.js (App Router) + TypeScript + Tailwind CSS v4 + MySQL 8 (`mysql2/promise`)
 | Vista | Qué hace |
 |---|---|
 | Barra superior | Muestra el turno activo; al tocarlo lleva a AJUSTES. Botón para cerrar sesión. |
-| **VENTA** | Productos activos por categoría, producto libre, canal (Mostrador / WhatsApp), pago en efectivo, transferencia o mixto, nota y lista de ventas del turno con **Anular**. |
+| **VENTA** | Productos activos por categoría, producto libre, canal (Mostrador / WhatsApp), pago en efectivo, transferencia o mixto, nota, **descuento** (hasta 5 % libre; de 6 % a 10 % con la contraseña del admin; máximo 10 %) y lista de ventas del turno con **Anular**. |
 | **GASTOS** | Registrar gasto (descripción, categoría, Caja / Transferencia, monto) y lista del turno con **Anular**. Se puede crear una categoría nueva desde el formulario. |
 | **PEDIDOS** | Pedidos de Mostrador y WhatsApp: filtros por estado y canal, **+ Nuevo pedido** (cliente, teléfono, entrega, productos, abono, nota) y botones para avanzar Pendiente → Preparando → Listo → Entregado o **Cancelar**. Al entregar se registra **una** venta pagada en el turno abierto (efectivo, transferencia o mixto) y queda en `orders.sale_id`; con "Ya cobrado" no se crea otra venta. El abono es informativo. |
 | **INVENTARIO** | Existencias, mínimo y aviso de stock bajo. Registrar **Entrada** (`purchase`), **Salida** (`waste`) o **Conteo físico** (`adjustment`, guarda la diferencia); cada uno escribe en `inventory_movements` y actualiza `inventory_items.stock_qty` en una transacción, sin dejar existencias negativas. **+ Nuevo insumo**. |

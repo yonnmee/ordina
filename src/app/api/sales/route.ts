@@ -1,8 +1,9 @@
 import type { RowDataPacket } from "mysql2/promise";
-import { requireAdmin } from "@/lib/auth";
+import { passwordMatches, requireAdmin } from "@/lib/auth";
 import { getDb, num, withTransaction } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { resolveTransferBank } from "@/lib/banks";
+import { discountCents, discountNeedsAuthorization, isValidDiscountPercent, MAX_DISCOUNT_PERCENT } from "@/lib/discount";
 import { isCents } from "@/lib/money";
 import { schemaFeatures } from "@/lib/schema";
 import { getOpenShift, isUuid } from "@/lib/queries";
@@ -33,8 +34,11 @@ type Line = { catalog_item_id: string | null; item_name: string; unit_price_cent
 /**
  * Registra una venta pagada en el turno abierto.
  * Cuerpo: { channel, payment_method: 'cash'|'transfer'|'mixed', cash_cents?, transfer_cents?, transfer_bank?, note?,
+ *           discount_percent?, admin_password?,
  *           items: [{ catalog_item_id, quantity } | { catalog_item_id: null, item_name, unit_price_cents, quantity }] }
  * Los precios de catálogo se toman de la base de datos, no del navegador.
+ * Descuento: entero de 0 a 10 %. Más de 5 % exige admin_password (la contraseña del admin, ADMIN_PASSWORD).
+ * El servidor calcula el monto; total_cents, cash_cents y transfer_cents son lo cobrado, ya con el descuento.
  */
 export async function POST(request: Request) {
   const denied = requireAdmin(request);
@@ -50,6 +54,22 @@ export async function POST(request: Request) {
     const note = text(body.note, "la nota", { max: 1000, required: false });
     if (!Array.isArray(body.items) || body.items.length === 0) throw new HttpError(400, "El carrito está vacío.");
     if (body.items.length > 100) throw new HttpError(400, "Demasiadas líneas en una sola venta.");
+
+    const discountPercent = body.discount_percent ?? 0;
+    if (!isValidDiscountPercent(discountPercent)) {
+      throw new HttpError(400, `El descuento debe ser un porcentaje entero de 0 a ${MAX_DISCOUNT_PERCENT} %.`);
+    }
+    if (discountPercent > 0 && !schemaFeatures().salesDiscount) {
+      throw new HttpError(409, "Los descuentos todavía no están activos en la base de datos (falta la migración 006).");
+    }
+    const discountAuthorized = discountNeedsAuthorization(discountPercent);
+    if (discountAuthorized) {
+      const password = typeof body.admin_password === "string" ? body.admin_password : "";
+      if (!password) throw new HttpError(403, "Un descuento de más de 5 % necesita la autorización del admin.");
+      if (password.length > 200 || !passwordMatches(password)) {
+        throw new HttpError(403, "Contraseña de admin incorrecta. El descuento no se autorizó.");
+      }
+    }
 
     const saleId = await withTransaction(async (conn) => {
       const shift = await getOpenShift(conn, { forUpdate: true });
@@ -90,9 +110,12 @@ export async function POST(request: Request) {
         return { catalog_item_id: null, item_name: name, unit_price_cents: raw.unit_price_cents, quantity: quantity as number };
       });
 
-      const total = lines.reduce((sum, l) => sum + l.unit_price_cents * l.quantity, 0);
+      const subtotal = lines.reduce((sum, l) => sum + l.unit_price_cents * l.quantity, 0);
+      if (!(subtotal > 0)) throw new HttpError(400, "El total de la venta debe ser mayor que cero.");
+      if (!Number.isSafeInteger(subtotal) || subtotal > 2_000_000_000) throw new HttpError(400, "El total es demasiado alto.");
+      const discount = discountCents(subtotal, discountPercent);
+      const total = subtotal - discount;
       if (!(total > 0)) throw new HttpError(400, "El total de la venta debe ser mayor que cero.");
-      if (!Number.isSafeInteger(total) || total > 2_000_000_000) throw new HttpError(400, "El total es demasiado alto.");
 
       let cash = 0;
       let transfer = 0;
@@ -111,19 +134,27 @@ export async function POST(request: Request) {
 
       const bank = await resolveTransferBank(conn, body.transfer_bank, transfer);
       const id = crypto.randomUUID();
-      if (schemaFeatures().salesTransferBank) {
-        await conn.query(
-          `INSERT INTO sales (id, shift_id, channel, cash_cents, transfer_cents, total_cents, status, note, transfer_bank)
-           VALUES (?, ?, ?, ?, ?, ?, 'paid', ?, ?)`,
-          [id, shift.id, channel, cash, transfer, total, note, bank],
-        );
-      } else {
-        await conn.query(
-          `INSERT INTO sales (id, shift_id, channel, cash_cents, transfer_cents, total_cents, status, note)
-           VALUES (?, ?, ?, ?, ?, ?, 'paid', ?)`,
-          [id, shift.id, channel, cash, transfer, total, note],
-        );
+      const columns: Record<string, unknown> = {
+        id,
+        shift_id: shift.id,
+        channel,
+        cash_cents: cash,
+        transfer_cents: transfer,
+        total_cents: total,
+        status: "paid",
+        note,
+      };
+      if (schemaFeatures().salesTransferBank) columns.transfer_bank = bank;
+      if (schemaFeatures().salesDiscount) {
+        columns.discount_percent = discountPercent;
+        columns.discount_cents = discount;
+        columns.discount_authorized = discountAuthorized;
       }
+      const names = Object.keys(columns);
+      await conn.query(
+        `INSERT INTO sales (${names.join(", ")}) VALUES (${names.map(() => "?").join(", ")})`,
+        Object.values(columns),
+      );
       for (const l of lines) {
         await conn.query(
           `INSERT INTO sale_items (id, sale_id, catalog_item_id, item_name, unit_price_cents, quantity, line_total_cents)

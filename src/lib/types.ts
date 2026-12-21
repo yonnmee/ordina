@@ -72,6 +72,11 @@ export type Sale = {
   note: string | null;
   /** Banco que recibió la parte en transferencia (id de bank_accounts), si se anotó. */
   transfer_bank: string | null;
+  /** Descuento aplicado: total_cents ya lo tiene restado (subtotal = total_cents + discount_cents). */
+  discount_percent: number;
+  discount_cents: number;
+  /** true si el descuento pasó de 5 % y lo autorizó el admin con su contraseña. */
+  discount_authorized: boolean;
   created_at: string;
   items: SaleItem[];
 };

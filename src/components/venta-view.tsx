@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 import { CHANNEL_LABEL, type Channel } from "@/lib/labels";
+import { DISCOUNT_OPTIONS, discountCents, discountNeedsAuthorization, FREE_DISCOUNT_PERCENT } from "@/lib/discount";
 import { centsToPlain, formatRD, parseRdToCents } from "@/lib/money";
 import { formatTime } from "@/lib/time";
 import type { CatalogItem, Sale } from "@/lib/types";
@@ -24,6 +25,7 @@ import {
   MoneyInput,
   QtyInput,
   Segmented,
+  Select,
   Textarea,
   useToast,
   VoidDialog,
@@ -61,6 +63,8 @@ export function VentaView() {
   const [transferText, setTransferText] = useState("");
   const [note, setNote] = useState("");
   const [bank, setBank] = useState("");
+  const [discountPercent, setDiscountPercent] = useState(0);
+  const [adminPassword, setAdminPassword] = useState("");
   const { banks, error: banksError } = useBanks();
   const bankName = (id: string) => banks.find((b) => b.id === id)?.bank_name ?? id;
   const [saving, setSaving] = useState(false);
@@ -106,7 +110,10 @@ export function VentaView() {
     return [...map.entries()];
   }, [visible]);
 
-  const total = lines.reduce((sum, l) => sum + l.unit_price_cents * l.quantity, 0);
+  const subtotal = lines.reduce((sum, l) => sum + l.unit_price_cents * l.quantity, 0);
+  const discount = discountCents(subtotal, discountPercent);
+  const total = subtotal - discount;
+  const needsAuth = discountNeedsAuthorization(discountPercent);
   const cashCents = method === "mixed" ? parseRdToCents(cashText) : null;
   const transferCents = method === "mixed" ? parseRdToCents(transferText) : null;
   const mixedOk = method !== "mixed" || (cashCents !== null && transferCents !== null && cashCents + transferCents === total);
@@ -132,6 +139,16 @@ export function VentaView() {
     setMethod("cash");
     setBank("");
     setChannel("counter");
+    setDiscountPercent(0);
+    setAdminPassword("");
+  }
+
+  function changeDiscount(percent: number) {
+    setDiscountPercent(percent);
+    setAdminPassword("");
+    // El total cambia: el reparto del pago mixto se vuelve a escribir.
+    setCashText("");
+    setTransferText("");
   }
 
   async function confirmSale() {
@@ -140,6 +157,7 @@ export function VentaView() {
     if (lines.length === 0 || total <= 0) return setSaleError("Agrega al menos un producto.");
     if (!mixedOk) return setSaleError("Efectivo + transferencia debe ser igual al total.");
     if (needsBank && !bank) return setSaleError("Elige el banco de la transferencia.");
+    if (needsAuth && !adminPassword) return setSaleError(`Un descuento de más de ${FREE_DISCOUNT_PERCENT} % necesita la contraseña del admin.`);
     setSaving(true);
     try {
       await api("/api/sales", {
@@ -150,6 +168,8 @@ export function VentaView() {
           transfer_cents: transferCents ?? undefined,
           transfer_bank: needsBank ? bank : undefined,
           note: note.trim() || null,
+          discount_percent: discountPercent,
+          admin_password: needsAuth ? adminPassword : undefined,
           items: lines.map((l) =>
             l.catalog_item_id
               ? { catalog_item_id: l.catalog_item_id, quantity: l.quantity }
@@ -162,6 +182,7 @@ export function VentaView() {
       await Promise.all([loadSales(), refreshShift()]);
     } catch (e) {
       setSaleError((e as Error).message);
+      setAdminPassword("");
     } finally {
       setSaving(false);
     }
@@ -375,14 +396,59 @@ export function VentaView() {
               {(id) => <Textarea id={id} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder={channel === "whatsapp" ? "Cliente, dirección, hora de entrega…" : ""} />}
             </Field>
 
-            <div className="flex items-baseline justify-between border-t border-pos-slate/15 pt-4">
-              <span className="text-sm text-pos-slate">Total</span>
-              <span className="text-2xl font-semibold tabular-nums">{formatRD(total)}</span>
+            <Field
+              label="Descuento"
+              hint={needsAuth ? "Más de 5 %: necesita la autorización del admin." : "Hasta 5 % sin autorización. Máximo 10 %."}
+            >
+              {(id) => (
+                <Select id={id} value={discountPercent} onChange={(e) => changeDiscount(Number(e.target.value))}>
+                  {DISCOUNT_OPTIONS.map((p) => (
+                    <option key={p} value={p}>
+                      {p === 0 ? "Sin descuento" : `${p} %${discountNeedsAuthorization(p) ? " · requiere admin" : ""}`}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+
+            {needsAuth && (
+              <Field label="Contraseña del admin">
+                {(id) => (
+                  <Input
+                    id={id}
+                    type="password"
+                    autoComplete="off"
+                    value={adminPassword}
+                    onChange={(e) => setAdminPassword(e.target.value)}
+                    maxLength={200}
+                    placeholder="El admin la escribe para autorizar"
+                  />
+                )}
+              </Field>
+            )}
+
+            <div className="flex flex-col gap-1 border-t border-pos-slate/15 pt-4">
+              {discount > 0 && (
+                <>
+                  <div className="flex items-baseline justify-between text-sm">
+                    <span className="text-pos-slate">Subtotal</span>
+                    <span className="tabular-nums">{formatRD(subtotal)}</span>
+                  </div>
+                  <div className="flex items-baseline justify-between text-sm">
+                    <span className="text-pos-slate">Descuento ({discountPercent} %)</span>
+                    <span className="tabular-nums">−{formatRD(discount)}</span>
+                  </div>
+                </>
+              )}
+              <div className="flex items-baseline justify-between">
+                <span className="text-sm text-pos-slate">Total</span>
+                <span className="text-2xl font-semibold tabular-nums">{formatRD(total)}</span>
+              </div>
             </div>
 
             {saleError && <Alert tone="error">{saleError}</Alert>}
 
-            <Button variant="primary" size="lg" disabled={!shift || saving || lines.length === 0 || !mixedOk || (needsBank && !bank)} onClick={confirmSale} className="w-full">
+            <Button variant="primary" size="lg" disabled={!shift || saving || lines.length === 0 || !mixedOk || (needsBank && !bank) || (needsAuth && !adminPassword)} onClick={confirmSale} className="w-full">
               {saving ? "Guardando…" : `Confirmar venta · ${formatRD(total)}`}
             </Button>
           </div>
@@ -422,6 +488,11 @@ export function VentaView() {
                     <td className="px-3 py-3 whitespace-nowrap">{paymentLabel(s, bankName)}</td>
                     <td className={cx("px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums", s.status === "voided" && "line-through")}>
                       {formatRD(s.total_cents)}
+                      {s.discount_cents > 0 && (
+                        <span className="block text-xs font-normal text-pos-slate no-underline">
+                          Desc. {s.discount_percent} %{s.discount_authorized ? " · admin" : ""}
+                        </span>
+                      )}
                     </td>
                     <td className="px-5 py-3 text-right">
                       {s.status === "paid" ? (

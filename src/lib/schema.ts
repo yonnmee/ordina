@@ -10,6 +10,7 @@ import { logServerError } from "./http";
  * 3. db/migrations/003_bancos_tomado_por.sql: bancos y "Tomado por" (si falla, la app sigue sin eso).
  * 4. db/migrations/004_ajustes_alertas.sql: ajustes (correo del admin para alertas de cierre).
  * 5. db/migrations/005_app_orders.sql: canal "App" y datos de pedidos de la app web (si falla, la app sigue sin eso).
+ * 6. db/migrations/006_descuentos.sql: descuento de cada venta (si falla, la app sigue sin descuentos).
  * Las tablas que ya existen no se vuelven a declarar. Nunca borra tablas ni datos.
  */
 
@@ -202,6 +203,11 @@ async function migrate(pool: mysql.Pool): Promise<void> {
   }
   await optional("sales.channel con 'app'", () => addEnumValue(pool, "sales", "channel", "ENUM('counter', 'whatsapp', 'app') NOT NULL"));
 
+  // 006: descuentos en el cobro (solo agrega columnas con valor 0 / FALSE para las ventas viejas).
+  await optional("sales.discount_percent", () => addColumn(pool, "sales", "discount_percent", "TINYINT NOT NULL DEFAULT 0"));
+  await optional("sales.discount_cents", () => addColumn(pool, "sales", "discount_cents", "INT NOT NULL DEFAULT 0"));
+  await optional("sales.discount_authorized", () => addColumn(pool, "sales", "discount_authorized", "BOOLEAN NOT NULL DEFAULT FALSE"));
+
   await optional("revisar columnas nuevas", async () => {
     features = await detectFeatures(pool);
   });
@@ -261,7 +267,7 @@ async function addUniqueIndex(pool: mysql.Pool, table: string, name: string, col
   await pool.query(`ALTER TABLE ${table} ADD UNIQUE INDEX ${name} (${column})`);
 }
 
-/** Qué partes de las migraciones 003, 004 y 005 están disponibles (si fallaron, la app sigue sin ellas). */
+/** Qué partes de las migraciones 003, 004, 005 y 006 están disponibles (si fallaron, la app sigue sin ellas). */
 export type SchemaFeatures = {
   bankAccounts: boolean;
   salesTransferBank: boolean;
@@ -271,8 +277,20 @@ export type SchemaFeatures = {
   /** sales acepta el canal 'app' (si no, la venta de un pedido de la app se anota como WhatsApp). */
   salesApp: boolean;
   appSettings: boolean;
+  /** sales tiene discount_percent, discount_cents y discount_authorized. */
+  salesDiscount: boolean;
 };
-let features: SchemaFeatures = { bankAccounts: false, salesTransferBank: false, ordersTakenBy: false, ordersApp: false, salesApp: false, appSettings: false };
+let features: SchemaFeatures = {
+  bankAccounts: false,
+  salesTransferBank: false,
+  ordersTakenBy: false,
+  ordersApp: false,
+  salesApp: false,
+  appSettings: false,
+  salesDiscount: false,
+};
+
+const DISCOUNT_COLUMNS = ["discount_percent", "discount_cents", "discount_authorized"];
 
 const APP_ORDER_COLUMNS = ["external_order_id", "fulfillment", "delivery_address", "payment_method", "cash_tendered_cents"];
 
@@ -287,13 +305,15 @@ async function detectFeatures(pool: mysql.Pool): Promise<SchemaFeatures> {
     );
     ordersApp = idx.length > 0;
   }
+  const salesCols = await columnsOf(pool, "sales");
   return {
     bankAccounts: tables.has("bank_accounts"),
-    salesTransferBank: (await columnsOf(pool, "sales")).has("transfer_bank"),
+    salesTransferBank: salesCols.has("transfer_bank"),
     ordersTakenBy: orderCols.has("taken_by"),
     ordersApp,
     salesApp: await enumHasApp(pool, "sales", "channel"),
     appSettings: tables.has("app_settings"),
+    salesDiscount: DISCOUNT_COLUMNS.every((c) => salesCols.has(c)),
   };
 }
 
