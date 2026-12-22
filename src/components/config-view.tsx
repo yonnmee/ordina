@@ -104,7 +104,7 @@ export function ShiftPanel() {
       >
         Turno activo
       </CardTitle>
-      <div className="flex items-center gap-3 border-b border-pos-slate/15 px-5 py-4">
+      <div className="flex items-center gap-3 border-b border-pos-line px-5 py-4">
         <span aria-hidden className="h-2.5 w-2.5 rounded-full border border-pos-header bg-pos-ice" />
         <div>
           <p className="text-sm font-semibold">{formatBusinessDate(shift.business_date)} · Abierto</p>
@@ -113,7 +113,7 @@ export function ShiftPanel() {
           </p>
         </div>
       </div>
-      <dl className="divide-y divide-pos-slate/10 text-sm">
+      <dl className="divide-y divide-pos-line text-sm">
         {rows.map(([label, value]) => (
           <div key={label} className="flex justify-between px-5 py-2.5">
             <dt className="text-pos-slate">{label}</dt>
@@ -129,7 +129,7 @@ export function ShiftPanel() {
           <dd className="tabular-nums">{formatRD(totals.net_balance_cents)}</dd>
         </div>
       </dl>
-      <div className="border-t border-pos-slate/15 p-5">
+      <div className="border-t border-pos-line p-5">
         <Link
           href="/reporte"
           className="flex h-10 w-full items-center justify-center rounded-xl bg-pos-header text-sm font-medium text-white hover:bg-pos-slate"
@@ -213,7 +213,7 @@ function CatalogAdmin({ version, onCategoriesChanged }: { version: number; onCat
                 <th className="px-5 py-2.5" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-pos-slate/10">
+            <tbody className="divide-y divide-pos-line">
               {visible.map((item) => (
                 <tr key={item.id} className={cx(!item.is_active && "text-pos-slate")}>
                   <td className="px-5 py-3 font-medium">{item.name}</td>

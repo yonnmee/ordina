@@ -60,7 +60,7 @@ export function SidebarNav() {
           aria-expanded={open}
           aria-controls="menu-secciones"
           onClick={() => setOpen((v) => !v)}
-          className="flex h-12 w-full items-center gap-3 rounded-2xl border border-pos-slate/25 bg-pos-card px-4 text-sm font-semibold tracking-[0.06em] text-pos-ink transition-colors hover:border-pos-cyan"
+          className="flex h-12 w-full items-center gap-3 rounded-2xl border border-pos-line bg-pos-soft px-4 text-sm font-semibold tracking-[0.06em] text-pos-ink transition-colors hover:border-pos-cyan"
         >
           <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
             {open ? <path d="M6 6l12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
@@ -75,9 +75,9 @@ export function SidebarNav() {
           <nav
             id="menu-secciones"
             aria-label="Secciones"
-            className="absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-2xl border border-pos-slate/25 bg-pos-card shadow-lg"
+            className="absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-2xl border border-pos-line bg-pos-card shadow-lg"
           >
-            <ul className="divide-y divide-pos-slate/10">
+            <ul className="divide-y divide-pos-line">
               {ITEMS.map((item) => {
                 const active = isActive(item.href);
                 return (
@@ -116,7 +116,7 @@ export function SidebarNav() {
                 "group relative flex items-center justify-center gap-2.5 rounded-2xl border px-2 py-3 text-[11px] tracking-[0.06em] transition-colors sm:text-xs xl:justify-start xl:px-4 xl:py-3.5",
                 active
                   ? "border-pos-cyan bg-pos-ice font-semibold text-pos-ink"
-                  : "border-pos-slate/25 bg-pos-card font-medium text-pos-ink hover:border-pos-cyan",
+                  : "border-pos-line bg-pos-soft font-medium text-pos-ink hover:border-pos-cyan",
               )}
             >
               <Icon d={item.icon} className="hidden h-4 w-4 shrink-0 lg:block" />

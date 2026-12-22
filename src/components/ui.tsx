@@ -8,7 +8,7 @@ export function cx(...classes: (string | false | null | undefined)[]) {
 
 export function Card({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cx("rounded-2xl border border-pos-slate/20 bg-pos-card shadow-sm shadow-pos-blue/5", className)} {...rest}>
+    <div className={cx("rounded-2xl border border-pos-line bg-pos-card shadow-sm shadow-pos-ink/5", className)} {...rest}>
       {children}
     </div>
   );
@@ -16,7 +16,7 @@ export function Card({ className, children, ...rest }: React.HTMLAttributes<HTML
 
 export function CardTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-pos-slate/15 px-5 py-3.5">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-pos-line px-5 py-3.5">
       <h2 className="text-xs font-semibold tracking-[0.08em] text-pos-ink uppercase">{children}</h2>
       {action}
     </div>
@@ -38,7 +38,7 @@ export function Button({ variant = "outline", size = "md", className, ...rest }:
         size === "lg" && "h-12 px-5 text-base",
         variant === "primary" && "bg-linear-to-r from-[#0A78D1] to-pos-blue font-semibold text-white shadow-sm shadow-pos-blue/30 hover:brightness-110",
         variant === "dark" && "bg-pos-header text-white hover:bg-pos-slate",
-        variant === "outline" && "border border-pos-slate/30 bg-pos-card text-pos-ink hover:border-pos-blue hover:bg-pos-bg",
+        variant === "outline" && "border border-pos-line bg-pos-soft text-pos-ink hover:border-pos-blue hover:bg-pos-bg",
         variant === "ghost" && "text-pos-slate hover:bg-pos-bg hover:text-pos-ink",
         className,
       )}
@@ -61,7 +61,7 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
 }
 
 export const inputClass =
-  "h-10 w-full rounded-xl border border-pos-slate/30 bg-pos-card px-3 text-sm text-pos-ink placeholder:text-pos-slate/60 focus:border-pos-cyan focus:outline-none focus:ring-2 focus:ring-pos-ice";
+  "h-10 w-full rounded-xl border border-pos-line bg-pos-soft px-3 text-sm text-pos-ink placeholder:text-pos-slate/75 focus:border-pos-cyan focus:outline-none focus:ring-2 focus:ring-pos-ice";
 
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(inputClass, props.className)} />;
@@ -128,7 +128,7 @@ export function QtyInput({
         aria-label={`Restar uno: ${label}`}
         disabled={value <= min}
         onClick={() => onChange(clamp(value - 1))}
-        className={cx(box, "shrink-0 rounded-lg border border-pos-slate/30 text-base leading-none text-pos-ink transition-colors hover:border-pos-header disabled:opacity-40")}
+        className={cx(box, "shrink-0 rounded-lg border border-pos-line text-base leading-none text-pos-ink transition-colors hover:border-pos-header disabled:opacity-40")}
       >
         −
       </button>
@@ -154,7 +154,7 @@ export function QtyInput({
         }}
         className={cx(
           size === "sm" ? "h-8 w-12" : "h-9 w-14",
-          "rounded-lg border border-pos-slate/30 bg-pos-card text-center text-sm font-semibold text-pos-ink tabular-nums focus:border-pos-cyan focus:ring-2 focus:ring-pos-ice focus:outline-none",
+          "rounded-lg border border-pos-line bg-pos-soft text-center text-sm font-semibold text-pos-ink tabular-nums focus:border-pos-cyan focus:ring-2 focus:ring-pos-ice focus:outline-none",
         )}
       />
       <button
@@ -185,7 +185,7 @@ export function Segmented<T extends string>({
   size?: "sm" | "md";
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex rounded-xl border border-pos-slate/30 bg-pos-bg p-1">
+    <div role="radiogroup" aria-label={label} className="flex rounded-xl border border-pos-line bg-pos-soft p-1">
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -241,7 +241,7 @@ export function Badge({ children, muted }: { children: ReactNode; muted?: boolea
     <span
       className={cx(
         "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium",
-        muted ? "border border-pos-slate/30 text-pos-slate line-through decoration-pos-slate/60" : "bg-pos-bg text-pos-slate",
+        muted ? "border border-pos-line text-pos-slate line-through decoration-pos-slate/60" : "bg-pos-bg text-pos-slate",
       )}
     >
       {children}
@@ -255,7 +255,7 @@ export function Alert({ children, tone = "info" }: { children: ReactNode; tone?:
       role={tone === "error" ? "alert" : "status"}
       className={cx(
         "rounded-xl px-3 py-2 text-sm",
-        tone === "error" ? "border border-pos-rose/40 bg-pos-rose-soft font-medium text-pos-rose-ink" : "bg-pos-bg text-pos-slate",
+        tone === "error" ? "border border-pos-rose/40 bg-pos-rose-soft font-medium text-pos-rose-ink" : "bg-pos-soft text-pos-slate",
       )}
     >
       {tone === "error" && <span aria-hidden>⚠ </span>}
@@ -299,7 +299,7 @@ export function Modal({
       onCancel={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className={cx("m-auto max-h-[92dvh] rounded-2xl border border-pos-slate/25 bg-pos-card p-0 text-pos-ink backdrop:bg-pos-header/50 overflow-y-auto", size === "lg" ? "w-[min(94vw,720px)]" : "w-[min(92vw,420px)]")}
+      className={cx("m-auto max-h-[92dvh] rounded-2xl border border-pos-line bg-pos-card p-0 text-pos-ink backdrop:bg-pos-header/50 overflow-y-auto", size === "lg" ? "w-[min(94vw,720px)]" : "w-[min(92vw,420px)]")}
     >
       {open && (
         <div className="p-5">

@@ -126,7 +126,7 @@ function CellSelect<T extends string>({
           tone === "amber" && "border-pos-amber/50 bg-pos-amber-soft text-pos-amber-ink hover:border-pos-amber",
           tone === "green" && "border-pos-green/50 bg-pos-green-soft text-pos-green-ink hover:border-pos-green",
           tone === "rose" && "border-pos-rose/30 bg-pos-rose-soft text-pos-rose-ink hover:border-pos-rose",
-          tone === "neutral" && "border-pos-slate/30 bg-pos-card text-pos-ink hover:border-pos-blue",
+          tone === "neutral" && "border-pos-line bg-pos-soft text-pos-ink hover:border-pos-blue",
         )}
       >
         {placeholder !== undefined && value === "" && (
@@ -135,7 +135,7 @@ function CellSelect<T extends string>({
           </option>
         )}
         {options.map((o) => (
-          <option key={o.value} value={o.value} className="bg-white text-pos-ink">
+          <option key={o.value} value={o.value} className="bg-pos-card text-pos-ink">
             {o.label}
           </option>
         ))}
@@ -297,7 +297,7 @@ export function PedidosView() {
               onClick={() => setStatus(f.value)}
               className={cx(
                 "inline-flex h-8 items-center gap-2 rounded-full border px-3.5 text-xs font-medium transition-colors",
-                on ? "border-pos-blue bg-pos-blue text-white" : "border-pos-slate/25 bg-pos-card text-pos-ink hover:border-pos-blue",
+                on ? "border-pos-blue bg-pos-blue text-white" : "border-pos-line bg-pos-soft text-pos-ink hover:border-pos-blue",
               )}
             >
               {f.label}
@@ -359,7 +359,7 @@ export function PedidosView() {
                 <col />
               </colgroup>
               <thead>
-                <tr className="border-b border-pos-slate/15 bg-pos-bg/60 text-left text-xs whitespace-nowrap text-pos-slate">
+                <tr className="border-b border-pos-line bg-pos-soft text-left text-xs whitespace-nowrap text-pos-slate">
                   {COLUMNS.map((c) => (
                     <th key={c.key} scope="col" className={cx("relative px-2 py-2.5 font-medium first:pl-3", c.align === "right" && "text-right")}>
                       <span className="block truncate">{c.label}</span>
@@ -384,7 +384,7 @@ export function PedidosView() {
                 const label = orderLabel(o);
                 const voidedSale = !!o.sale_id && o.sale_status === "voided";
                 return (
-                  <tbody key={o.id} className={cx("border-b border-pos-slate/15 last:border-b-0", state === "cancelled" && "text-pos-slate")}>
+                  <tbody key={o.id} className={cx("border-b border-pos-line last:border-b-0", state === "cancelled" && "text-pos-slate")}>
                     {items.map((it, i) => (
                       <tr key={it?.id ?? "vacio"} className="align-top">
                         {i === 0 && (
@@ -711,7 +711,7 @@ function NewOrderDialog({
             </p>
           </div>
           <Input aria-label="Buscar productos" placeholder="Buscar productos" value={search} onChange={(e) => setSearch(e.target.value)} />
-          <div className="max-h-60 overflow-y-auto rounded-xl border border-pos-slate/20">
+          <div className="max-h-60 overflow-y-auto rounded-xl border border-pos-line">
             {catalogError ? (
               <div className="p-3">
                 <Alert tone="error">{catalogError}</Alert>
@@ -721,11 +721,11 @@ function NewOrderDialog({
             ) : visible.length === 0 ? (
               <p className="p-4 text-center text-sm text-pos-slate">{catalog.length ? "No hay productos que coincidan." : "No hay productos activos. Créalos en AJUSTES."}</p>
             ) : (
-              <ul className="divide-y divide-pos-slate/10">
+              <ul className="divide-y divide-pos-line">
                 {visible.map((c) => {
                   const n = qty[c.id] ?? 0;
                   return (
-                    <li key={c.id} className={cx("flex items-center gap-3 px-3 py-2", n > 0 && "bg-pos-bg")}>
+                    <li key={c.id} className={cx("flex items-center gap-3 px-3 py-2", n > 0 && "bg-pos-soft")}>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{c.name}</p>
                         <p className="font-sans text-xs text-pos-slate tabular-nums">
@@ -750,7 +750,7 @@ function NewOrderDialog({
           </Field>
         </div>
 
-        <div className="flex items-center justify-between rounded-xl bg-pos-bg px-4 py-3">
+        <div className="flex items-center justify-between rounded-xl bg-pos-soft px-4 py-3">
           <span className="text-sm font-medium text-pos-slate">Total</span>
           <span className="text-xl font-semibold tabular-nums">{formatRD(total)}</span>
         </div>
@@ -821,7 +821,7 @@ function PayDialog({
   return (
     <Modal open title={`Pago del pedido de ${order.customer_name}`} onClose={onClose}>
       <form className="flex flex-col gap-4" onSubmit={submit}>
-        <div className="flex items-center justify-between rounded-xl bg-pos-bg px-4 py-3">
+        <div className="flex items-center justify-between rounded-xl bg-pos-soft px-4 py-3">
           <span className="text-sm font-medium text-pos-slate">Total del pedido</span>
           <span className="text-xl font-semibold tabular-nums">{formatRD(order.total_cents)}</span>
         </div>

@@ -11,8 +11,8 @@ export function LoginForm() {
   const [busy, setBusy] = useState(false);
 
   return (
-    <div className="w-full max-w-sm overflow-hidden rounded-3xl border border-pos-slate/25 bg-pos-card">
-      <div className="flex flex-col items-center gap-3 border-b border-pos-slate/15 px-6 py-8">
+    <div className="w-full max-w-sm overflow-hidden rounded-3xl border border-pos-line bg-pos-card">
+      <div className="flex flex-col items-center gap-3 border-b border-pos-line px-6 py-8">
         <OrdinaLogo className="h-12 w-auto" />
         <p className="text-base font-semibold text-pos-ink">Sandra Empanadas</p>
       </div>

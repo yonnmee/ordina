@@ -147,7 +147,7 @@ export function GastosView() {
                       <th className="px-5 py-2.5" />
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-pos-slate/10">
+                  <tbody className="divide-y divide-pos-line">
                     {visible.map((e) => (
                       <tr key={e.id} className={e.status === "voided" ? "text-pos-slate" : ""}>
                         <td className="px-5 py-3 whitespace-nowrap tabular-nums">{formatTime(e.created_at)}</td>
@@ -228,7 +228,7 @@ export function GastosView() {
               <Field label={qty > 1 ? "Monto por unidad" : "Monto (RD$)"}>{(id) => <MoneyInput id={id} value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
             </div>
             {qty > 1 && (
-              <div className="flex items-center justify-between rounded-xl bg-pos-bg px-4 py-2.5">
+              <div className="flex items-center justify-between rounded-xl bg-pos-soft px-4 py-2.5">
                 <span className="text-sm text-pos-slate">Total del gasto</span>
                 <span className="text-lg font-semibold tabular-nums">{totalCents !== null ? formatRD(totalCents) : "—"}</span>
               </div>

@@ -4,14 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import { CHANNEL_LABEL, PAYMENT_SOURCE_LABEL, type Channel } from "@/lib/labels";
 import { describeDifference, formatRD, parseRdToCents } from "@/lib/money";
-import { reportToWhatsApp } from "@/lib/report-text";
 import { businessDateToday, dateRangeError, formatBusinessDate, formatDateRange, formatDateTime } from "@/lib/time";
 import type { RangeReport, Report, Shift, ShiftReport } from "@/lib/types";
 import { ChannelBars, IncomeExpenseChart, TopProductsDonut } from "./charts";
 import { useShift } from "./shift-context";
 import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, inputClass, Kpi, MoneyInput, Segmented, Textarea, useToast } from "./ui";
 
-type ChannelFilter = "all" | Channel;
+type ChannelFilter = "all" | Exclude<Channel, "whatsapp">;
 type Mode = "shift" | "range";
 
 export function ReporteView() {
@@ -78,16 +77,6 @@ export function ReporteView() {
   const t = report?.totals;
   const f = report?.filtered_sales;
 
-  async function copySummary() {
-    if (!report) return;
-    try {
-      await navigator.clipboard.writeText(reportToWhatsApp(report));
-      toast.show("Resumen copiado. Pégalo en WhatsApp.");
-    } catch {
-      toast.show("No se pudo copiar. Intenta de nuevo.");
-    }
-  }
-
   return (
     <div className="flex flex-col gap-4">
       {/* Barra de herramientas */}
@@ -130,7 +119,7 @@ export function ReporteView() {
               </label>
             </div>
           )}
-          <div className="sm:w-[22rem]">
+          <div className="sm:w-72">
             <Segmented<ChannelFilter>
               label="Filtrar por canal"
               value={channel}
@@ -138,7 +127,6 @@ export function ReporteView() {
               options={[
                 { value: "all", label: "Todos" },
                 { value: "counter", label: "Mostrador" },
-                { value: "whatsapp", label: "WhatsApp" },
                 { value: "app", label: "App" },
               ]}
             />
@@ -148,15 +136,12 @@ export function ReporteView() {
           <a
             href={`/api/reports/csv${qs ? `?${qs}` : ""}`}
             className={cx(
-              "inline-flex h-10 items-center rounded-xl border border-pos-slate/30 bg-pos-card px-4 text-sm font-medium hover:border-pos-header hover:bg-pos-bg",
+              "inline-flex h-10 items-center rounded-xl border border-pos-line bg-pos-soft px-4 text-sm font-medium hover:border-pos-header hover:bg-pos-bg",
               !report && "pointer-events-none opacity-50",
             )}
           >
             Exportar CSV
           </a>
-          <Button onClick={copySummary} disabled={!report}>
-            Copiar resumen para WhatsApp
-          </Button>
           <Button variant="dark" onClick={() => window.print()} disabled={!report}>
             Imprimir cierre
           </Button>
@@ -239,7 +224,7 @@ export function ReporteView() {
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
             <Card className="print-card">
               <CardTitle>{report.kind === "shift" ? "Cuadre general" : "Resumen del rango"}</CardTitle>
-              <dl className="divide-y divide-pos-slate/10 text-sm">
+              <dl className="divide-y divide-pos-line text-sm">
                 {[
                   ...(report.kind === "shift" ? [["Fondo inicial", report.totals.opening_cash_cents]] : []),
                   ["Ventas en efectivo", t.sales_cash_cents],
@@ -264,7 +249,7 @@ export function ReporteView() {
                 </div>
               </dl>
               {report.by_category.length > 0 && (
-                <div className="border-t border-pos-slate/15 px-5 py-4">
+                <div className="border-t border-pos-line px-5 py-4">
                   <p className="mb-2 text-xs font-semibold tracking-[0.08em] text-pos-slate uppercase">Gastos por categoría</p>
                   <ul className="flex flex-col gap-1.5 text-sm">
                     {report.by_category.map((g) => (
@@ -306,7 +291,7 @@ function RangeShifts({ report }: { report: RangeReport }) {
   return (
     <Card className="print-card">
       <CardTitle>Turnos del rango</CardTitle>
-      <ul className="divide-y divide-pos-slate/10 text-sm">
+      <ul className="divide-y divide-pos-line text-sm">
         {report.shifts.map((s) => (
           <li key={s.id} className="flex flex-col gap-1 px-5 py-3">
             <div className="flex justify-between gap-3">
@@ -322,7 +307,7 @@ function RangeShifts({ report }: { report: RangeReport }) {
           </li>
         ))}
       </ul>
-      {report.channel && <p className="border-t border-pos-slate/15 px-5 py-3 text-xs text-pos-slate">Ventas de todos los canales (sin filtro).</p>}
+      {report.channel && <p className="border-t border-pos-line px-5 py-3 text-xs text-pos-slate">Ventas de todos los canales (sin filtro).</p>}
     </Card>
   );
 }
@@ -361,7 +346,7 @@ function CloseShiftForm({ report, onClosed }: { report: ShiftReport; onClosed: (
       >
         <Field label="Cierra">{(id) => <Input id={id} value={closedBy} onChange={(e) => setClosedBy(e.target.value)} maxLength={100} />}</Field>
         <Field label="Efectivo real contado">{(id) => <MoneyInput id={id} value={counted} onChange={(e) => setCounted(e.target.value)} />}</Field>
-        <div className="grid grid-cols-2 gap-3 rounded-xl bg-pos-bg p-3 text-sm">
+        <div className="grid grid-cols-2 gap-3 rounded-xl bg-pos-soft p-3 text-sm">
           <div>
             <p className="text-xs text-pos-slate">Esperado en caja</p>
             <p className="font-semibold tabular-nums">{formatRD(expected)}</p>
@@ -407,7 +392,7 @@ function SavedClosing({ report }: { report: ShiftReport }) {
   return (
     <Card className="print-card">
       <CardTitle>Cierre guardado</CardTitle>
-      <dl className="divide-y divide-pos-slate/10 text-sm">
+      <dl className="divide-y divide-pos-line text-sm">
         {rows.map(([k, v]) => (
           <div key={k} className="flex justify-between gap-3 px-5 py-2.5">
             <dt className="text-pos-slate">{k}</dt>
@@ -419,7 +404,7 @@ function SavedClosing({ report }: { report: ShiftReport }) {
           <dd className="tabular-nums">{describeDifference(c.difference_cents)}</dd>
         </div>
       </dl>
-      {c.closing_note && <p className="border-t border-pos-slate/15 px-5 py-3 text-sm text-pos-slate">Nota: {c.closing_note}</p>}
+      {c.closing_note && <p className="border-t border-pos-line px-5 py-3 text-sm text-pos-slate">Nota: {c.closing_note}</p>}
     </Card>
   );
 }

@@ -2,12 +2,14 @@
 
 /* Paleta Ordina: base neutra + acentos. Los tonos -soft son fondos y los -ink, texto sobre ellos. */
 :root {
-  --pos-black: #000000;
+  --pos-black: #0F172A;
   --pos-header: #1E293B;
   --pos-slate: #3B495D;
   --pos-ice: #ADEEFC;
-  --pos-bg: #EBFBFF;
-  --pos-card: #FFFFFF;
+  --pos-bg: #EFECE6; /* piedra: lienzo */
+  --pos-card: #FAF8F5; /* hueso: tarjetas y paneles */
+  --pos-soft: #F5F2EC; /* crema: campos, productos, menú inactivo */
+  --pos-line: #E2DDD5; /* arena: bordes y divisores */
   --pos-blue: #0B63F6;
   --pos-blue-soft: #E1EDFF;
   --pos-blue-ink: #0A4DBF;
@@ -25,6 +27,16 @@
   --pos-rose-ink: #9F1239;
 }
 
+/* El 0 de JetBrains Mono siempre trae un punto (ninguna opción de la fuente lo quita):
+   este archivo solo tiene un 0 limpio, con el mismo ancho y grosor. */
+@font-face {
+  font-family: "Ordina Cero";
+  src: url("/ordina-cero.woff") format("woff");
+  font-weight: 100 800;
+  font-display: swap;
+  unicode-range: U+30;
+}
+
 @theme inline {
   --color-pos-ink: var(--pos-black);
   --color-pos-header: var(--pos-header);
@@ -32,6 +44,8 @@
   --color-pos-ice: var(--pos-ice);
   --color-pos-bg: var(--pos-bg);
   --color-pos-card: var(--pos-card);
+  --color-pos-soft: var(--pos-soft);
+  --color-pos-line: var(--pos-line);
   --color-pos-blue: var(--pos-blue);
   --color-pos-blue-soft: var(--pos-blue-soft);
   --color-pos-blue-ink: var(--pos-blue-ink);
@@ -48,7 +62,7 @@
   --color-pos-rose-soft: var(--pos-rose-soft);
   --color-pos-rose-ink: var(--pos-rose-ink);
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --font-mono: "Ordina Cero", var(--font-jetbrains), ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
 
 html,
@@ -64,8 +78,11 @@ body {
 
 /* Precios, totales y códigos: cada cifra ocupa el mismo ancho. Para frases con números, agregar font-sans. */
 @layer base {
+  .font-mono,
   .tabular-nums {
     font-family: var(--font-mono);
+    font-feature-settings: "zero" 0;
+    font-variant-numeric: tabular-nums;
     letter-spacing: -0.02em;
   }
 }

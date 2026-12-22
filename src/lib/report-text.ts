@@ -1,7 +1,7 @@
-// Textos del reporte: CSV y resumen para WhatsApp (se usan en servidor y navegador).
+// Texto del reporte en CSV.
 import { CHANNEL_LABEL, PAYMENT_SOURCE_LABEL } from "./labels";
-import { centsToPlain, describeDifference, formatRD } from "./money";
-import { formatBusinessDate, formatDateRange, formatHour } from "./time";
+import { centsToPlain } from "./money";
+import { formatHour } from "./time";
 import type { Report } from "./types";
 
 function csvCell(value: string | number): string {
@@ -77,42 +77,4 @@ export function reportToCsv(r: Report): string {
   lines.push(row("Hora", "Ventas RD$", "Gastos RD$"));
   for (const h of r.hourly) lines.push(row(formatHour(h.hour), centsToPlain(h.sales_cents), centsToPlain(h.expenses_cents)));
   return lines.join("\r\n") + "\r\n";
-}
-
-export function reportToWhatsApp(r: Report): string {
-  const t = r.totals;
-  const out: string[] = [];
-  if (r.kind === "shift") {
-    out.push(`*Sandra Empanadas · Cierre ${formatBusinessDate(r.shift.business_date)}*`);
-    out.push(`Turno de ${r.shift.opened_by} · ${r.shift.status === "open" ? "Abierto" : "Cerrado"}`);
-    out.push("");
-    out.push(`Fondo inicial: ${formatRD(r.totals.opening_cash_cents)}`);
-  } else {
-    out.push(`*Sandra Empanadas · Cierres ${formatDateRange(r.from, r.to)}*`);
-    out.push(`${r.shifts.length} ${r.shifts.length === 1 ? "turno" : "turnos"}${r.shifts.some((s) => s.status === "open") ? " (incluye el turno abierto)" : ""}`);
-    out.push("");
-  }
-  out.push(`Ventas totales: ${formatRD(t.sales_total_cents)} (${t.sales_count} ventas)`);
-  out.push(`  • Efectivo: ${formatRD(t.sales_cash_cents)}`);
-  out.push(`  • Transferencia: ${formatRD(t.sales_transfer_cents)}`);
-  for (const c of r.by_channel) out.push(`  • ${CHANNEL_LABEL[c.channel]}: ${formatRD(c.total_cents)}`);
-  out.push(`Gastos totales: ${formatRD(t.expenses_total_cents)}`);
-  out.push(`  • De caja: ${formatRD(t.expenses_cash_cents)}`);
-  out.push(`  • Por transferencia: ${formatRD(t.expenses_transfer_cents)}`);
-  if (r.kind === "shift") out.push(`Efectivo esperado en caja: ${formatRD(r.totals.expected_cash_cents)}`);
-  if (r.kind === "shift" && r.closing) {
-    out.push(`Efectivo contado: ${formatRD(r.closing.counted_cash_cents)}`);
-    out.push(`Cuadre: ${describeDifference(r.closing.difference_cents)}`);
-  }
-  out.push(`Balance neto ${r.kind === "shift" ? "del día" : "del rango"}: ${formatRD(t.net_balance_cents)}`);
-  if (r.top_products.length > 0) {
-    out.push("");
-    out.push("Más vendidos:");
-    for (const p of r.top_products.slice(0, 5)) out.push(`  • ${p.item_name}: ${p.units}`);
-  }
-  if (r.channel) {
-    out.push("");
-    out.push(`(Canal y productos filtrados: ${CHANNEL_LABEL[r.channel]})`);
-  }
-  return out.join("\n");
 }

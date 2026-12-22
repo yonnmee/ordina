@@ -14,7 +14,7 @@ export function SupportPill() {
   return (
     <div className="no-print fixed right-4 bottom-4 z-40 flex flex-col items-end gap-2 sm:right-6 sm:bottom-6">
       {open && (
-        <div id="soporte" className="w-72 rounded-2xl border border-pos-slate/25 bg-pos-card p-4 shadow-xl">
+        <div id="soporte" className="w-72 rounded-2xl border border-pos-line bg-pos-card p-4 shadow-xl">
           <p className="mb-2 text-sm font-semibold">Ayuda rápida</p>
           <ul className="flex flex-col gap-2">
             {TIPS.map(([t, d]) => (

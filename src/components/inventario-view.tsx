@@ -35,15 +35,6 @@ function qtyWithUnit(value: number, unit: string) {
   return `${formatQty(value)} ${unitLabel(unit)}`;
 }
 
-function LowPill() {
-  return (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-pos-header bg-pos-ice px-2 py-0.5 text-[11px] font-semibold text-pos-ink">
-      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-pos-header" />
-      Bajo
-    </span>
-  );
-}
-
 /** Barra discreta: existencia frente al doble del mínimo. */
 function StockBar({ item }: { item: InventoryItem }) {
   if (item.min_stock_qty <= 0) return null;
@@ -129,7 +120,7 @@ export function InventarioView() {
       </div>
 
       {low.length > 0 && (
-        <div role="status" className="flex items-start gap-3 rounded-2xl border border-pos-header/40 bg-pos-card px-4 py-3 text-sm">
+        <div role="status" className="flex items-start gap-3 rounded-2xl border border-pos-line bg-pos-card px-4 py-3 text-sm">
           <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-pos-ice ring-2 ring-pos-header" />
           <p className="text-pos-ink">
             <span className="font-semibold">Stock bajo:</span>{" "}
@@ -168,7 +159,7 @@ export function InventarioView() {
             <Empty>{items.length ? "Ningún insumo coincide con el filtro." : "Todavía no hay insumos. Crea el primero con + Nuevo insumo."}</Empty>
           ) : (
             <>
-            <ul className="divide-y divide-pos-slate/10 md:hidden">
+            <ul className="divide-y divide-pos-line md:hidden">
               {visible.map((i) => {
                 const inactive = i.status !== "active";
                 return (
@@ -177,8 +168,7 @@ export function InventarioView() {
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="font-semibold text-pos-ink">{i.name}</p>
-                          {isLow(i) && <LowPill />}
-                          {inactive && <span className="rounded-full border border-pos-slate/30 px-2 py-0.5 text-[11px]">Inactivo</span>}
+                          {inactive && <span className="rounded-full border border-pos-line px-2 py-0.5 text-[11px]">Inactivo</span>}
                         </div>
                         <p className="mt-0.5 text-xs text-pos-slate tabular-nums">
                           Mínimo {i.min_stock_qty > 0 ? qtyWithUnit(i.min_stock_qty, i.unit) : "—"}
@@ -215,7 +205,7 @@ export function InventarioView() {
                     <th className="px-5 py-2.5 text-right font-medium">Registrar</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-pos-slate/10">
+                <tbody className="divide-y divide-pos-line">
                   {visible.map((i) => {
                     const inactive = i.status !== "active";
                     return (
@@ -223,8 +213,7 @@ export function InventarioView() {
                         <td className="max-w-[240px] px-5 py-3">
                           <div className="flex items-center gap-2">
                             <p className="truncate font-semibold text-pos-ink">{i.name}</p>
-                            {isLow(i) && <LowPill />}
-                            {inactive && <span className="shrink-0 rounded-full border border-pos-slate/30 px-2 py-0.5 text-[11px]">Inactivo</span>}
+                            {inactive && <span className="shrink-0 rounded-full border border-pos-line px-2 py-0.5 text-[11px]">Inactivo</span>}
                           </div>
                           <StockBar item={i} />
                         </td>
@@ -261,7 +250,7 @@ export function InventarioView() {
           {movements.length === 0 ? (
             <Empty>{loading ? "Cargando…" : "Sin movimientos todavía."}</Empty>
           ) : (
-            <ul className="max-h-[560px] divide-y divide-pos-slate/10 overflow-y-auto">
+            <ul className="max-h-[560px] divide-y divide-pos-line overflow-y-auto">
               {movements.map((m) => (
                 <li key={m.id} className="flex items-start justify-between gap-3 px-5 py-3">
                   <div className="min-w-0">
@@ -387,7 +376,7 @@ function MovementDialog({
         <Field label="Nota (opcional)">
           {(id) => <Input id={id} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={255} placeholder={kind === "waste" ? "Ej.: se usó en producción, se dañó" : ""} />}
         </Field>
-        <div className="flex items-center justify-between rounded-xl bg-pos-bg px-4 py-3 text-sm">
+        <div className="flex items-center justify-between rounded-xl bg-pos-soft px-4 py-3 text-sm">
           <span className="text-pos-slate">Existencia</span>
           <span className="font-semibold tabular-nums">
             {qtyWithUnit(item.stock_qty, item.unit)}

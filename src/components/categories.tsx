@@ -141,7 +141,7 @@ export function CategoryManager({ kind, onChanged, version = 0 }: { kind: Catego
       {categories.length === 0 && !error ? (
         <Empty>Todavía no hay categorías.</Empty>
       ) : (
-        <ul className="divide-y divide-pos-slate/10">
+        <ul className="divide-y divide-pos-line">
           {categories.map((c) => (
             <li key={c.id} className={cx("flex flex-wrap items-center gap-2 px-5 py-2.5", !c.is_active && "text-pos-slate")}>
               <div className="min-w-32 flex-1">
@@ -161,7 +161,7 @@ export function CategoryManager({ kind, onChanged, version = 0 }: { kind: Catego
           ))}
         </ul>
       )}
-      <p className="border-t border-pos-slate/15 px-5 py-3 text-xs text-pos-slate">
+      <p className="border-t border-pos-line px-5 py-3 text-xs text-pos-slate">
         {kind === "product"
           ? "Al desactivar una categoría, sus productos dejan de salir en VENTA."
           : "Al desactivar una categoría, ya no se puede elegir en GASTOS. Los gastos guardados no cambian."}

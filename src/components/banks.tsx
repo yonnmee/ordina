@@ -76,7 +76,7 @@ export function BankPicker({
                 onClick={() => onChange(b.id)}
                 className={cx(
                   "h-10 rounded-xl border px-3 text-sm font-medium transition-colors",
-                  on ? "border-pos-header bg-pos-header text-white" : "border-pos-slate/30 bg-pos-card text-pos-ink hover:border-pos-header",
+                  on ? "border-pos-header bg-pos-header text-white" : "border-pos-line bg-pos-soft text-pos-ink hover:border-pos-header",
                 )}
               >
                 {b.bank_name}
@@ -112,7 +112,7 @@ export function BankManager() {
       ) : loading ? (
         <Empty>Cargando…</Empty>
       ) : (
-        <ul className="divide-y divide-pos-slate/10">
+        <ul className="divide-y divide-pos-line">
           {banks.map((b) => (
             <li key={b.id} className="flex items-center gap-3 px-5 py-3">
               <div className="min-w-0 flex-1">

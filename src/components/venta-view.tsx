@@ -199,7 +199,7 @@ export function VentaView() {
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_380px]">
         {/* Productos */}
         <Card className="flex min-w-0 flex-col">
-          <div className="flex flex-col gap-3 border-b border-pos-slate/15 p-4 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-3 border-b border-pos-line p-4 sm:flex-row sm:items-center">
             <div className="relative flex-1">
               <svg viewBox="0 0 24 24" className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-pos-slate" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
                 <circle cx="11" cy="11" r="7" />
@@ -262,8 +262,8 @@ export function VentaView() {
                         type="button"
                         onClick={() => addItem(item)}
                         className={cx(
-                          "relative flex min-h-24 flex-col justify-between rounded-2xl border bg-pos-card p-3.5 text-left transition-colors hover:border-pos-header",
-                          inCart ? "border-pos-header" : "border-pos-slate/25",
+                          "relative flex min-h-24 flex-col justify-between rounded-2xl border bg-pos-soft p-3.5 text-left transition-colors hover:border-pos-header",
+                          inCart ? "border-pos-header" : "border-pos-line",
                         )}
                       >
                         <span>
@@ -313,7 +313,7 @@ export function VentaView() {
               )}
             </Field>
 
-            <div className="flex flex-col divide-y divide-pos-slate/15 rounded-xl border border-pos-slate/20">
+            <div className="flex flex-col divide-y divide-pos-line rounded-xl border border-pos-line">
               {lines.length === 0 ? (
                 <p className="px-3 py-6 text-center text-sm text-pos-slate">Toca un producto para agregarlo.</p>
               ) : (
@@ -427,7 +427,7 @@ export function VentaView() {
               </Field>
             )}
 
-            <div className="flex flex-col gap-1 border-t border-pos-slate/15 pt-4">
+            <div className="flex flex-col gap-1 border-t border-pos-line pt-4">
               {discount > 0 && (
                 <>
                   <div className="flex items-baseline justify-between text-sm">
@@ -475,7 +475,7 @@ export function VentaView() {
                   <th className="px-5 py-2.5" />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-pos-slate/10">
+              <tbody className="divide-y divide-pos-line">
                 {sales.map((s) => (
                   <tr key={s.id} className={s.status === "voided" ? "text-pos-slate" : ""}>
                     <td className="px-5 py-3 whitespace-nowrap tabular-nums">{formatTime(s.created_at)}</td>
