@@ -28,7 +28,8 @@ export async function POST(request: Request) {
   try {
     const body = await readJson(request);
     const channel = body.channel;
-    if (channel !== "counter" && channel !== "whatsapp") throw new HttpError(400, "Elige el canal del pedido.");
+    // Los pedidos creados aquí son de mostrador; los de la app entran por /api/integrations/app-orders.
+    if (channel !== "counter") throw new HttpError(400, "El origen del pedido no es válido. Recarga la página.");
     const customerName = text(body.customer_name, "el nombre del cliente", { max: 120 })!;
     const phone = text(body.customer_phone, "el teléfono", { max: 30, required: false });
     if (phone && !/^[0-9+\-\s().]{7,30}$/.test(phone)) throw new HttpError(400, "El teléfono no es válido.");

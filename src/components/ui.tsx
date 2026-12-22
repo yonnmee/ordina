@@ -8,7 +8,7 @@ export function cx(...classes: (string | false | null | undefined)[]) {
 
 export function Card({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cx("rounded-2xl border border-pos-slate/25 bg-pos-card", className)} {...rest}>
+    <div className={cx("rounded-2xl border border-pos-slate/20 bg-pos-card shadow-sm shadow-pos-blue/5", className)} {...rest}>
       {children}
     </div>
   );
@@ -36,9 +36,9 @@ export function Button({ variant = "outline", size = "md", className, ...rest }:
         size === "sm" && "h-8 px-3 text-xs",
         size === "md" && "h-10 px-4 text-sm",
         size === "lg" && "h-12 px-5 text-base",
-        variant === "primary" && "border border-pos-header bg-pos-ice font-semibold text-pos-ink hover:bg-pos-ice/80",
+        variant === "primary" && "bg-linear-to-r from-[#0A78D1] to-pos-blue font-semibold text-white shadow-sm shadow-pos-blue/30 hover:brightness-110",
         variant === "dark" && "bg-pos-header text-white hover:bg-pos-slate",
-        variant === "outline" && "border border-pos-slate/30 bg-pos-card text-pos-ink hover:border-pos-header hover:bg-pos-bg",
+        variant === "outline" && "border border-pos-slate/30 bg-pos-card text-pos-ink hover:border-pos-blue hover:bg-pos-bg",
         variant === "ghost" && "text-pos-slate hover:bg-pos-bg hover:text-pos-ink",
         className,
       )}
@@ -61,7 +61,7 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
 }
 
 export const inputClass =
-  "h-10 w-full rounded-xl border border-pos-slate/30 bg-pos-card px-3 text-sm text-pos-ink placeholder:text-pos-slate/60 focus:border-pos-header focus:outline-none focus:ring-2 focus:ring-pos-ice";
+  "h-10 w-full rounded-xl border border-pos-slate/30 bg-pos-card px-3 text-sm text-pos-ink placeholder:text-pos-slate/60 focus:border-pos-cyan focus:outline-none focus:ring-2 focus:ring-pos-ice";
 
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(inputClass, props.className)} />;
@@ -154,7 +154,7 @@ export function QtyInput({
         }}
         className={cx(
           size === "sm" ? "h-8 w-12" : "h-9 w-14",
-          "rounded-lg border border-pos-slate/30 bg-pos-card text-center text-sm font-semibold text-pos-ink tabular-nums focus:border-pos-header focus:ring-2 focus:ring-pos-ice focus:outline-none",
+          "rounded-lg border border-pos-slate/30 bg-pos-card text-center text-sm font-semibold text-pos-ink tabular-nums focus:border-pos-cyan focus:ring-2 focus:ring-pos-ice focus:outline-none",
         )}
       />
       <button
@@ -209,10 +209,27 @@ export function Segmented<T extends string>({
   );
 }
 
-export function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
+export type KpiTone = "blue" | "cyan" | "green" | "amber" | "rose";
+const KPI_TONE: Record<KpiTone, { card: string; icon: string }> = {
+  blue: { card: "border-l-4 border-l-pos-blue", icon: "bg-pos-blue-soft text-pos-blue" },
+  cyan: { card: "border-l-4 border-l-pos-cyan", icon: "bg-pos-cyan-soft text-pos-cyan-ink" },
+  green: { card: "border-l-4 border-l-pos-green", icon: "bg-pos-green-soft text-pos-green-ink" },
+  amber: { card: "border-l-4 border-l-pos-amber", icon: "bg-pos-amber-soft text-pos-amber-ink" },
+  rose: { card: "border-l-4 border-l-pos-rose", icon: "bg-pos-rose-soft text-pos-rose" },
+};
+
+/** `icon` es el trazo (path) de un icono de 24×24. */
+export function Kpi({ label, value, sub, tone, icon }: { label: string; value: string; sub?: string; tone?: KpiTone; icon?: string }) {
   return (
-    <Card className="print-card px-5 py-4">
-      <p className="text-xs font-medium text-pos-slate">{label}</p>
+    <Card className={cx("print-card relative px-5 py-4", tone && KPI_TONE[tone].card)}>
+      {tone && icon && (
+        <span aria-hidden className={cx("absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-full", KPI_TONE[tone].icon)}>
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d={icon} />
+          </svg>
+        </span>
+      )}
+      <p className={cx("text-xs font-medium text-pos-slate", icon && "pr-10")}>{label}</p>
       <p className="mt-1.5 text-2xl font-semibold tracking-tight text-pos-ink tabular-nums">{value}</p>
       {sub && <p className="mt-1 text-xs text-pos-slate">{sub}</p>}
     </Card>
@@ -238,7 +255,7 @@ export function Alert({ children, tone = "info" }: { children: ReactNode; tone?:
       role={tone === "error" ? "alert" : "status"}
       className={cx(
         "rounded-xl px-3 py-2 text-sm",
-        tone === "error" ? "border border-pos-ink bg-pos-card font-medium text-pos-ink" : "bg-pos-bg text-pos-slate",
+        tone === "error" ? "border border-pos-rose/40 bg-pos-rose-soft font-medium text-pos-rose-ink" : "bg-pos-bg text-pos-slate",
       )}
     >
       {tone === "error" && <span aria-hidden>⚠ </span>}

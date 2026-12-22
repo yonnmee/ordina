@@ -1,13 +1,28 @@
 @import "tailwindcss";
 
-/* Paleta Ordina (única permitida) */
+/* Paleta Ordina: base neutra + acentos. Los tonos -soft son fondos y los -ink, texto sobre ellos. */
 :root {
   --pos-black: #000000;
-  --pos-header: #323E4F;
+  --pos-header: #1E293B;
   --pos-slate: #3B495D;
   --pos-ice: #ADEEFC;
   --pos-bg: #EBFBFF;
   --pos-card: #FFFFFF;
+  --pos-blue: #0B63F6;
+  --pos-blue-soft: #E1EDFF;
+  --pos-blue-ink: #0A4DBF;
+  --pos-cyan: #0AB4D6;
+  --pos-cyan-soft: #DDF7FC;
+  --pos-cyan-ink: #0B6B80;
+  --pos-green: #12B07C;
+  --pos-green-soft: #DCF8EA;
+  --pos-green-ink: #14653F;
+  --pos-amber: #F59E0B;
+  --pos-amber-soft: #FEF1C7;
+  --pos-amber-ink: #8A4208;
+  --pos-rose: #E11D48;
+  --pos-rose-soft: #FFE4E8;
+  --pos-rose-ink: #9F1239;
 }
 
 @theme inline {
@@ -17,7 +32,23 @@
   --color-pos-ice: var(--pos-ice);
   --color-pos-bg: var(--pos-bg);
   --color-pos-card: var(--pos-card);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-pos-blue: var(--pos-blue);
+  --color-pos-blue-soft: var(--pos-blue-soft);
+  --color-pos-blue-ink: var(--pos-blue-ink);
+  --color-pos-cyan: var(--pos-cyan);
+  --color-pos-cyan-soft: var(--pos-cyan-soft);
+  --color-pos-cyan-ink: var(--pos-cyan-ink);
+  --color-pos-green: var(--pos-green);
+  --color-pos-green-soft: var(--pos-green-soft);
+  --color-pos-green-ink: var(--pos-green-ink);
+  --color-pos-amber: var(--pos-amber);
+  --color-pos-amber-soft: var(--pos-amber-soft);
+  --color-pos-amber-ink: var(--pos-amber-ink);
+  --color-pos-rose: var(--pos-rose);
+  --color-pos-rose-soft: var(--pos-rose-soft);
+  --color-pos-rose-ink: var(--pos-rose-ink);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
 
 html,
@@ -31,9 +62,17 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Precios, totales y códigos: cada cifra ocupa el mismo ancho. Para frases con números, agregar font-sans. */
+@layer base {
+  .tabular-nums {
+    font-family: var(--font-mono);
+    letter-spacing: -0.02em;
+  }
+}
+
 /* Foco visible y consistente */
 :focus-visible {
-  outline: 2px solid var(--pos-header);
+  outline: 2px solid var(--pos-blue);
   outline-offset: 2px;
 }
 
@@ -60,6 +99,8 @@ input[type="number"]::-webkit-outer-spin-button {
   }
   .print-card {
     break-inside: avoid;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
     box-shadow: none !important;
   }
   main {

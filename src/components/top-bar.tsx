@@ -36,7 +36,7 @@ export function TopBar() {
             aria-hidden
             className={
               shift
-                ? "h-2 w-2 rounded-full bg-pos-ice"
+                ? "h-2 w-2 rounded-full bg-pos-green"
                 : "h-2 w-2 rounded-full border border-white/70 bg-transparent"
             }
           />

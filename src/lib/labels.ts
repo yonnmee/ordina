@@ -1,8 +1,5 @@
 export const CHANNELS = ["counter", "whatsapp", "app"] as const;
 export type Channel = (typeof CHANNELS)[number];
-/** Canales que se eligen a mano en VENTA y en "+ Nuevo pedido". 'app' solo llega desde la app web. */
-export const MANUAL_CHANNELS = ["counter", "whatsapp"] as const;
-export type ManualChannel = (typeof MANUAL_CHANNELS)[number];
 export const CHANNEL_LABEL: Record<Channel, string> = {
   counter: "Mostrador",
   whatsapp: "WhatsApp",

@@ -123,9 +123,9 @@ export function InventarioView() {
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Kpi label="Insumos activos" value={String(activeItems.length)} />
-        <Kpi label="En o bajo el mínimo" value={String(low.length)} sub={low.length ? "Conviene reponer" : "Todo en orden"} />
-        <Kpi label="Sin existencias" value={String(empty.length)} />
+        <Kpi tone="blue" label="Insumos activos" value={String(activeItems.length)} />
+        <Kpi tone="amber" label="En o bajo el mínimo" value={String(low.length)} sub={low.length ? "Conviene reponer" : "Todo en orden"} />
+        <Kpi tone="rose" label="Sin existencias" value={String(empty.length)} />
       </div>
 
       {low.length > 0 && (

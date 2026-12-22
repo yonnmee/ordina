@@ -1,15 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { CHANNEL_LABEL, CHANNELS } from "@/lib/labels";
 import { formatRD } from "@/lib/money";
 import { datesInRange, formatBusinessDate, formatHour, formatShortDate } from "@/lib/time";
 import type { Report } from "@/lib/types";
 
-const INK = "#000000";
-const HEADER = "#323E4F";
-const SLATE = "#3B495D";
-const ICE = "#ADEEFC";
+// Variables de globals.css: los gráficos siguen la paleta.
+const INK = "var(--pos-black)";
+const SLATE = "var(--pos-slate)";
+const BLUE = "var(--pos-blue)";
+const CYAN = "var(--pos-cyan)";
+const GREEN = "var(--pos-green)";
+const AMBER = "var(--pos-amber)";
+const ROSE = "var(--pos-rose)";
 
 function compactRD(cents: number): string {
   const rd = cents / 100;
@@ -81,20 +85,21 @@ export function IncomeExpenseChart({ report }: { report: Report }) {
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * max);
   const labelEvery = Math.max(1, Math.ceil(series.length / Math.max(2, Math.floor(iw / 48))));
   const empty = report.hourly.length === 0;
+  const fillId = useId();
 
   return (
     <div ref={box}>
       <div className="mb-2 flex flex-wrap items-center gap-4 text-xs text-pos-slate">
         <span className="flex items-center gap-1.5">
           <svg width="22" height="10" aria-hidden>
-            <rect x="0" y="2" width="22" height="6" fill={ICE} />
-            <line x1="0" y1="2" x2="22" y2="2" stroke={HEADER} strokeWidth="2.5" />
+            <rect x="0" y="2" width="22" height="6" fill={BLUE} fillOpacity="0.2" />
+            <line x1="0" y1="2" x2="22" y2="2" stroke={BLUE} strokeWidth="2.5" />
           </svg>
           Ingresos (ventas pagadas)
         </span>
         <span className="flex items-center gap-1.5">
           <svg width="22" height="10" aria-hidden>
-            <line x1="0" y1="5" x2="22" y2="5" stroke={SLATE} strokeWidth="2" strokeDasharray="5 3" />
+            <line x1="0" y1="5" x2="22" y2="5" stroke={ROSE} strokeWidth="2" strokeDasharray="5 3" />
           </svg>
           Gastos activos
         </span>
@@ -102,7 +107,7 @@ export function IncomeExpenseChart({ report }: { report: Report }) {
       <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block" role="img" aria-label={`Ingresos y gastos por ${byDay ? "día" : "hora"}`}>
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke={SLATE} strokeOpacity="0.15" />
+            <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke={SLATE} strokeOpacity="0.18" strokeDasharray={t === 0 ? undefined : "4 4"} />
             <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill={SLATE} className="tabular-nums">
               {compactRD(t)}
             </text>
@@ -117,12 +122,18 @@ export function IncomeExpenseChart({ report }: { report: Report }) {
         )}
         {!empty && (
           <>
-            <path d={area} fill={ICE} fillOpacity="0.55" />
-            <path d={path("sales")} fill="none" stroke={HEADER} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-            <path d={path("expenses")} fill="none" stroke={SLATE} strokeWidth="2" strokeDasharray="6 4" strokeLinejoin="round" />
+            <defs>
+              <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor={BLUE} stopOpacity="0.38" />
+                <stop offset="1" stopColor={BLUE} stopOpacity="0.03" />
+              </linearGradient>
+            </defs>
+            <path d={area} fill={`url(#${fillId})`} />
+            <path d={path("sales")} fill="none" stroke={BLUE} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+            <path d={path("expenses")} fill="none" stroke={ROSE} strokeWidth="2" strokeDasharray="6 4" strokeLinejoin="round" />
             {series.map((s, i) =>
               s.sales > 0 ? (
-                <circle key={s.key} cx={x(i)} cy={y(s.sales)} r="3.5" fill="#fff" stroke={HEADER} strokeWidth="2">
+                <circle key={s.key} cx={x(i)} cy={y(s.sales)} r="3.5" fill="#fff" stroke={BLUE} strokeWidth="2">
                   <title>{`${s.title}: ventas ${formatRD(s.sales)}, gastos ${formatRD(s.expenses)}`}</title>
                 </circle>
               ) : null,
@@ -149,10 +160,10 @@ export function ChannelBars({ byChannel, channel }: { byChannel: Report["by_chan
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap gap-4 text-xs text-pos-slate">
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-sm" style={{ background: HEADER }} /> Efectivo
+          <span className="h-3 w-3 rounded-full" style={{ background: BLUE }} /> Efectivo
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-sm border" style={{ background: ICE, borderColor: SLATE }} /> Transferencia
+          <span className="h-3 w-3 rounded-full" style={{ background: CYAN }} /> Transferencia
         </span>
       </div>
       {rows.map((r) => (
@@ -163,19 +174,19 @@ export function ChannelBars({ byChannel, channel }: { byChannel: Report["by_chan
             </span>
             <span className="text-sm font-semibold tabular-nums">{formatRD(r.total_cents)}</span>
           </div>
-          <div className="flex h-7 w-full overflow-hidden rounded-lg bg-pos-bg">
+          <div className="flex h-7 w-full gap-0.5 overflow-hidden rounded-lg bg-pos-bg">
             {r.cash_cents > 0 && (
-              <div style={{ width: `${(r.cash_cents / max) * 100}%`, background: HEADER }} title={`Efectivo ${formatRD(r.cash_cents)}`} />
+              <div style={{ width: `${(r.cash_cents / max) * 100}%`, background: BLUE }} title={`Efectivo ${formatRD(r.cash_cents)}`} />
             )}
             {r.transfer_cents > 0 && (
               <div
-                style={{ width: `${(r.transfer_cents / max) * 100}%`, background: ICE, border: `1px solid ${SLATE}` }}
+                style={{ width: `${(r.transfer_cents / max) * 100}%`, background: CYAN }}
                 className="rounded-r-lg"
                 title={`Transferencia ${formatRD(r.transfer_cents)}`}
               />
             )}
           </div>
-          <div className="mt-1 flex justify-between text-xs text-pos-slate tabular-nums">
+          <div className="mt-1 flex justify-between font-sans text-xs text-pos-slate tabular-nums">
             <span>Efectivo {formatRD(r.cash_cents)}</span>
             <span>Transferencia {formatRD(r.transfer_cents)}</span>
           </div>
@@ -185,9 +196,9 @@ export function ChannelBars({ byChannel, channel }: { byChannel: Report["by_chan
   );
 }
 
-/** PRODUCTOS MÁS VENDIDOS: top 3 + Otros (solo hay 4 colores). */
+/** PRODUCTOS MÁS VENDIDOS: top 3 + Otros. */
 export function TopProductsDonut({ products }: { products: Report["top_products"] }) {
-  const colors = [INK, HEADER, SLATE, ICE];
+  const colors = [BLUE, CYAN, GREEN, AMBER];
   const top = products.slice(0, 3).map((p) => ({ label: p.item_name, units: p.units }));
   const rest = products.slice(3).reduce((s, p) => s + p.units, 0);
   if (rest > 0) top.push({ label: "Otros", units: rest });
@@ -201,9 +212,10 @@ export function TopProductsDonut({ products }: { products: Report["top_products"
   return (
     <div className="flex flex-col items-center gap-5 sm:flex-row">
       <svg viewBox="0 0 140 140" className="h-40 w-40 shrink-0" role="img" aria-label="Productos más vendidos">
-        <circle cx="70" cy="70" r={R} fill="none" stroke="#EBFBFF" strokeWidth="22" />
+        <circle cx="70" cy="70" r={R} fill="none" stroke="var(--pos-bg)" strokeWidth="22" />
         {top.map((p, i) => {
           const len = (p.units / total) * C;
+          const gap = top.length > 1 ? Math.min(1.5, len / 2) : 0; // separación blanca entre segmentos
           const seg = (
             <circle
               key={p.label}
@@ -213,7 +225,7 @@ export function TopProductsDonut({ products }: { products: Report["top_products"
               fill="none"
               stroke={colors[i]}
               strokeWidth="22"
-              strokeDasharray={`${len} ${C - len}`}
+              strokeDasharray={`${len - gap} ${C - len + gap}`}
               strokeDashoffset={-offset}
               transform="rotate(-90 70 70)"
             >
@@ -223,10 +235,7 @@ export function TopProductsDonut({ products }: { products: Report["top_products"
           offset += len;
           return seg;
         })}
-        {/* borde fino para que el segmento claro se vea sobre blanco */}
-        <circle cx="70" cy="70" r={R + 11} fill="none" stroke={SLATE} strokeOpacity="0.25" />
-        <circle cx="70" cy="70" r={R - 11} fill="none" stroke={SLATE} strokeOpacity="0.25" />
-        <text x="70" y="68" textAnchor="middle" fontSize="20" fontWeight="600" fill={INK}>
+        <text x="70" y="68" textAnchor="middle" fontSize="20" fontWeight="600" fill={INK} className="tabular-nums">
           {total}
         </text>
         <text x="70" y="85" textAnchor="middle" fontSize="10" fill={SLATE}>
@@ -236,7 +245,7 @@ export function TopProductsDonut({ products }: { products: Report["top_products"
       <ul className="flex w-full min-w-0 flex-1 flex-col gap-2">
         {top.map((p, i) => (
           <li key={p.label} className="flex items-center gap-2 text-sm">
-            <span className="h-3 w-3 shrink-0 rounded-sm border" style={{ background: colors[i], borderColor: SLATE }} />
+            <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: colors[i] }} />
             <span className="min-w-0 flex-1 truncate">{p.label}</span>
             <span className="font-semibold tabular-nums">{p.units}</span>
             <span className="w-10 text-right text-xs text-pos-slate tabular-nums">{Math.round((p.units / total) * 100)}%</span>

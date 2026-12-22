@@ -198,18 +198,20 @@ export function ReporteView() {
           </div>
 
           <div className={cx("grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4", loading && "opacity-60")}>
-            <Kpi label="Ventas totales" value={formatRD(f.total_cents)} sub={`${f.count} ${f.count === 1 ? "venta pagada" : "ventas pagadas"}`} />
-            <Kpi label="Gastos totales" value={formatRD(t.expenses_total_cents)} sub={`Caja ${formatRD(t.expenses_cash_cents)}`} />
+            <Kpi tone="blue" icon="M4 17l6-6 4 4 6-8M15 7h5v5" label="Ventas totales" value={formatRD(f.total_cents)} sub={`${f.count} ${f.count === 1 ? "venta pagada" : "ventas pagadas"}`} />
+            <Kpi tone="rose" icon="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" label="Gastos totales" value={formatRD(t.expenses_total_cents)} sub={`Caja ${formatRD(t.expenses_cash_cents)}`} />
             {report.kind === "shift" ? (
               <Kpi
+                tone="green"
+                icon="M3 7h18v10H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM6 10v4M18 10v4"
                 label="Efectivo esperado en caja"
                 value={formatRD(report.totals.expected_cash_cents)}
                 sub={report.channel ? "Todo el turno (sin filtro de canal)" : `Fondo inicial ${formatRD(report.totals.opening_cash_cents)}`}
               />
             ) : (
-              <Kpi label="Ventas en efectivo" value={formatRD(f.cash_cents)} />
+              <Kpi tone="green" icon="M3 7h18v10H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM6 10v4M18 10v4" label="Ventas en efectivo" value={formatRD(f.cash_cents)} />
             )}
-            <Kpi label="Ventas por transferencia" value={formatRD(f.transfer_cents)} />
+            <Kpi tone="cyan" icon="M4 9h15l-4-4M20 15H5l4 4" label="Ventas por transferencia" value={formatRD(f.transfer_cents)} />
           </div>
 
           <Card className="print-card">
@@ -313,7 +315,7 @@ function RangeShifts({ report }: { report: RangeReport }) {
               </span>
               <span className="shrink-0 font-semibold tabular-nums">{formatRD(s.totals.sales_total_cents)}</span>
             </div>
-            <div className="flex flex-wrap justify-between gap-x-3 text-xs text-pos-slate tabular-nums">
+            <div className="flex flex-wrap justify-between gap-x-3 font-sans text-xs text-pos-slate tabular-nums">
               <span>Gastos {formatRD(s.totals.expenses_total_cents)}</span>
               <span>{s.closing ? `Caja: ${describeDifference(s.closing.difference_cents)}` : s.status === "open" ? "Turno abierto" : "Sin datos de cierre"}</span>
             </div>

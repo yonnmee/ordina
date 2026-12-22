@@ -1,5 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+
+const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", display: "swap" });
+const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Ordina · Sandra Empanadas",
@@ -8,12 +12,12 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#323E4F",
+  themeColor: "#1E293B",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es-DO">
+    <html lang="es-DO" className={`${jakarta.variable} ${jetbrains.variable}`}>
       <body className="min-h-dvh bg-pos-bg text-pos-ink">{children}</body>
     </html>
   );

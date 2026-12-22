@@ -125,9 +125,9 @@ export function GastosView() {
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Kpi label="Total gastos del turno" value={formatRD(kpiTotal)} sub={`${active.length} ${active.length === 1 ? "gasto activo" : "gastos activos"}`} />
-            <Kpi label="Desde caja" value={formatRD(kpiCash)} />
-            <Kpi label="Por transferencia" value={formatRD(kpiTransfer)} />
+            <Kpi tone="rose" label="Total gastos del turno" value={formatRD(kpiTotal)} sub={`${active.length} ${active.length === 1 ? "gasto activo" : "gastos activos"}`} />
+            <Kpi tone="green" label="Desde caja" value={formatRD(kpiCash)} />
+            <Kpi tone="cyan" label="Por transferencia" value={formatRD(kpiTransfer)} />
           </div>
 
           <Card className="min-w-0">
