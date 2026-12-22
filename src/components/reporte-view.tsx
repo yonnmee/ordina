@@ -136,7 +136,7 @@ export function ReporteView() {
           <a
             href={`/api/reports/csv${qs ? `?${qs}` : ""}`}
             className={cx(
-              "inline-flex h-10 items-center rounded-xl border border-pos-line bg-pos-soft px-4 text-sm font-medium hover:border-pos-header hover:bg-pos-bg",
+              "inline-flex h-10 items-center rounded-xl border border-pos-line-inner bg-pos-soft px-4 text-sm font-medium hover:border-pos-blue hover:bg-pos-bg shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
               !report && "pointer-events-none opacity-50",
             )}
           >

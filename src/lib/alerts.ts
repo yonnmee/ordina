@@ -51,9 +51,9 @@ export async function sendClosingAlert(closing: ShiftClosing, businessDate: stri
     const html = `<div style="font-family:system-ui,sans-serif;color:#000">
 <h2 style="margin:0 0 12px">Cierre con descuadre: ${kind.toLowerCase()} de ${escapeHtml(amount)}</h2>
 <table cellpadding="6" style="border-collapse:collapse">${rows
-      .map(([k, v]) => `<tr><td style="color:#3B495D">${escapeHtml(k)}</td><td><b>${escapeHtml(v)}</b></td></tr>`)
+      .map(([k, v]) => `<tr><td style="color:#64748B">${escapeHtml(k)}</td><td><b>${escapeHtml(v)}</b></td></tr>`)
       .join("")}</table>
-<p style="color:#3B495D;font-size:12px">Aviso automático de Ordina · Sandra Empanadas. Se envía cuando el descuadre pasa de RD$ 100.00.</p>
+<p style="color:#64748B;font-size:12px">Aviso automático de Ordina · Sandra Empanadas. Se envía cuando el descuadre pasa de RD$ 100.00.</p>
 </div>`;
     const textBody = rows.map(([k, v]) => `${k}: ${v}`).join("\n");
 

@@ -76,7 +76,7 @@ export function BankPicker({
                 onClick={() => onChange(b.id)}
                 className={cx(
                   "h-10 rounded-xl border px-3 text-sm font-medium transition-colors",
-                  on ? "border-pos-header bg-pos-header text-white" : "border-pos-line bg-pos-soft text-pos-ink hover:border-pos-header",
+                  on ? "border-pos-header bg-pos-header text-white" : "border-pos-line-inner bg-pos-soft text-pos-ink hover:border-pos-blue",
                 )}
               >
                 {b.bank_name}

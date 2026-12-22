@@ -126,7 +126,7 @@ function CellSelect<T extends string>({
           tone === "amber" && "border-pos-amber/50 bg-pos-amber-soft text-pos-amber-ink hover:border-pos-amber",
           tone === "green" && "border-pos-green/50 bg-pos-green-soft text-pos-green-ink hover:border-pos-green",
           tone === "rose" && "border-pos-rose/30 bg-pos-rose-soft text-pos-rose-ink hover:border-pos-rose",
-          tone === "neutral" && "border-pos-line bg-pos-soft text-pos-ink hover:border-pos-blue",
+          tone === "neutral" && "border-pos-line-inner bg-pos-soft text-pos-ink hover:border-pos-blue",
         )}
       >
         {placeholder !== undefined && value === "" && (
@@ -297,7 +297,7 @@ export function PedidosView() {
               onClick={() => setStatus(f.value)}
               className={cx(
                 "inline-flex h-8 items-center gap-2 rounded-full border px-3.5 text-xs font-medium transition-colors",
-                on ? "border-pos-blue bg-pos-blue text-white" : "border-pos-line bg-pos-soft text-pos-ink hover:border-pos-blue",
+                on ? "border-pos-blue bg-pos-blue text-white" : "border-pos-line-inner bg-pos-soft text-pos-ink hover:border-pos-blue",
               )}
             >
               {f.label}
@@ -359,7 +359,7 @@ export function PedidosView() {
                 <col />
               </colgroup>
               <thead>
-                <tr className="border-b border-pos-line bg-pos-soft text-left text-xs whitespace-nowrap text-pos-slate">
+                <tr className="border-b border-pos-line-inner bg-pos-soft text-left text-xs whitespace-nowrap text-pos-slate">
                   {COLUMNS.map((c) => (
                     <th key={c.key} scope="col" className={cx("relative px-2 py-2.5 font-medium first:pl-3", c.align === "right" && "text-right")}>
                       <span className="block truncate">{c.label}</span>

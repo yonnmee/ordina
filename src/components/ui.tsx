@@ -8,7 +8,7 @@ export function cx(...classes: (string | false | null | undefined)[]) {
 
 export function Card({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cx("rounded-2xl border border-pos-line bg-pos-card shadow-sm shadow-pos-ink/5", className)} {...rest}>
+    <div className={cx("rounded-2xl border border-pos-line bg-pos-card shadow-[0_1px_3px_rgba(15,23,42,0.03)]", className)} {...rest}>
       {children}
     </div>
   );
@@ -38,7 +38,7 @@ export function Button({ variant = "outline", size = "md", className, ...rest }:
         size === "lg" && "h-12 px-5 text-base",
         variant === "primary" && "bg-linear-to-r from-[#0A78D1] to-pos-blue font-semibold text-white shadow-sm shadow-pos-blue/30 hover:brightness-110",
         variant === "dark" && "bg-pos-header text-white hover:bg-pos-slate",
-        variant === "outline" && "border border-pos-line bg-pos-soft text-pos-ink hover:border-pos-blue hover:bg-pos-bg",
+        variant === "outline" && "border border-pos-line-inner bg-pos-soft text-pos-ink hover:border-pos-blue hover:bg-pos-bg",
         variant === "ghost" && "text-pos-slate hover:bg-pos-bg hover:text-pos-ink",
         className,
       )}
@@ -61,7 +61,7 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
 }
 
 export const inputClass =
-  "h-10 w-full rounded-xl border border-pos-line bg-pos-soft px-3 text-sm text-pos-ink placeholder:text-pos-slate/75 focus:border-pos-cyan focus:outline-none focus:ring-2 focus:ring-pos-ice";
+  "h-10 w-full rounded-xl border border-pos-line-inner bg-pos-soft px-3 text-sm text-pos-ink placeholder:text-pos-slate/75 focus:border-pos-blue focus:outline-none focus:ring-2 focus:ring-pos-blue/20 shadow-[0_1px_2px_rgba(15,23,42,0.04)]";
 
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(inputClass, props.className)} />;
@@ -128,7 +128,7 @@ export function QtyInput({
         aria-label={`Restar uno: ${label}`}
         disabled={value <= min}
         onClick={() => onChange(clamp(value - 1))}
-        className={cx(box, "shrink-0 rounded-lg border border-pos-line text-base leading-none text-pos-ink transition-colors hover:border-pos-header disabled:opacity-40")}
+        className={cx(box, "shrink-0 rounded-lg border border-pos-line text-base leading-none text-pos-ink transition-colors hover:border-pos-blue disabled:opacity-40")}
       >
         −
       </button>
@@ -154,7 +154,7 @@ export function QtyInput({
         }}
         className={cx(
           size === "sm" ? "h-8 w-12" : "h-9 w-14",
-          "rounded-lg border border-pos-line bg-pos-soft text-center text-sm font-semibold text-pos-ink tabular-nums focus:border-pos-cyan focus:ring-2 focus:ring-pos-ice focus:outline-none",
+          "rounded-lg border border-pos-line-inner bg-pos-soft text-center text-sm font-semibold text-pos-ink tabular-nums focus:border-pos-blue focus:ring-2 focus:ring-pos-blue/20 focus:outline-none shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
         )}
       />
       <button
@@ -185,7 +185,7 @@ export function Segmented<T extends string>({
   size?: "sm" | "md";
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex rounded-xl border border-pos-line bg-pos-soft p-1">
+    <div role="radiogroup" aria-label={label} className="flex rounded-xl border border-pos-line-inner bg-pos-soft p-1">
       {options.map((o) => {
         const active = o.value === value;
         return (

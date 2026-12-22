@@ -262,8 +262,8 @@ export function VentaView() {
                         type="button"
                         onClick={() => addItem(item)}
                         className={cx(
-                          "relative flex min-h-24 flex-col justify-between rounded-2xl border bg-pos-soft p-3.5 text-left transition-colors hover:border-pos-header",
-                          inCart ? "border-pos-header" : "border-pos-line",
+                          "relative flex min-h-24 flex-col justify-between rounded-2xl border bg-pos-soft p-3.5 text-left transition-colors hover:border-pos-blue",
+                          inCart ? "border-pos-blue" : "border-pos-line-inner shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
                         )}
                       >
                         <span>

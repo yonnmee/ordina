@@ -4,13 +4,14 @@
 :root {
   --pos-black: #0F172A;
   --pos-header: #1E293B;
-  --pos-slate: #3B495D;
+  --pos-slate: #64748B; /* texto secundario */
   --pos-ice: #ADEEFC;
-  --pos-bg: #EFECE6; /* piedra: lienzo */
-  --pos-card: #FAF8F5; /* hueso: tarjetas y paneles */
-  --pos-soft: #F5F2EC; /* crema: campos, productos, menú inactivo */
-  --pos-line: #E2DDD5; /* arena: bordes y divisores */
-  --pos-blue: #0B63F6;
+  --pos-bg: #F7F5F0; /* lienzo */
+  --pos-card: #FFFFFF; /* tarjetas y menú lateral */
+  --pos-soft: #FBF9F6; /* productos, filas internas e inputs */
+  --pos-line: #E5E1D8; /* bordes de tarjetas y divisores */
+  --pos-line-inner: #DFDBD2; /* bordes de productos, filas e inputs */
+  --pos-blue: #0066FF;
   --pos-blue-soft: #E1EDFF;
   --pos-blue-ink: #0A4DBF;
   --pos-cyan: #0AB4D6;
@@ -46,6 +47,7 @@
   --color-pos-card: var(--pos-card);
   --color-pos-soft: var(--pos-soft);
   --color-pos-line: var(--pos-line);
+  --color-pos-line-inner: var(--pos-line-inner);
   --color-pos-blue: var(--pos-blue);
   --color-pos-blue-soft: var(--pos-blue-soft);
   --color-pos-blue-ink: var(--pos-blue-ink);
