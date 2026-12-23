@@ -15,7 +15,7 @@ function iso(value: unknown): string {
  * Las tablas de 002_orders_inventory.sql usan collation utf8mb4_bin; por eso los artículos y
  * la venta vinculada se buscan aparte (IN (?)) en vez de con JOIN contra tablas de 001.
  */
-export async function listOrders(db: Queryable, limit = 300): Promise<Order[]> {
+export async function listOrders(db: Queryable, businessId: string, limit = 300): Promise<Order[]> {
   const { ordersTakenBy, ordersApp, ordersNumber, ordersDeliveredAt, ordersPaidAt } = schemaFeatures();
   const [rows] = await db.query<RowDataPacket[]>(
     `SELECT id, channel, customer_name, customer_phone, scheduled_for, status, total_cents, deposit_cents,
@@ -23,18 +23,19 @@ export async function listOrders(db: Queryable, limit = 300): Promise<Order[]> {
               ordersApp ? ", external_order_id, fulfillment, delivery_address, payment_method, cash_tendered_cents" : ""
             }${ordersNumber ? ", order_number" : ""}${ordersDeliveredAt ? ", delivered_at" : ""}${ordersPaidAt ? ", paid_at" : ""}
        FROM orders
+      WHERE business_id = ?
       ORDER BY CASE status WHEN 'ready' THEN 0 WHEN 'preparing' THEN 1 WHEN 'pending' THEN 2 ELSE 3 END,
                CASE WHEN status IN ('pending', 'preparing', 'ready') THEN COALESCE(scheduled_for, created_at) END ASC,
                created_at DESC
       LIMIT ?`,
-    [limit],
+    [businessId, limit],
   );
   if (rows.length === 0) return [];
 
   const ids = rows.map((r) => String(r.id));
   const [items] = await db.query<RowDataPacket[]>(
-    `SELECT id, order_id, catalog_item_id, item_name, qty, unit_price_cents FROM order_items WHERE order_id IN (?)`,
-    [ids],
+    `SELECT id, order_id, catalog_item_id, item_name, qty, unit_price_cents FROM order_items WHERE business_id = ? AND order_id IN (?)`,
+    [businessId, ids],
   );
   const byOrder = new Map<string, Order["items"]>();
   for (const it of items) {
@@ -52,7 +53,7 @@ export async function listOrders(db: Queryable, limit = 300): Promise<Order[]> {
   const saleIds = rows.map((r) => r.sale_id).filter((v): v is string => typeof v === "string" && v !== "");
   const saleStatus = new Map<string, "paid" | "voided">();
   if (saleIds.length > 0) {
-    const [sales] = await db.query<RowDataPacket[]>(`SELECT id, status FROM sales WHERE id IN (?)`, [saleIds]);
+    const [sales] = await db.query<RowDataPacket[]>(`SELECT id, status FROM sales WHERE business_id = ? AND id IN (?)`, [businessId, saleIds]);
     for (const s of sales) saleStatus.set(String(s.id), s.status);
   }
 
@@ -92,7 +93,7 @@ export type ResolvedLine = { catalog_item_id: string | null; item_name: string; 
  * Valida las líneas que manda el navegador. Los productos de catálogo toman nombre y precio
  * de catalog_items (nunca del navegador); los productos libres traen nombre y precio.
  */
-export async function resolveLines(db: Queryable, raw: unknown, { maxName }: { maxName: number }): Promise<ResolvedLine[]> {
+export async function resolveLines(db: Queryable, businessId: string, raw: unknown, { maxName }: { maxName: number }): Promise<ResolvedLine[]> {
   if (!Array.isArray(raw) || raw.length === 0) throw new HttpError(400, "Agrega al menos un producto.");
   if (raw.length > 100) throw new HttpError(400, "Demasiados productos en un solo pedido.");
   const list = raw as Record<string, unknown>[];
@@ -100,8 +101,8 @@ export async function resolveLines(db: Queryable, raw: unknown, { maxName }: { m
   const catalog = new Map<string, { name: string; price_cents: number; is_active: boolean }>();
   if (ids.length > 0) {
     const [rows] = await db.query<RowDataPacket[]>(
-      `SELECT id, name, price_cents, is_active FROM catalog_items WHERE id IN (?)`,
-      [ids],
+      `SELECT id, name, price_cents, is_active FROM catalog_items WHERE business_id = ? AND id IN (?)`,
+      [businessId, ids],
     );
     for (const r of rows) catalog.set(r.id, { name: r.name, price_cents: num(r.price_cents), is_active: !!r.is_active });
   }
@@ -132,14 +133,20 @@ export async function resolveLines(db: Queryable, raw: unknown, { maxName }: { m
  * Llamar al principio de la transacción que crea el pedido: el UPDATE bloquea la fila del
  * contador hasta el commit, así dos pedidos a la vez nunca reciben el mismo número.
  */
-export async function nextOrderNumber(conn: Queryable): Promise<number | null> {
+export async function nextOrderNumber(conn: Queryable, businessId: string): Promise<number | null> {
   if (!schemaFeatures().ordersNumber) return null;
-  const [res] = await conn.query<ResultSetHeader>(`UPDATE order_counters SET value = value + 1 WHERE name = 'orders'`);
+  // Un contador por negocio: "o:" + business_id (38 caracteres, cabe en order_counters.name).
+  const name = `o:${businessId}`;
+  let [res] = await conn.query<ResultSetHeader>(`UPDATE order_counters SET value = value + 1 WHERE name = ?`, [name]);
   if (res.affectedRows === 0) {
-    // Falta la fila del contador (normalmente la crea schema.ts al arrancar).
-    await conn.query(`INSERT IGNORE INTO order_counters (name, value) VALUES ('orders', 0)`);
-    await conn.query(`UPDATE order_counters SET value = value + 1 WHERE name = 'orders'`);
+    // Primera vez de este negocio: arranca después del número más alto que ya tenga.
+    await conn.query(
+      `INSERT IGNORE INTO order_counters (name, value)
+       SELECT ?, COALESCE(MAX(order_number), 0) FROM orders WHERE business_id = ?`,
+      [name, businessId],
+    );
+    [res] = await conn.query<ResultSetHeader>(`UPDATE order_counters SET value = value + 1 WHERE name = ?`, [name]);
   }
-  const [rows] = await conn.query<RowDataPacket[]>(`SELECT value FROM order_counters WHERE name = 'orders'`);
+  const [rows] = await conn.query<RowDataPacket[]>(`SELECT value FROM order_counters WHERE name = ?`, [name]);
   return num(rows[0]?.value);
 }

@@ -1,5 +1,5 @@
 import type { ResultSetHeader } from "mysql2/promise";
-import { requireAdmin } from "@/lib/auth";
+import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { schemaFeatures } from "@/lib/schema";
@@ -8,9 +8,10 @@ const ACCOUNT_TYPES = ["ahorro", "corriente"];
 
 /** Guarda los datos de la cuenta de un banco. Cuerpo: { account_holder, account_number, account_type, holder_id, is_active }. */
 export async function PUT(request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const denied = requireAdmin(request);
-  if (denied) return denied;
   try {
+    const session = await requireBusinessSession(request);
+    requireRole(session, MANAGER_ROLES);
+    const { businessId } = session;
     const { id } = await ctx.params;
     const db = await getDb();
     if (!schemaFeatures().bankAccounts) {
@@ -25,8 +26,8 @@ export async function PUT(request: Request, ctx: { params: Promise<{ id: string 
     if (type !== null && (typeof type !== "string" || !ACCOUNT_TYPES.includes(type))) throw new HttpError(400, "Tipo de cuenta no válido.");
     if (typeof body.is_active !== "boolean") throw new HttpError(400, "Estado no válido.");
     const [result] = await db.query<ResultSetHeader>(
-      `UPDATE bank_accounts SET account_holder = ?, account_number = ?, account_type = ?, holder_id = ?, is_active = ? WHERE id = ?`,
-      [holder, number, type, holderId, body.is_active, id],
+      `UPDATE bank_accounts SET account_holder = ?, account_number = ?, account_type = ?, holder_id = ?, is_active = ? WHERE id = ? AND business_id = ?`,
+      [holder, number, type, holderId, body.is_active, id, businessId],
     );
     if (result.affectedRows === 0) throw new HttpError(404, "Banco no encontrado.");
     return Response.json({ ok: true });

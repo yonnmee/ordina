@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { sendClosingAlert } from "@/lib/alerts";
-import { requireAdmin } from "@/lib/auth";
+import { requireBusinessSession } from "@/lib/auth";
 import { withTransaction } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { isCents } from "@/lib/money";
@@ -11,9 +11,8 @@ import { computeShiftTotals, getClosing, getShift, isUuid } from "@/lib/queries"
  * todos los montos del cuadre se recalculan aquí, dentro de la transacción.
  */
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const denied = requireAdmin(request);
-  if (denied) return denied;
   try {
+    const { businessId } = await requireBusinessSession(request);
     const { id } = await ctx.params;
     if (!isUuid(id)) throw new HttpError(404, "Turno no encontrado.");
     const body = await readJson(request);
@@ -25,18 +24,19 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     let businessDate = "";
     const closing = await withTransaction(async (conn) => {
       // Bloquea el turno: ninguna venta o gasto nuevo entra mientras se cierra.
-      const shift = await getShift(conn, id, { forUpdate: true });
+      const shift = await getShift(conn, businessId, id, { forUpdate: true });
       if (!shift) throw new HttpError(404, "Turno no encontrado.");
       if (shift.status !== "open") throw new HttpError(409, "Este turno ya está cerrado.");
       businessDate = shift.business_date;
-      const t = await computeShiftTotals(conn, shift);
+      const t = await computeShiftTotals(conn, businessId, shift);
       await conn.query(
         `INSERT INTO shift_closings
-           (id, shift_id, closed_by, sales_cash_cents, sales_transfer_cents, expenses_cash_cents,
+           (id, business_id, shift_id, closed_by, sales_cash_cents, sales_transfer_cents, expenses_cash_cents,
             expenses_transfer_cents, expected_cash_cents, counted_cash_cents, difference_cents, closing_note)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           crypto.randomUUID(),
+          businessId,
           shift.id,
           closedBy,
           t.sales_cash_cents,
@@ -49,12 +49,12 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
           note,
         ],
       );
-      await conn.query(`UPDATE shifts SET status = 'closed' WHERE id = ?`, [shift.id]);
-      return getClosing(conn, shift.id);
+      await conn.query(`UPDATE shifts SET status = 'closed' WHERE id = ? AND business_id = ?`, [shift.id, businessId]);
+      return getClosing(conn, businessId, shift.id);
     });
-    // Alerta silenciosa por correo si el descuadre pasa de RD$ 100.00. Va después de responder:
+    // Alerta silenciosa por correo si el descuadre pasa de 100.00 (en la moneda del negocio). Va después de responder:
     // el cierre ya quedó guardado y un fallo del correo no lo afecta.
-    if (closing) after(() => sendClosingAlert(closing, businessDate));
+    if (closing) after(() => sendClosingAlert(businessId, closing, businessDate));
     return Response.json({ closing });
   } catch (error) {
     return handleError(error);

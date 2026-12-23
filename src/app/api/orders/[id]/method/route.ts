@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/auth";
+import { requireBusinessSession } from "@/lib/auth";
 import { getDb, withTransaction } from "@/lib/db";
 import { handleError, HttpError, readJson } from "@/lib/http";
 import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/labels";
@@ -11,9 +11,8 @@ import { schemaFeatures } from "@/lib/schema";
  * Cuerpo: { method: 'efectivo' | 'tarjeta' | 'transferencia' }
  */
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const denied = requireAdmin(request);
-  if (denied) return denied;
   try {
+    const { businessId } = await requireBusinessSession(request);
     const { id } = await ctx.params;
     if (!isUuid(id)) throw new HttpError(404, "Pedido no encontrado.");
     await getDb(); // prepara la base (y detecta las columnas) antes de revisar qué hay
@@ -22,9 +21,9 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     const method = body.method as PaymentMethod;
     if (!PAYMENT_METHODS.includes(method)) throw new HttpError(400, "Elige el método de pago.");
     await withTransaction(async (conn) => {
-      const order = await lockOrder(conn, id);
+      const order = await lockOrder(conn, businessId, id);
       if (isPaid(order)) throw new HttpError(409, "Este pedido ya está pagado: su método no se puede cambiar.");
-      await conn.query(`UPDATE orders SET payment_method = ? WHERE id = ?`, [method, id]);
+      await conn.query(`UPDATE orders SET payment_method = ? WHERE id = ? AND business_id = ?`, [method, id, businessId]);
     });
     return Response.json({ ok: true });
   } catch (error) {

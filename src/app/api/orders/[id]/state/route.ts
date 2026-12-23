@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/auth";
+import { requireBusinessSession } from "@/lib/auth";
 import { withTransaction } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { ORDER_STATE_OPTIONS, ORDER_STATUSES, type OrderState, type OrderStatus } from "@/lib/labels";
@@ -14,9 +14,8 @@ import { schemaFeatures } from "@/lib/schema";
  * - Un pedido pagado con venta no se puede cancelar: primero se anula la venta en VENTA.
  */
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const denied = requireAdmin(request);
-  if (denied) return denied;
   try {
+    const { businessId } = await requireBusinessSession(request);
     const { id } = await ctx.params;
     if (!isUuid(id)) throw new HttpError(404, "Pedido no encontrado.");
     const body = await readJson(request);
@@ -26,7 +25,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     const reason = to === "cancelled" ? text(body.reason, "el motivo", { max: 500, required: false }) : null;
 
     await withTransaction(async (conn) => {
-      const order = await lockOrder(conn, id);
+      const order = await lockOrder(conn, businessId, id);
       if (order.status !== from) throw new HttpError(409, "Este pedido ya cambió de estado. Se actualizó la lista.");
       const deliveredAt = schemaFeatures().ordersDeliveredAt;
       if (to === "cancelled") {
@@ -34,13 +33,13 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
           throw new HttpError(409, "Este pedido tiene una venta registrada: anúlala en VENTA antes de cancelarlo.");
         }
         await conn.query(
-          `UPDATE orders SET status = 'cancelled', notes = CONCAT_WS('\n', NULLIF(notes, ''), ?) WHERE id = ?`,
-          [reason ? `Cancelado: ${reason}` : null, id],
+          `UPDATE orders SET status = 'cancelled', notes = CONCAT_WS('\n', NULLIF(notes, ''), ?) WHERE id = ? AND business_id = ?`,
+          [reason ? `Cancelado: ${reason}` : null, id, businessId],
         );
       } else if (to === "delivered") {
-        await conn.query(`UPDATE orders SET status = 'delivered'${deliveredAt ? ", delivered_at = UTC_TIMESTAMP()" : ""} WHERE id = ?`, [id]);
+        await conn.query(`UPDATE orders SET status = 'delivered'${deliveredAt ? ", delivered_at = UTC_TIMESTAMP()" : ""} WHERE id = ? AND business_id = ?`, [id, businessId]);
       } else {
-        await conn.query(`UPDATE orders SET status = 'pending'${deliveredAt ? ", delivered_at = NULL" : ""} WHERE id = ?`, [id]);
+        await conn.query(`UPDATE orders SET status = 'pending'${deliveredAt ? ", delivered_at = NULL" : ""} WHERE id = ? AND business_id = ?`, [id, businessId]);
       }
     });
     return Response.json({ ok: true });

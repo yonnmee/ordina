@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
+import { formatRD } from "@/lib/money";
 import { Alert, Button, Card, CardTitle, Field, Input, useToast } from "./ui";
 
 type SettingsResponse = { settings: { admin_email: string | null }; editable: boolean; email_ready: boolean };
 
-/** AJUSTES · correo del admin que recibe la alerta cuando un cierre descuadra más de RD$ 100.00. */
+/** AJUSTES · correo del admin que recibe la alerta cuando un cierre descuadra más de 100.00 en la moneda del negocio. */
 export function AlertSettings() {
   const toast = useToast();
   const [email, setEmail] = useState("");
@@ -53,7 +54,7 @@ export function AlertSettings() {
         }}
       >
         <p className="text-sm text-pos-slate">
-          Si un cierre tiene un faltante o sobrante de más de RD$ 100.00, se envía un correo a esta dirección. Nadie en caja lo ve.
+          Si un cierre tiene un faltante o sobrante de más de {formatRD(10_000)}, se envía un correo a esta dirección. Nadie en caja lo ve.
         </p>
         <Field label="Correo del admin">
           {(id) => (
@@ -70,7 +71,7 @@ export function AlertSettings() {
             />
           )}
         </Field>
-        {!editable && <Alert tone="error">Falta la tabla de ajustes. Corre db/migrations/004_ajustes_alertas.sql en la base de datos.</Alert>}
+        {!editable && <Alert tone="error">Falta la tabla de ajustes. Corre db/migrations/009_multitenant.sql en la base de datos.</Alert>}
         {editable && !ready && !loading && (
           <Alert>El envío de correos todavía no está configurado en el servidor (falta RESEND_API_KEY). El correo se guarda igual.</Alert>
         )}

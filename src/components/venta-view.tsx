@@ -5,10 +5,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 import { CHANNEL_LABEL, type Channel } from "@/lib/labels";
 import { DISCOUNT_OPTIONS, discountCents, discountNeedsAuthorization, FREE_DISCOUNT_PERCENT } from "@/lib/discount";
-import { centsToPlain, formatRD, parseRdToCents } from "@/lib/money";
+import { centsToPlain, formatRD, getCurrencySymbol, parseRdToCents } from "@/lib/money";
 import { formatTime } from "@/lib/time";
 import type { CatalogItem, Sale } from "@/lib/types";
 import { BankPicker, useBanks } from "./banks";
+import { useBusiness } from "./business-context";
 import { useShift } from "./shift-context";
 import {
   Alert,
@@ -18,6 +19,7 @@ import {
   CardTitle,
   cx,
   Empty,
+  EmptyState,
   Field,
   Input,
   inputClass,
@@ -49,6 +51,7 @@ function paymentLabel(s: Pick<Sale, "cash_cents" | "transfer_cents" | "transfer_
 
 export function VentaView() {
   const { shift, refresh: refreshShift } = useShift();
+  const { channels, canManage } = useBusiness();
   const toast = useToast();
 
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
@@ -191,9 +194,18 @@ export function VentaView() {
   return (
     <div className="flex flex-col gap-4">
       {!shift && (
-        <Alert>
-          No hay turno abierto. <Link href="/ajustes" className="font-semibold text-pos-ink underline">Abre un turno</Link> para registrar ventas.
-        </Alert>
+        <EmptyState
+          title="Abre tu primer turno para registrar ventas"
+          text="Sin un turno abierto no se pueden cobrar ventas. Indica quién abre y con cuánto efectivo empieza la caja."
+          action={
+            <Link
+              href="/ajustes"
+              className="inline-flex h-10 items-center justify-center rounded-xl bg-linear-to-r from-[#0A78D1] to-pos-blue px-4 text-sm font-semibold text-white shadow-sm shadow-pos-blue/30 hover:brightness-110"
+            >
+              Abrir turno
+            </Link>
+          }
+        />
       )}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_380px]">
@@ -235,21 +247,25 @@ export function VentaView() {
 
           <div className="flex flex-col gap-5 p-4">
             {catalogError && <Alert tone="error">{catalogError}</Alert>}
-            {grouped.length === 0 && !catalogError && (
-              <Empty>
-                {catalog.length === 0 ? (
-                  <>
-                    Todavía no hay productos.{" "}
-                    <Link href="/ajustes" className="font-semibold text-pos-ink underline">
-                      Créalos en AJUSTES
+            {grouped.length === 0 && !catalogError && catalog.length === 0 && (
+              <EmptyState
+                title="Aún no tienes productos en tu catálogo"
+                text="Crea tu primer producto para empezar a vender."
+                action={
+                  canManage ? (
+                    <Link
+                      href="/catalogo"
+                      className="inline-flex h-10 items-center justify-center rounded-xl bg-linear-to-r from-[#0A78D1] to-pos-blue px-4 text-sm font-semibold text-white shadow-sm shadow-pos-blue/30 hover:brightness-110"
+                    >
+                      Crear mi primer producto
                     </Link>
-                    .
-                  </>
-                ) : (
-                  "No hay productos que coincidan."
-                )}
-              </Empty>
+                  ) : (
+                    <p className="text-xs text-pos-slate">Pídele al dueño o a un administrador que cree los productos.</p>
+                  )
+                }
+              />
             )}
+            {grouped.length === 0 && !catalogError && catalog.length > 0 && <Empty>No hay productos que coincidan.</Empty>}
             {grouped.map(([cat, items]) => (
               <section key={cat}>
                 <h3 className="mb-2 text-xs font-semibold tracking-[0.08em] text-pos-slate uppercase">{items[0].category_name}</h3>
@@ -299,19 +315,21 @@ export function VentaView() {
             Detalle de venta
           </CardTitle>
           <div className="flex flex-col gap-4 p-5">
-            <Field label="Canal">
-              {() => (
-                <Segmented<Channel>
-                  label="Canal"
-                  value={channel}
-                  onChange={setChannel}
-                  options={[
-                    { value: "counter", label: "Mostrador" },
-                    { value: "whatsapp", label: "WhatsApp" },
-                  ]}
-                />
-              )}
-            </Field>
+            {channels.includes("whatsapp") && (
+              <Field label="Canal">
+                {() => (
+                  <Segmented<Channel>
+                    label="Canal"
+                    value={channel}
+                    onChange={setChannel}
+                    options={[
+                      { value: "counter", label: CHANNEL_LABEL.counter },
+                      { value: "whatsapp", label: CHANNEL_LABEL.whatsapp },
+                    ]}
+                  />
+                )}
+              </Field>
+            )}
 
             <div className="flex flex-col divide-y divide-pos-line rounded-xl border border-pos-line">
               {lines.length === 0 ? (
@@ -471,7 +489,7 @@ export function VentaView() {
                   <th className="px-3 py-2.5 font-medium">Canal</th>
                   <th className="px-3 py-2.5 font-medium">Productos</th>
                   <th className="px-3 py-2.5 font-medium">Pago</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Total (RD$)</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Total ({getCurrencySymbol()})</th>
                   <th className="px-5 py-2.5" />
                 </tr>
               </thead>

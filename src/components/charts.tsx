@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { CHANNEL_LABEL, CHANNELS } from "@/lib/labels";
-import { formatRD } from "@/lib/money";
+import { formatRD, getCurrencySymbol } from "@/lib/money";
 import { datesInRange, formatBusinessDate, formatHour, formatShortDate } from "@/lib/time";
 import type { Report } from "@/lib/types";
 
@@ -17,8 +17,8 @@ const ROSE = "var(--pos-rose)";
 
 function compactRD(cents: number): string {
   const rd = cents / 100;
-  if (rd >= 1000) return `RD$ ${(rd / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 })}k`;
-  return `RD$ ${Math.round(rd)}`;
+  if (rd >= 1000) return `${getCurrencySymbol()} ${(rd / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 })}k`;
+  return `${getCurrencySymbol()} ${Math.round(rd)}`;
 }
 
 function niceMax(value: number): number {

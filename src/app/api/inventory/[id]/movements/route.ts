@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/auth";
+import { requireBusinessSession } from "@/lib/auth";
 import { withTransaction } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { getInventoryItem } from "@/lib/inventory";
@@ -18,9 +18,8 @@ type Kind = (typeof KINDS)[number];
  * Si hay turno abierto, el movimiento queda ligado a él (shift_id). No crea gastos ni ventas.
  */
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const denied = requireAdmin(request);
-  if (denied) return denied;
   try {
+    const { businessId } = await requireBusinessSession(request);
     const { id } = await ctx.params;
     if (!isUuid(id)) throw new HttpError(404, "Insumo no encontrado.");
     const body = await readJson(request);
@@ -41,7 +40,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     const notes = text(body.notes, "la nota", { max: 255, required: false });
 
     const result = await withTransaction(async (conn) => {
-      const item = await getInventoryItem(conn, id, { forUpdate: true });
+      const item = await getInventoryItem(conn, businessId, id, { forUpdate: true });
       if (!item) throw new HttpError(404, "Insumo no encontrado.");
       if (item.status !== "active") throw new HttpError(409, "Este insumo está desactivado.");
 
@@ -59,13 +58,13 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       if (next < 0) throw new HttpError(400, "La existencia no puede quedar en negativo.");
       if (next > MAX_QTY_HUNDREDTHS * 10) throw new HttpError(400, "La existencia sería demasiado alta.");
 
-      const shift = await getOpenShift(conn);
+      const shift = await getOpenShift(conn, businessId);
       await conn.query(
-        `INSERT INTO inventory_movements (id, inventory_item_id, shift_id, movement_type, qty_delta, unit_cost_cents, notes)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [crypto.randomUUID(), id, shift?.id ?? null, kind, hundredthsToDecimal(delta), unitCost, notes],
+        `INSERT INTO inventory_movements (id, business_id, inventory_item_id, shift_id, movement_type, qty_delta, unit_cost_cents, notes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [crypto.randomUUID(), businessId, id, shift?.id ?? null, kind, hundredthsToDecimal(delta), unitCost, notes],
       );
-      await conn.query(`UPDATE inventory_items SET stock_qty = ? WHERE id = ?`, [hundredthsToDecimal(next), id]);
+      await conn.query(`UPDATE inventory_items SET stock_qty = ? WHERE id = ? AND business_id = ?`, [hundredthsToDecimal(next), id, businessId]);
       return { changed: true, stock_qty: next };
     });
     return Response.json({ ok: true, ...result });

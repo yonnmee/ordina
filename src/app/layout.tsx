@@ -6,8 +6,8 @@ const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakart
 const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Ordina · Sandra Empanadas",
-  description: "Ventas, gastos, turnos y cierre diario en RD$.",
+  title: "Ordina",
+  description: "Ventas, gastos, turnos y cierre diario para tu negocio.",
   robots: { index: false, follow: false },
 };
 

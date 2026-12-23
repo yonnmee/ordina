@@ -94,14 +94,33 @@ export function BankPicker({
 export function BankManager() {
   const { banks, editable, error, loading, reload } = useBanks();
   const [editing, setEditing] = useState<BankAccount | null>(null);
+  const [newName, setNewName] = useState("");
+  const [adding, setAdding] = useState(false);
   const toast = useToast();
+
+  async function addBank() {
+    const name = newName.trim();
+    if (!name) return;
+    setAdding(true);
+    try {
+      await api("/api/banks", { body: { bank_name: name } });
+      setNewName("");
+      toast.show(`${name} agregado. Completa los datos de la cuenta con Editar.`);
+      await reload();
+    } catch (e) {
+      toast.show((e as Error).message);
+    } finally {
+      setAdding(false);
+    }
+  }
+
   return (
     <Card className="min-w-0">
       <CardTitle>Cuentas de banco</CardTitle>
       {!editable && (
         <div className="px-5 pt-4">
           <Alert>
-            Para guardar los datos de las cuentas falta correr <code>db/migrations/003_bancos_tomado_por.sql</code> en la base de datos.
+            Para guardar los datos de las cuentas falta correr <code>db/migrations/009_multitenant.sql</code> en la base de datos.
           </Alert>
         </div>
       )}
@@ -113,6 +132,11 @@ export function BankManager() {
         <Empty>Cargando…</Empty>
       ) : (
         <ul className="divide-y divide-pos-line">
+          {banks.length === 0 && (
+            <li className="px-5 py-6 text-center text-sm text-pos-slate">
+              Aún no tienes bancos. Agrega uno para recibir transferencias y elegirlo al cobrar.
+            </li>
+          )}
           {banks.map((b) => (
             <li key={b.id} className="flex items-center gap-3 px-5 py-3">
               <div className="min-w-0 flex-1">
@@ -128,6 +152,18 @@ export function BankManager() {
           ))}
         </ul>
       )}
+      <form
+        className="flex gap-2 border-t border-pos-line p-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void addBank();
+        }}
+      >
+        <Input aria-label="Nombre del banco" placeholder="Nombre del banco" value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={80} disabled={!editable} />
+        <Button type="submit" variant="outline" disabled={!editable || adding || !newName.trim()}>
+          {adding ? "Agregando…" : "+ Agregar"}
+        </Button>
+      </form>
       <BankDialog
         bank={editing}
         onClose={() => setEditing(null)}

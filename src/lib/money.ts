@@ -8,7 +8,7 @@ const RD_PATTERN = /^(\d{1,9})(?:\.(\d{0,2}))?$/;
  * Devuelve null si el texto no es un monto válido o tiene más de 2 decimales.
  */
 export function parseRdToCents(input: string): number | null {
-  const text = input.trim().replace(/^RD\$\s*/i, "").replace(/,/g, "");
+  const text = input.trim().replace(/^[^\d.,-]+/, "").replace(/,/g, "");
   if (text === "") return null;
   const match = RD_PATTERN.exec(text.startsWith(".") ? `0${text}` : text);
   if (!match) return null;
@@ -21,13 +21,28 @@ export function parseRdToCents(input: string): number | null {
 // Separador de miles con coma y decimales con punto, como se usa en RD.
 const groupFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
-/** 7550 → "RD$ 75.50" */
-export function formatRD(cents: number): string {
+export const DEFAULT_CURRENCY_SYMBOL = "RD$";
+
+// Símbolo de moneda del negocio con sesión. Solo se cambia en el navegador (un servidor atiende a varios negocios
+// a la vez): el código de servidor siempre pasa el símbolo del negocio como segundo argumento de formatRD.
+let currencySymbol = DEFAULT_CURRENCY_SYMBOL;
+
+export function setCurrencySymbol(symbol: string | null | undefined): void {
+  if (typeof window === "undefined") return;
+  currencySymbol = symbol?.trim() || DEFAULT_CURRENCY_SYMBOL;
+}
+
+export function getCurrencySymbol(): string {
+  return currencySymbol;
+}
+
+/** 7550 → "RD$ 75.50" (o con el símbolo del negocio: "US$ 75.50") */
+export function formatRD(cents: number, symbol: string = currencySymbol): string {
   const sign = cents < 0 ? "−" : "";
   const abs = Math.abs(cents);
   const whole = Math.trunc(abs / 100);
   const rest = abs % 100;
-  return `${sign}RD$ ${groupFormatter.format(whole)}.${String(rest).padStart(2, "0")}`;
+  return `${sign}${symbol} ${groupFormatter.format(whole)}.${String(rest).padStart(2, "0")}`;
 }
 
 /** Monto sin prefijo, para CSV y textos: 7550 → "75.50" */

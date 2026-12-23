@@ -20,31 +20,33 @@ function toItem(r: RowDataPacket): InventoryItem {
   };
 }
 
-export async function listInventoryItems(db: Queryable): Promise<InventoryItem[]> {
+export async function listInventoryItems(db: Queryable, businessId: string): Promise<InventoryItem[]> {
   const [rows] = await db.query<RowDataPacket[]>(
     `SELECT id, name, unit, stock_qty, min_stock_qty, status, updated_at
-       FROM inventory_items ORDER BY status = 'inactive', name`,
+       FROM inventory_items WHERE business_id = ? ORDER BY status = 'inactive', name`,
+    [businessId],
   );
   return rows.map(toItem);
 }
 
-export async function getInventoryItem(db: Queryable, id: string, { forUpdate = false } = {}): Promise<InventoryItem | null> {
+export async function getInventoryItem(db: Queryable, businessId: string, id: string, { forUpdate = false } = {}): Promise<InventoryItem | null> {
   const [rows] = await db.query<RowDataPacket[]>(
     `SELECT id, name, unit, stock_qty, min_stock_qty, status, updated_at
-       FROM inventory_items WHERE id = ?${forUpdate ? " FOR UPDATE" : ""}`,
-    [id],
+       FROM inventory_items WHERE id = ? AND business_id = ?${forUpdate ? " FOR UPDATE" : ""}`,
+    [id, businessId],
   );
   return rows[0] ? toItem(rows[0]) : null;
 }
 
-export async function listRecentMovements(db: Queryable, limit = 40): Promise<InventoryMovement[]> {
+export async function listRecentMovements(db: Queryable, businessId: string, limit = 40): Promise<InventoryMovement[]> {
   const [rows] = await db.query<RowDataPacket[]>(
     `SELECT m.id, m.inventory_item_id, i.name AS item_name, i.unit, m.movement_type, m.qty_delta,
             m.unit_cost_cents, m.notes, m.created_at
-       FROM inventory_movements m INNER JOIN inventory_items i ON i.id = m.inventory_item_id
+       FROM inventory_movements m INNER JOIN inventory_items i ON i.id = m.inventory_item_id AND i.business_id = m.business_id
+      WHERE m.business_id = ?
       ORDER BY m.created_at DESC, m.id
       LIMIT ?`,
-    [limit],
+    [businessId, limit],
   );
   return rows.map((r) => ({
     id: r.id,

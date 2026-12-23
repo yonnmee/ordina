@@ -1,29 +1,28 @@
-import type { ResultSetHeader } from "mysql2/promise";
-import { requireAdmin } from "@/lib/auth";
-import { getCategory } from "@/lib/categories";
-import { getDb } from "@/lib/db";
+import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
+import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
+import { findOrCreateProductCategory } from "@/lib/categories";
+import { getDb, isDuplicateKey, withTransaction } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { isCents } from "@/lib/money";
 
-/** Edita nombre, categoría, precio o is_active. Nunca DELETE: sale_items lo referencia. */
+/** Edita nombre, categoría (texto libre), SKU, precio o is_active (activar/desactivar). */
 export async function PATCH(request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const denied = requireAdmin(request);
-  if (denied) return denied;
   try {
+    const session = await requireBusinessSession(request);
+    requireRole(session, MANAGER_ROLES);
+    const { businessId } = session;
     const { id } = await ctx.params;
     const body = await readJson(request);
-    const db = await getDb();
+    await getDb();
     const sets: string[] = [];
     const values: unknown[] = [];
     if (body.name !== undefined) {
       sets.push("name = ?");
       values.push(text(body.name, "el nombre", { max: 150 }));
     }
-    if (body.category !== undefined) {
-      sets.push("category = ?");
-      const category = text(body.category, "la categoría", { max: 80 })!;
-      if (!(await getCategory(db, "product", category))) throw new HttpError(400, "Esa categoría no existe.");
-      values.push(category);
+    if (body.sku !== undefined) {
+      sets.push("sku = ?");
+      values.push(text(body.sku, "el SKU", { max: 60, required: false }));
     }
     if (body.price_cents !== undefined) {
       if (!isCents(body.price_cents)) throw new HttpError(400, "El precio no es válido.");
@@ -35,14 +34,51 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ id: strin
       sets.push("is_active = ?");
       values.push(body.is_active);
     }
-    if (sets.length === 0) throw new HttpError(400, "No hay cambios.");
-    const [result] = await db.query<ResultSetHeader>(
-      `UPDATE catalog_items SET ${sets.join(", ")} WHERE id = ?`,
-      [...values, id],
+    const categoryName = body.category !== undefined ? text(body.category, "la categoría", { max: 80 })! : null;
+    if (sets.length === 0 && categoryName === null) throw new HttpError(400, "No hay cambios.");
+    await withTransaction(async (conn) => {
+      if (categoryName !== null) {
+        sets.push("category = ?");
+        values.push(await findOrCreateProductCategory(conn, businessId, categoryName));
+      }
+      const [result] = await conn.query<ResultSetHeader>(
+        `UPDATE catalog_items SET ${sets.join(", ")} WHERE id = ? AND business_id = ?`,
+        [...values, id, businessId],
+      );
+      if (result.affectedRows === 0) throw new HttpError(404, "Producto no encontrado.");
+    }).catch((error) => {
+      if (isDuplicateKey(error, "uq_catalog_business_sku")) throw new HttpError(409, "Ya tienes un producto con ese SKU.");
+      throw error;
+    });
+    return Response.json({ ok: true });
+  } catch (error) {
+    return handleError(error, "PATCH /api/catalog/[id]");
+  }
+}
+
+/**
+ * Borra un producto que nunca se vendió ni se pidió. Si ya tiene ventas o pedidos no se borra
+ * (el historial lo usa): se desactiva con PATCH { is_active: false }.
+ */
+export async function DELETE(request: Request, ctx: { params: Promise<{ id: string }> }) {
+  try {
+    const session = await requireBusinessSession(request);
+    requireRole(session, MANAGER_ROLES);
+    const { businessId } = session;
+    const { id } = await ctx.params;
+    const db = await getDb();
+    const [used] = await db.query<RowDataPacket[]>(
+      `SELECT (SELECT COUNT(*) FROM sale_items WHERE business_id = ? AND catalog_item_id = ?) +
+              (SELECT COUNT(*) FROM order_items WHERE business_id = ? AND catalog_item_id = ?) AS n`,
+      [businessId, id, businessId, id],
     );
+    if (Number(used[0]?.n ?? 0) > 0) {
+      throw new HttpError(409, "Este producto ya tiene ventas o pedidos. Desactívalo para que no aparezca en caja.");
+    }
+    const [result] = await db.query<ResultSetHeader>(`DELETE FROM catalog_items WHERE id = ? AND business_id = ?`, [id, businessId]);
     if (result.affectedRows === 0) throw new HttpError(404, "Producto no encontrado.");
     return Response.json({ ok: true });
   } catch (error) {
-    return handleError(error);
+    return handleError(error, "DELETE /api/catalog/[id]");
   }
 }

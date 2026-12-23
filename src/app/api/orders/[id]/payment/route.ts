@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/auth";
+import { requireBusinessSession } from "@/lib/auth";
 import { withTransaction } from "@/lib/db";
 import { handleError, HttpError, readJson } from "@/lib/http";
 import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/labels";
@@ -12,9 +12,8 @@ import { schemaFeatures } from "@/lib/schema";
  * Necesita turno abierto. Si la venta se anula en VENTA, el pedido vuelve a "Pendiente" de pago.
  */
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const denied = requireAdmin(request);
-  if (denied) return denied;
   try {
+    const { businessId } = await requireBusinessSession(request);
     const { id } = await ctx.params;
     if (!isUuid(id)) throw new HttpError(404, "Pedido no encontrado.");
     const body = await readJson(request);
@@ -23,12 +22,12 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
 
     const saleId = await withTransaction(async (conn) => {
       // Igual que en VENTA: primero el turno, luego el pedido.
-      const shift = await getOpenShift(conn, { forUpdate: true });
+      const shift = await getOpenShift(conn, businessId, { forUpdate: true });
       if (!shift) throw new HttpError(409, "No hay turno abierto para registrar el pago. Abre uno en AJUSTES.");
-      const order = await lockOrder(conn, id);
+      const order = await lockOrder(conn, businessId, id);
       if (order.status === "cancelled") throw new HttpError(409, "Este pedido está cancelado.");
       if (isPaid(order)) throw new HttpError(409, "Este pedido ya está pagado. Se actualizó la lista.");
-      const sale = await chargeOrder(conn, order, shift.id, method, body.transfer_bank);
+      const sale = await chargeOrder(conn, businessId, order, shift.id, method, body.transfer_bank);
       const sets = ["sale_id = ?"];
       const params: unknown[] = [sale];
       if (schemaFeatures().ordersPaidAt) sets.push("paid_at = UTC_TIMESTAMP()");
@@ -36,7 +35,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
         sets.push("payment_method = ?");
         params.push(method);
       }
-      await conn.query(`UPDATE orders SET ${sets.join(", ")} WHERE id = ?`, [...params, id]);
+      await conn.query(`UPDATE orders SET ${sets.join(", ")} WHERE id = ? AND business_id = ?`, [...params, id, businessId]);
       return sale;
     });
     return Response.json({ ok: true, sale_id: saleId });

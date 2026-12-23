@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 import { PAYMENT_SOURCE_LABEL, type PaymentSource } from "@/lib/labels";
-import { formatRD, parseRdToCents } from "@/lib/money";
+import { formatRD, getCurrencySymbol, parseRdToCents } from "@/lib/money";
 import { formatTime } from "@/lib/time";
 import type { Expense } from "@/lib/types";
 import { CategoryDialog, useCategories } from "./categories";
@@ -143,7 +143,7 @@ export function GastosView() {
                       <th className="px-3 py-2.5 font-medium">Descripción</th>
                       <th className="px-3 py-2.5 font-medium">Categoría</th>
                       <th className="px-3 py-2.5 font-medium">Origen</th>
-                      <th className="px-3 py-2.5 text-right font-medium">Monto (RD$)</th>
+                      <th className="px-3 py-2.5 text-right font-medium">Monto ({getCurrencySymbol()})</th>
                       <th className="px-5 py-2.5" />
                     </tr>
                   </thead>
@@ -225,7 +225,7 @@ export function GastosView() {
                 <span className="text-xs font-medium text-pos-slate">Cantidad</span>
                 <QtyInput min={1} value={qty} onChange={setQty} label="unidades del gasto" />
               </div>
-              <Field label={qty > 1 ? "Monto por unidad" : "Monto (RD$)"}>{(id) => <MoneyInput id={id} value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
+              <Field label={qty > 1 ? "Monto por unidad" : `Monto (${getCurrencySymbol()})`}>{(id) => <MoneyInput id={id} value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
             </div>
             {qty > 1 && (
               <div className="flex items-center justify-between rounded-xl bg-pos-soft px-4 py-2.5">

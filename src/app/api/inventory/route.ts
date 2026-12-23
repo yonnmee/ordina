@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/auth";
+import { requireBusinessSession } from "@/lib/auth";
 import { getDb, withTransaction } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { listInventoryItems, listRecentMovements } from "@/lib/inventory";
@@ -7,11 +7,10 @@ import type { RowDataPacket } from "mysql2/promise";
 
 /** Insumos con existencias y mínimo, más los últimos movimientos. */
 export async function GET(request: Request) {
-  const denied = requireAdmin(request);
-  if (denied) return denied;
   try {
+    const { businessId } = await requireBusinessSession(request);
     const db = await getDb();
-    const [items, movements] = await Promise.all([listInventoryItems(db), listRecentMovements(db)]);
+    const [items, movements] = await Promise.all([listInventoryItems(db, businessId), listRecentMovements(db, businessId)]);
     return Response.json({ items, movements });
   } catch (error) {
     return handleError(error, "GET /api/inventory");
@@ -20,9 +19,8 @@ export async function GET(request: Request) {
 
 /** Crea un insumo con existencia 0. Cuerpo: { name, unit, min_stock_qty } (cantidad como texto o número). */
 export async function POST(request: Request) {
-  const denied = requireAdmin(request);
-  if (denied) return denied;
   try {
+    const { businessId } = await requireBusinessSession(request);
     const body = await readJson(request);
     const name = text(body.name, "el nombre del insumo", { max: 120 })!;
     const unit = text(body.unit, "la unidad", { max: 20 })!;
@@ -31,14 +29,14 @@ export async function POST(request: Request) {
 
     const id = await withTransaction(async (conn) => {
       const [dup] = await conn.query<RowDataPacket[]>(
-        `SELECT id FROM inventory_items WHERE LOWER(name) = LOWER(?) LIMIT 1`,
-        [name],
+        `SELECT id FROM inventory_items WHERE business_id = ? AND LOWER(name) = LOWER(?) LIMIT 1`,
+        [businessId, name],
       );
       if (dup.length > 0) throw new HttpError(409, "Ya existe un insumo con ese nombre.");
       const newId = crypto.randomUUID();
       await conn.query(
-        `INSERT INTO inventory_items (id, name, unit, stock_qty, min_stock_qty, status) VALUES (?, ?, ?, 0.00, ?, 'active')`,
-        [newId, name, unit, hundredthsToDecimal(min)],
+        `INSERT INTO inventory_items (id, business_id, name, unit, stock_qty, min_stock_qty, status) VALUES (?, ?, ?, ?, 0.00, ?, 'active')`,
+        [newId, businessId, name, unit, hundredthsToDecimal(min)],
       );
       return newId;
     });

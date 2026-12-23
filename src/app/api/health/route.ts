@@ -1,6 +1,6 @@
-import { requireAdmin } from "@/lib/auth";
+import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
 import { getDb, getPool } from "@/lib/db";
-import { describeServerError, errorDetails, logServerError } from "@/lib/http";
+import { describeServerError, errorDetails, handleError, logServerError } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 
@@ -9,8 +9,11 @@ export const dynamic = "force-dynamic";
  * y si la base de datos responde. No muestra DATABASE_URL ni contraseñas.
  */
 export async function GET(request: Request) {
-  const denied = requireAdmin(request);
-  if (denied) return denied;
+  try {
+    requireRole(await requireBusinessSession(request), MANAGER_ROLES);
+  } catch (error) {
+    return handleError(error, "GET /api/health");
+  }
   const version = {
     commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null,
     branch: process.env.VERCEL_GIT_COMMIT_REF ?? null,

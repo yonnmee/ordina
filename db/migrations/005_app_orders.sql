@@ -1,4 +1,4 @@
--- 005: pedidos que llegan desde la app web de Sandra Empanadas (canal "App").
+-- 005: pedidos que llegan desde la app o el sitio web de un negocio (canal "App").
 -- Solo agrega (no borra ni cambia datos). La app intenta aplicarlo sola al arrancar;
 -- si el usuario de la base no tiene permiso ALTER, córrelo a mano una vez en TiDB.
 -- Si una columna o índice ya existe, ese ALTER da error "Duplicate": se puede ignorar.

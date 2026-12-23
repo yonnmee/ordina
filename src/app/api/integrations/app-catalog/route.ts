@@ -1,17 +1,18 @@
 import { listCatalog } from "@/lib/catalog";
 import { getDb } from "@/lib/db";
 import { handleError } from "@/lib/http";
-import { webOrdersSecretMatches } from "@/lib/web-orders";
+import { resolveWebhookBusiness } from "@/lib/web-orders";
 
 /**
- * Catálogo para la app web de Sandra Empanadas: productos activos con su categoría y precio en centavos.
- * Solo servidor a servidor, con el mismo header x-orders-webhook-secret que los pedidos.
- * La app lo usa para que su menú tenga los mismos productos y precios que Ordina.
+ * Catálogo del negocio dueño de la llave, para su sitio o app web: productos activos con categoría y precio en centavos.
+ * Solo servidor a servidor, con los headers x-ordina-api-key y x-orders-webhook-secret (AJUSTES → Pedidos web).
+ * El negocio sale de la llave, nunca de la URL.
  */
 export async function GET(request: Request) {
   try {
-    if (!webOrdersSecretMatches(request)) return Response.json({ error: "No autorizado." }, { status: 401 });
-    const items = await listCatalog(await getDb(), { onlyActive: true });
+    const businessId = await resolveWebhookBusiness(request);
+    if (!businessId) return Response.json({ error: "No autorizado." }, { status: 401 });
+    const items = await listCatalog(await getDb(), businessId, { onlyActive: true });
     return Response.json(
       {
         items: items.map((i) => ({

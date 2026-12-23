@@ -6,9 +6,11 @@ import { useEffect, useRef, useState } from "react";
 import { cx } from "./ui";
 
 const ITEMS = [
+  { href: "/dashboard", label: "INICIO", icon: "M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4v-5H9v5H5a1 1 0 0 1-1-1v-7.5Z" },
   { href: "/venta", label: "VENTA", icon: "M4 7h16l-1.5 11a2 2 0 0 1-2 1.7H7.5a2 2 0 0 1-2-1.7L4 7Zm4 0V6a4 4 0 0 1 8 0v1" },
   { href: "/gastos", label: "GASTOS", icon: "M4 7h16v12H4zM4 11h16M8 15h3" },
   { href: "/pedidos", label: "PEDIDOS", icon: "M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1ZM8 5H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2M9 11h6M9 15h4" },
+  { href: "/catalogo", label: "CATÁLOGO", icon: "M4 6h16M4 12h16M4 18h10M18 16l2 2 3-3" },
   { href: "/inventario", label: "INVENTARIO", icon: "M12 3 4 7v10l8 4 8-4V7l-8-4Zm0 0v0M4 7l8 4 8-4M12 11v10" },
   { href: "/reporte", label: "REPORTE", icon: "M5 19V11M10 19V5M15 19v-6M20 19V8" },
   {
@@ -104,7 +106,7 @@ export function SidebarNav() {
       </div>
 
       {/* Tableta y computadora: botones visibles */}
-      <nav aria-label="Secciones" className="no-print hidden gap-2 sm:grid sm:grid-cols-6 xl:flex xl:flex-col xl:gap-2.5">
+      <nav aria-label="Secciones" className="no-print hidden gap-2 sm:grid sm:grid-cols-4 lg:grid-cols-8 xl:flex xl:flex-col xl:gap-2.5">
         {ITEMS.map((item) => {
           const active = isActive(item.href);
           return (

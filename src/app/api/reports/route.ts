@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/auth";
+import { requireBusinessSession } from "@/lib/auth";
 import { handleError } from "@/lib/http";
 import { reportFromRequest } from "@/lib/report-route";
 
@@ -9,10 +9,9 @@ import { reportFromRequest } from "@/lib/report-route";
  * &channel=counter|whatsapp|app (opcional)
  */
 export async function GET(request: Request) {
-  const denied = requireAdmin(request);
-  if (denied) return denied;
   try {
-    return Response.json({ report: await reportFromRequest(request) }, { headers: { "Cache-Control": "no-store" } });
+    const { businessId } = await requireBusinessSession(request);
+    return Response.json({ report: await reportFromRequest(request, businessId) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return handleError(error);
   }

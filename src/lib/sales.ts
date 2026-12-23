@@ -7,15 +7,16 @@ function iso(value: unknown): string {
   return value instanceof Date ? value.toISOString() : String(value);
 }
 
-export async function listSales(db: Queryable, shiftId: string): Promise<Sale[]> {
+export async function listSales(db: Queryable, businessId: string, shiftId: string): Promise<Sale[]> {
   const [rows] = await db.query<RowDataPacket[]>(
-    `SELECT * FROM sales WHERE shift_id = ? ORDER BY created_at DESC, id`,
-    [shiftId],
+    `SELECT * FROM sales WHERE business_id = ? AND shift_id = ? ORDER BY created_at DESC, id`,
+    [businessId, shiftId],
   );
   if (rows.length === 0) return [];
   const [items] = await db.query<RowDataPacket[]>(
-    `SELECT si.* FROM sale_items si INNER JOIN sales s ON s.id = si.sale_id WHERE s.shift_id = ?`,
-    [shiftId],
+    `SELECT si.* FROM sale_items si INNER JOIN sales s ON s.id = si.sale_id
+      WHERE s.business_id = ? AND si.business_id = ? AND s.shift_id = ?`,
+    [businessId, businessId, shiftId],
   );
   const bySale = new Map<string, Sale["items"]>();
   for (const it of items) {
@@ -49,12 +50,12 @@ export async function listSales(db: Queryable, shiftId: string): Promise<Sale[]>
   }));
 }
 
-export async function listExpenses(db: Queryable, shiftId: string): Promise<Expense[]> {
+export async function listExpenses(db: Queryable, businessId: string, shiftId: string): Promise<Expense[]> {
   const [rows] = await db.query<RowDataPacket[]>(
     `SELECT e.*, COALESCE(ec.name, e.category) AS category_name
-       FROM expenses e LEFT JOIN expense_categories ec ON ec.id = e.category
-      WHERE e.shift_id = ? ORDER BY e.created_at DESC, e.id`,
-    [shiftId],
+       FROM expenses e LEFT JOIN expense_categories ec ON ec.id = e.category AND ec.business_id = e.business_id
+      WHERE e.business_id = ? AND e.shift_id = ? ORDER BY e.created_at DESC, e.id`,
+    [businessId, shiftId],
   );
   return rows.map((r) => ({
     id: r.id,

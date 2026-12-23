@@ -1,15 +1,16 @@
 import type { RowDataPacket } from "mysql2/promise";
 import { getDb, isDuplicateKey, num, withTransaction, type Queryable } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
-import { formatRD, isCents } from "@/lib/money";
+import { centsToPlain, isCents } from "@/lib/money";
 import { appOrderReference, formatOrderNumber } from "@/lib/labels";
 import { nextOrderNumber } from "@/lib/orders";
 import { schemaFeatures } from "@/lib/schema";
-import { webOrdersSecretMatches } from "@/lib/web-orders";
+import { resolveWebhookBusiness } from "@/lib/web-orders";
 
 /**
- * Recibe los pedidos de la app web de Sandra Empanadas (modal "Mi pedido").
- * Solo servidor a servidor: exige el header x-orders-webhook-secret igual a WEB_ORDERS_SECRET.
+ * Recibe los pedidos web de UN negocio (el dueño de la llave).
+ * Solo servidor a servidor: exige x-ordina-api-key y x-orders-webhook-secret (se generan en AJUSTES → Pedidos web).
+ * El negocio sale de la llave, no del cuerpo.
  *
  * Cuerpo:
  * {
@@ -30,7 +31,7 @@ import { webOrdersSecretMatches } from "@/lib/web-orders";
  */
 
 const MAX_ITEMS = 100;
-const MAX_UNIT_PRICE_CENTS = 100_000_000; // RD$ 1,000,000
+const MAX_UNIT_PRICE_CENTS = 100_000_000; // 1,000,000.00 en la moneda del negocio
 
 /** Minúsculas, sin acentos ni espacios dobles: "Cativía  de Yuca" → "cativia de yuca". */
 function normalize(value: string): string {
@@ -45,11 +46,11 @@ function normalize(value: string): string {
 type CatalogRow = { id: string; name: string; price_cents: number; is_active: boolean };
 type Line = { catalog_item_id: string | null; item_name: string; unit_price_cents: number; quantity: number };
 
-async function resolveAppLines(db: Queryable, raw: unknown): Promise<{ lines: Line[]; warnings: string[] }> {
+async function resolveAppLines(db: Queryable, businessId: string, raw: unknown): Promise<{ lines: Line[]; warnings: string[] }> {
   if (!Array.isArray(raw) || raw.length === 0) throw new HttpError(400, "El pedido no trae productos.");
   if (raw.length > MAX_ITEMS) throw new HttpError(400, "Demasiados productos en un solo pedido.");
 
-  const [rows] = await db.query<RowDataPacket[]>(`SELECT id, name, price_cents, is_active FROM catalog_items`);
+  const [rows] = await db.query<RowDataPacket[]>(`SELECT id, name, price_cents, is_active FROM catalog_items WHERE business_id = ?`, [businessId]);
   const byId = new Map<string, CatalogRow>();
   const byName = new Map<string, CatalogRow>();
   for (const r of rows) {
@@ -75,7 +76,7 @@ async function resolveAppLines(db: Queryable, raw: unknown): Promise<{ lines: Li
     const found = (productId && byId.get(productId)) || byName.get(normalize(description));
     if (found && found.is_active) {
       if (found.price_cents !== appPrice) {
-        warnings.push(`${found.name}: en la app ${formatRD(appPrice)}, en Ordina ${formatRD(found.price_cents)}`);
+        warnings.push(`${found.name}: en la app ${centsToPlain(appPrice)}, en Ordina ${centsToPlain(found.price_cents)}`);
       }
       return { catalog_item_id: found.id, item_name: found.name.slice(0, 120), unit_price_cents: found.price_cents, quantity: quantity as number };
     }
@@ -87,10 +88,10 @@ async function resolveAppLines(db: Queryable, raw: unknown): Promise<{ lines: Li
 
 type Saved = { id: string; orderNumber: number | null };
 
-async function findByExternalId(db: Queryable, externalId: string): Promise<Saved | null> {
+async function findByExternalId(db: Queryable, businessId: string, externalId: string): Promise<Saved | null> {
   const [rows] = await db.query<RowDataPacket[]>(
-    `SELECT id${schemaFeatures().ordersNumber ? ", order_number" : ""} FROM orders WHERE external_order_id = ? LIMIT 1`,
-    [externalId],
+    `SELECT id${schemaFeatures().ordersNumber ? ", order_number" : ""} FROM orders WHERE business_id = ? AND external_order_id = ? LIMIT 1`,
+    [businessId, externalId],
   );
   if (rows.length === 0) return null;
   return { id: String(rows[0].id), orderNumber: rows[0].order_number == null ? null : num(rows[0].order_number) };
@@ -111,7 +112,8 @@ const ok = ({ id, orderNumber }: Saved, duplicate: boolean) =>
 
 export async function POST(request: Request) {
   try {
-    if (!webOrdersSecretMatches(request)) {
+    const businessId = await resolveWebhookBusiness(request);
+    if (!businessId) {
       return Response.json({ error: "No autorizado." }, { status: 401 });
     }
     const db = await getDb();
@@ -126,7 +128,7 @@ export async function POST(request: Request) {
     }
 
     // Idempotencia: si ya llegó, se devuelve el mismo pedido.
-    const existing = await findByExternalId(db, externalId);
+    const existing = await findByExternalId(db, businessId, externalId);
     if (existing) return ok(existing, true);
 
     const customer = (body.customer && typeof body.customer === "object" ? body.customer : {}) as Record<string, unknown>;
@@ -161,7 +163,7 @@ export async function POST(request: Request) {
 
     try {
       const saved = await withTransaction(async (conn) => {
-        const { lines, warnings } = await resolveAppLines(conn, body.items);
+        const { lines, warnings } = await resolveAppLines(conn, businessId, body.items);
         const total = lines.reduce((sum, l) => sum + l.unit_price_cents * l.quantity, 0);
         if (!(total > 0)) throw new HttpError(400, "El total del pedido debe ser mayor que cero.");
         if (!Number.isSafeInteger(total) || total > 2_000_000_000) throw new HttpError(400, "El total es demasiado alto.");
@@ -172,19 +174,19 @@ export async function POST(request: Request) {
           .slice(0, 2000);
 
         const orderId = crypto.randomUUID();
-        const orderNumber = await nextOrderNumber(conn); // primero el contador: evita bloqueos cruzados
+        const orderNumber = await nextOrderNumber(conn, businessId); // primero el contador: evita bloqueos cruzados
         await conn.query(
-          `INSERT INTO orders (id, channel, customer_name, customer_phone, scheduled_for, status, total_cents, deposit_cents, notes,
+          `INSERT INTO orders (id, business_id, channel, customer_name, customer_phone, scheduled_for, status, total_cents, deposit_cents, notes,
                                external_order_id, fulfillment, delivery_address, payment_method, cash_tendered_cents)
-           VALUES (?, 'app', ?, ?, ?, 'pending', ?, 0, ?, ?, ?, ?, ?, ?)`,
-          [orderId, customerName, phone, scheduledFor, total, fullNotes || null, externalId, fulfillment, address, paymentMethod, cashTendered],
+           VALUES (?, ?, 'app', ?, ?, ?, 'pending', ?, 0, ?, ?, ?, ?, ?, ?)`,
+          [orderId, businessId, customerName, phone, scheduledFor, total, fullNotes || null, externalId, fulfillment, address, paymentMethod, cashTendered],
         );
-        if (orderNumber !== null) await conn.query(`UPDATE orders SET order_number = ? WHERE id = ?`, [orderNumber, orderId]);
+        if (orderNumber !== null) await conn.query(`UPDATE orders SET order_number = ? WHERE id = ? AND business_id = ?`, [orderNumber, orderId, businessId]);
         for (const l of lines) {
           await conn.query(
-            `INSERT INTO order_items (id, order_id, catalog_item_id, item_name, qty, unit_price_cents)
-             VALUES (?, ?, ?, ?, ?, ?)`,
-            [crypto.randomUUID(), orderId, l.catalog_item_id, l.item_name, l.quantity, l.unit_price_cents],
+            `INSERT INTO order_items (id, business_id, order_id, catalog_item_id, item_name, qty, unit_price_cents)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            [crypto.randomUUID(), businessId, orderId, l.catalog_item_id, l.item_name, l.quantity, l.unit_price_cents],
           );
         }
         return { id: orderId, orderNumber };
@@ -192,8 +194,8 @@ export async function POST(request: Request) {
       return ok(saved, false);
     } catch (error) {
       // Dos envíos al mismo tiempo: el segundo choca con el índice único y devuelve el primero.
-      if (isDuplicateKey(error, "external_order_id")) {
-        const again = await findByExternalId(db, externalId);
+      if (isDuplicateKey(error, "external")) {
+        const again = await findByExternalId(db, businessId, externalId);
         if (again) return ok(again, true);
       }
       throw error;

@@ -97,8 +97,7 @@ export function describeServerError(error: unknown): string {
   const code = e?.code ?? "";
   const message = e?.message ?? "";
   if (message.includes("DATABASE_URL")) return "Falta DATABASE_URL en las variables de Vercel.";
-  if (message.includes("ADMIN_PASSWORD")) return "Falta ADMIN_PASSWORD en las variables de Vercel.";
-  if (message.includes("ADMIN_SESSION_SECRET")) return "Falta ADMIN_SESSION_SECRET (mínimo 16 caracteres) en las variables de Vercel.";
+  if (message.includes("SESSION_SECRET")) return "Falta SESSION_SECRET (mínimo 16 caracteres) en las variables de Vercel.";
   if (code === "ER_ACCESS_DENIED_ERROR" || code === "ER_DBACCESS_DENIED_ERROR") {
     return "La base de datos rechazó el usuario o la contraseña de DATABASE_URL.";
   }

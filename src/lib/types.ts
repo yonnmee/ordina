@@ -44,6 +44,7 @@ export type ShiftClosing = {
 export type CatalogItem = {
   id: string;
   name: string;
+  sku: string | null;
   category: string;
   category_name: string;
   price_cents: number;

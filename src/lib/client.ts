@@ -17,7 +17,7 @@ export async function api<T>(url: string, init?: { method?: string; body?: unkno
     body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
     cache: "no-store",
   });
-  if (response.status === 401 && !url.startsWith("/api/admin/login")) {
+  if (response.status === 401 && !url.startsWith("/api/auth/")) {
     window.location.href = "/login";
     throw new ApiError(401, "Sesión vencida.");
   }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { getCurrencySymbol } from "@/lib/money";
 
 export function cx(...classes: (string | false | null | undefined)[]) {
   return classes.filter(Boolean).join(" ");
@@ -67,19 +68,19 @@ export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(inputClass, props.className)} />;
 }
 
-/** Campo de dinero en RD$: se escribe como texto y se convierte a centavos con parseRdToCents. */
+/** Campo de dinero en la moneda del negocio: se escribe como texto y se convierte a centavos con parseRdToCents. */
 export function MoneyInput(props: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type">) {
   return (
     <div className="relative">
       <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs font-medium text-pos-slate">
-        RD$
+        {getCurrencySymbol()}
       </span>
       <input
         inputMode="decimal"
         autoComplete="off"
         placeholder="0.00"
         {...props}
-        className={cx(inputClass, "pl-11 tabular-nums", props.className)}
+        className={cx(inputClass, getCurrencySymbol().length > 3 ? "pl-14" : "pl-11", "tabular-nums", props.className)}
       />
     </div>
   );
@@ -266,6 +267,24 @@ export function Alert({ children, tone = "info" }: { children: ReactNode; tone?:
 
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="px-5 py-10 text-center text-sm text-pos-slate">{children}</p>;
+}
+
+/** Estado vacío con una acción clara: dice qué falta y cómo seguir. */
+export function EmptyState({ title, text, action }: { title: string; text: string; action?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-pos-line-inner bg-pos-soft px-6 py-10 text-center">
+      <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-full bg-pos-blue-soft text-pos-blue-ink">
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 3 4 7v10l8 4 8-4V7l-8-4ZM4 7l8 4 8-4M12 11v10" />
+        </svg>
+      </span>
+      <div className="flex flex-col gap-1">
+        <p className="text-base font-semibold text-pos-ink">{title}</p>
+        <p className="max-w-sm text-sm text-pos-slate">{text}</p>
+      </div>
+      {action}
+    </div>
+  );
 }
 
 /** Ventana modal sencilla (anular, producto libre). */

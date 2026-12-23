@@ -6,6 +6,7 @@ import { CHANNEL_LABEL, PAYMENT_SOURCE_LABEL, type Channel } from "@/lib/labels"
 import { describeDifference, formatRD, parseRdToCents } from "@/lib/money";
 import { businessDateToday, dateRangeError, formatBusinessDate, formatDateRange, formatDateTime } from "@/lib/time";
 import type { RangeReport, Report, Shift, ShiftReport } from "@/lib/types";
+import { useBusiness } from "./business-context";
 import { ChannelBars, IncomeExpenseChart, TopProductsDonut } from "./charts";
 import { useShift } from "./shift-context";
 import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, inputClass, Kpi, MoneyInput, Segmented, Textarea, useToast } from "./ui";
@@ -15,6 +16,7 @@ type Mode = "shift" | "range";
 
 export function ReporteView() {
   const { refresh: refreshShift, shift: openShift } = useShift();
+  const { business, receiptFooter } = useBusiness();
   const toast = useToast();
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [shiftId, setShiftId] = useState<string>("");
@@ -159,7 +161,10 @@ export function ReporteView() {
         <>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h1 className="text-lg font-semibold">
-              <span className="print-only text-sm font-normal text-pos-slate">ORDINA · Sandra Empanadas</span>
+              <span className="print-only text-sm font-normal text-pos-slate">
+                ORDINA · {business.name}
+                {business.phone ? ` · ${business.phone}` : ""}
+              </span>
               {report.kind === "shift"
                 ? `Cierre del ${formatBusinessDate(report.shift.business_date)}`
                 : `Cierres del ${formatDateRange(report.from, report.to)}`}
@@ -181,6 +186,7 @@ export function ReporteView() {
               {report.channel && <> · Canal: {CHANNEL_LABEL[report.channel]}</>}
             </p>
           </div>
+          {receiptFooter && <p className="print-only text-xs text-pos-slate">{receiptFooter}</p>}
 
           <div className={cx("grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4", loading && "opacity-60")}>
             <Kpi tone="blue" icon="M4 17l6-6 4 4 6-8M15 7h5v5" label="Ventas totales" value={formatRD(f.total_cents)} sub={`${f.count} ${f.count === 1 ? "venta pagada" : "ventas pagadas"}`} />

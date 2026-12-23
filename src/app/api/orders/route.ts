@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/auth";
+import { requireBusinessSession } from "@/lib/auth";
 import { getDb, withTransaction } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { isCents } from "@/lib/money";
@@ -7,10 +7,9 @@ import { schemaFeatures } from "@/lib/schema";
 
 /** Pedidos recientes, con los activos primero. */
 export async function GET(request: Request) {
-  const denied = requireAdmin(request);
-  if (denied) return denied;
   try {
-    return Response.json({ orders: await listOrders(await getDb()) });
+    const { businessId } = await requireBusinessSession(request);
+    return Response.json({ orders: await listOrders(await getDb(), businessId) });
   } catch (error) {
     return handleError(error, "GET /api/orders");
   }
@@ -23,9 +22,8 @@ export async function GET(request: Request) {
  * No registra dinero: el cobro se registra una sola vez, como venta, al entregar.
  */
 export async function POST(request: Request) {
-  const denied = requireAdmin(request);
-  if (denied) return denied;
   try {
+    const { businessId } = await requireBusinessSession(request);
     const body = await readJson(request);
     const channel = body.channel;
     // Los pedidos creados aquí son de mostrador; los de la app entran por /api/integrations/app-orders.
@@ -49,33 +47,33 @@ export async function POST(request: Request) {
     if (!isCents(deposit)) throw new HttpError(400, "El abono no es válido.");
 
     const id = await withTransaction(async (conn) => {
-      const lines = await resolveLines(conn, body.items, { maxName: 120 });
+      const lines = await resolveLines(conn, businessId, body.items, { maxName: 120 });
       const total = lines.reduce((sum, l) => sum + l.unit_price_cents * l.quantity, 0);
       if (!(total > 0)) throw new HttpError(400, "El total del pedido debe ser mayor que cero.");
       if (!Number.isSafeInteger(total) || total > 2_000_000_000) throw new HttpError(400, "El total es demasiado alto.");
       if (deposit > total) throw new HttpError(400, "El abono no puede ser mayor que el total.");
 
       const orderId = crypto.randomUUID();
-      const orderNumber = await nextOrderNumber(conn); // primero el contador: evita bloqueos cruzados
+      const orderNumber = await nextOrderNumber(conn, businessId); // primero el contador: evita bloqueos cruzados
       if (schemaFeatures().ordersTakenBy) {
         await conn.query(
-          `INSERT INTO orders (id, channel, customer_name, customer_phone, scheduled_for, status, total_cents, deposit_cents, notes, taken_by)
-           VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)`,
-          [orderId, channel, customerName, phone, scheduledFor, total, deposit, notes, takenBy],
+          `INSERT INTO orders (id, business_id, channel, customer_name, customer_phone, scheduled_for, status, total_cents, deposit_cents, notes, taken_by)
+           VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)`,
+          [orderId, businessId, channel, customerName, phone, scheduledFor, total, deposit, notes, takenBy],
         );
       } else {
         await conn.query(
-          `INSERT INTO orders (id, channel, customer_name, customer_phone, scheduled_for, status, total_cents, deposit_cents, notes)
-           VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
-          [orderId, channel, customerName, phone, scheduledFor, total, deposit, notes],
+          `INSERT INTO orders (id, business_id, channel, customer_name, customer_phone, scheduled_for, status, total_cents, deposit_cents, notes)
+           VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
+          [orderId, businessId, channel, customerName, phone, scheduledFor, total, deposit, notes],
         );
       }
-      if (orderNumber !== null) await conn.query(`UPDATE orders SET order_number = ? WHERE id = ?`, [orderNumber, orderId]);
+      if (orderNumber !== null) await conn.query(`UPDATE orders SET order_number = ? WHERE id = ? AND business_id = ?`, [orderNumber, orderId, businessId]);
       for (const l of lines) {
         await conn.query(
-          `INSERT INTO order_items (id, order_id, catalog_item_id, item_name, qty, unit_price_cents)
-           VALUES (?, ?, ?, ?, ?, ?)`,
-          [crypto.randomUUID(), orderId, l.catalog_item_id, l.item_name, l.quantity, l.unit_price_cents],
+          `INSERT INTO order_items (id, business_id, order_id, catalog_item_id, item_name, qty, unit_price_cents)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [crypto.randomUUID(), businessId, orderId, l.catalog_item_id, l.item_name, l.quantity, l.unit_price_cents],
         );
       }
       return orderId;

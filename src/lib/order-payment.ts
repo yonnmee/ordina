@@ -19,17 +19,17 @@ export type LockedOrder = {
 };
 
 /** Lee y bloquea el pedido (FOR UPDATE) con el estado de su venta. 404 si no existe. */
-export async function lockOrder(conn: Queryable, id: string): Promise<LockedOrder> {
+export async function lockOrder(conn: Queryable, businessId: string, id: string): Promise<LockedOrder> {
   const [rows] = await conn.query<RowDataPacket[]>(
     `SELECT id, channel, customer_name, status, total_cents, sale_id${schemaFeatures().ordersPaidAt ? ", paid_at" : ""}
-       FROM orders WHERE id = ? FOR UPDATE`,
-    [id],
+       FROM orders WHERE id = ? AND business_id = ? FOR UPDATE`,
+    [id, businessId],
   );
   const r = rows[0];
   if (!r) throw new HttpError(404, "Pedido no encontrado.");
   let saleStatus: LockedOrder["sale_status"] = null;
   if (r.sale_id) {
-    const [s] = await conn.query<RowDataPacket[]>(`SELECT status FROM sales WHERE id = ?`, [r.sale_id]);
+    const [s] = await conn.query<RowDataPacket[]>(`SELECT status FROM sales WHERE id = ? AND business_id = ?`, [r.sale_id, businessId]);
     saleStatus = s[0]?.status ?? null;
   }
   return {
@@ -55,6 +55,7 @@ export function isPaid(o: LockedOrder): boolean {
  */
 export async function chargeOrder(
   conn: Queryable,
+  businessId: string,
   order: LockedOrder,
   shiftId: string,
   method: PaymentMethod,
@@ -62,8 +63,8 @@ export async function chargeOrder(
 ): Promise<string> {
   const total = order.total_cents;
   const [items] = await conn.query<RowDataPacket[]>(
-    `SELECT catalog_item_id, item_name, qty, unit_price_cents FROM order_items WHERE order_id = ?`,
-    [order.id],
+    `SELECT catalog_item_id, item_name, qty, unit_price_cents FROM order_items WHERE order_id = ? AND business_id = ?`,
+    [order.id, businessId],
   );
   if (items.length === 0) throw new HttpError(409, "El pedido no tiene productos.");
   const itemsTotal = items.reduce((s, it) => s + num(it.unit_price_cents) * num(it.qty), 0);
@@ -72,31 +73,31 @@ export async function chargeOrder(
 
   const cash = method === "efectivo" ? total : 0;
   const transfer = total - cash;
-  const bank = method === "transferencia" ? await resolveTransferBank(conn, rawBank, transfer) : null;
+  const bank = method === "transferencia" ? await resolveTransferBank(conn, businessId, rawBank, transfer) : null;
   const saleId = crypto.randomUUID();
   const saleNote = `Pedido · ${order.customer_name} · ${PAYMENT_METHOD_LABEL[method]}`.slice(0, 1000);
   // Si la base todavía no acepta 'app' en ventas, se anota como WhatsApp.
   const channel = order.channel === "app" && !schemaFeatures().salesApp ? "whatsapp" : order.channel;
   if (schemaFeatures().salesTransferBank) {
     await conn.query(
-      `INSERT INTO sales (id, shift_id, channel, cash_cents, transfer_cents, total_cents, status, note, transfer_bank)
-       VALUES (?, ?, ?, ?, ?, ?, 'paid', ?, ?)`,
-      [saleId, shiftId, channel, cash, transfer, total, saleNote, bank],
+      `INSERT INTO sales (id, business_id, shift_id, channel, cash_cents, transfer_cents, total_cents, status, note, transfer_bank)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'paid', ?, ?)`,
+      [saleId, businessId, shiftId, channel, cash, transfer, total, saleNote, bank],
     );
   } else {
     await conn.query(
-      `INSERT INTO sales (id, shift_id, channel, cash_cents, transfer_cents, total_cents, status, note)
-       VALUES (?, ?, ?, ?, ?, ?, 'paid', ?)`,
-      [saleId, shiftId, channel, cash, transfer, total, saleNote],
+      `INSERT INTO sales (id, business_id, shift_id, channel, cash_cents, transfer_cents, total_cents, status, note)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'paid', ?)`,
+      [saleId, businessId, shiftId, channel, cash, transfer, total, saleNote],
     );
   }
   for (const it of items) {
     const qty = num(it.qty);
     const price = num(it.unit_price_cents);
     await conn.query(
-      `INSERT INTO sale_items (id, sale_id, catalog_item_id, item_name, unit_price_cents, quantity, line_total_cents)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [crypto.randomUUID(), saleId, it.catalog_item_id ?? null, it.item_name, price, qty, price * qty],
+      `INSERT INTO sale_items (id, business_id, sale_id, catalog_item_id, item_name, unit_price_cents, quantity, line_total_cents)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [crypto.randomUUID(), businessId, saleId, it.catalog_item_id ?? null, it.item_name, price, qty, price * qty],
     );
   }
   return saleId;

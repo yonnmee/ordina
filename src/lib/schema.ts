@@ -13,6 +13,7 @@ import { logServerError } from "./http";
  * 6. db/migrations/006_descuentos.sql: descuento de cada venta (si falla, la app sigue sin descuentos).
  * 7. db/migrations/007_numero_orden_entregado.sql: número de orden y hora real de entrega (si falla, la app sigue sin eso).
  * 8. db/migrations/008_pago_pedidos.sql: pago de pedidos separado de la entrega (si falla, la app sigue sin eso).
+ * 9. db/migrations/009_multitenant.sql: usuarios, negocios y business_id en todas las tablas (ver addTenantColumns y finishTenancy).
  * Las tablas que ya existen no se vuelven a declarar. Nunca borra tablas ni datos.
  */
 
@@ -117,6 +118,115 @@ const CATEGORY_TABLE = (table: string) => `CREATE TABLE IF NOT EXISTS ${table} (
     UNIQUE KEY uq_${table}_name (name)
   ) ENGINE=InnoDB`;
 
+
+/** Negocios y usuarios (multi-tenant). Los ids son UUID con collation binaria, igual que business_id en cada tabla. */
+const TENANCY_TABLES = [
+  `CREATE TABLE IF NOT EXISTS users (
+    id CHAR(36) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
+    full_name VARCHAR(120) NOT NULL,
+    email VARCHAR(254) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_users_email (email)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS businesses (
+    id CHAR(36) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
+    owner_user_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
+    name VARCHAR(120) NOT NULL,
+    slug VARCHAR(60) NOT NULL,
+    currency_symbol VARCHAR(8) NOT NULL DEFAULT 'RD$',
+    phone VARCHAR(30) NULL,
+    address VARCHAR(255) NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_businesses_slug (slug),
+    INDEX idx_businesses_owner (owner_user_id),
+    CONSTRAINT fk_businesses_owner FOREIGN KEY (owner_user_id) REFERENCES users(id)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS business_members (
+    id CHAR(36) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
+    business_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
+    user_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
+    role ENUM('OWNER', 'ADMIN', 'CASHIER') NOT NULL DEFAULT 'CASHIER',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_members_business_user (business_id, user_id),
+    INDEX idx_members_user (user_id),
+    CONSTRAINT fk_members_business FOREIGN KEY (business_id) REFERENCES businesses(id),
+    CONSTRAINT fk_members_user FOREIGN KEY (user_id) REFERENCES users(id)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS business_settings (
+    business_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
+    setting_key VARCHAR(60) NOT NULL,
+    setting_value TEXT NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (business_id, setting_key),
+    CONSTRAINT fk_settings_business FOREIGN KEY (business_id) REFERENCES businesses(id)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS business_integrations (
+    id CHAR(36) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
+    business_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
+    kind VARCHAR(30) NOT NULL DEFAULT 'web_orders',
+    api_key VARCHAR(60) NOT NULL,
+    webhook_secret_hash CHAR(64) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    rotated_at TIMESTAMP NULL,
+    UNIQUE KEY uq_integrations_api_key (api_key),
+    UNIQUE KEY uq_integrations_business_kind (business_id, kind),
+    CONSTRAINT fk_integrations_business FOREIGN KEY (business_id) REFERENCES businesses(id)
+  ) ENGINE=InnoDB`,
+];
+
+/** Pedidos e inventario (db/migrations/002_orders_inventory.sql) para bases nuevas. */
+const ORDER_INVENTORY_TABLES = [
+  `CREATE TABLE IF NOT EXISTS orders (
+    id CHAR(36) COLLATE utf8mb4_bin PRIMARY KEY,
+    channel ENUM('counter', 'whatsapp') NOT NULL DEFAULT 'whatsapp',
+    customer_name VARCHAR(120) NOT NULL,
+    customer_phone VARCHAR(30) NULL,
+    scheduled_for DATETIME NULL,
+    status ENUM('pending', 'preparing', 'ready', 'delivered', 'cancelled') NOT NULL DEFAULT 'pending',
+    total_cents INT NOT NULL,
+    deposit_cents INT NOT NULL DEFAULT 0,
+    sale_id CHAR(36) COLLATE utf8mb4_bin NULL,
+    notes TEXT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_orders_sale FOREIGN KEY (sale_id) REFERENCES sales(id)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS order_items (
+    id CHAR(36) COLLATE utf8mb4_bin PRIMARY KEY,
+    order_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
+    catalog_item_id VARCHAR(100) COLLATE utf8mb4_bin NULL,
+    item_name VARCHAR(120) NOT NULL,
+    qty INT NOT NULL,
+    unit_price_cents INT NOT NULL,
+    CONSTRAINT fk_order_items_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    CONSTRAINT fk_order_items_catalog FOREIGN KEY (catalog_item_id) REFERENCES catalog_items(id)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS inventory_items (
+    id CHAR(36) COLLATE utf8mb4_bin PRIMARY KEY,
+    name VARCHAR(120) NOT NULL,
+    unit VARCHAR(20) NOT NULL,
+    stock_qty DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    min_stock_qty DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    status ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS inventory_movements (
+    id CHAR(36) COLLATE utf8mb4_bin PRIMARY KEY,
+    inventory_item_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
+    shift_id CHAR(36) NULL,
+    movement_type ENUM('purchase', 'sale', 'waste', 'adjustment') NOT NULL,
+    qty_delta DECIMAL(10,2) NOT NULL,
+    unit_cost_cents INT NULL,
+    expense_id CHAR(36) NULL,
+    sale_id CHAR(36) NULL,
+    notes VARCHAR(255) NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_inv_mov_item FOREIGN KEY (inventory_item_id) REFERENCES inventory_items(id)
+  ) ENGINE=InnoDB`,
+];
+
 type Step = () => Promise<unknown>;
 
 const tableName = (sql: string) => /CREATE TABLE IF NOT EXISTS (\w+)/.exec(sql)![1];
@@ -156,48 +266,35 @@ async function migrate(pool: mysql.Pool): Promise<void> {
 
   // Solo se crea lo que falta. Las tablas que ya existen (por ejemplo, creadas a mano en TiDB)
   // no se tocan, así no importa si sus tipos o collations son un poco distintos.
-  const creates = [...TABLES_001, CATEGORY_TABLE("product_categories"), CATEGORY_TABLE("expense_categories")];
+  const creates = [
+    ...TENANCY_TABLES,
+    ...TABLES_001,
+    CATEGORY_TABLE("product_categories"),
+    CATEGORY_TABLE("expense_categories"),
+    ...ORDER_INVENTORY_TABLES,
+    BANK_TABLE,
+    COUNTERS_TABLE,
+  ];
   for (const sql of creates) {
     const name = tableName(sql);
     if (!tables.has(name)) await required(`crear ${name}`, () => pool.query(sql));
   }
+  tables = await existingTables(pool);
 
-  // Categorías de gastos de siempre.
-  await optional("categorías de gastos", () =>
-    pool.query(
-      `INSERT IGNORE INTO expense_categories (id, name) VALUES
-         ('insumos', 'Insumos'), ('gas', 'Gas'), ('empaques', 'Empaques'), ('delivery', 'Delivery'), ('otros', 'Otros')`,
-    ),
-  );
-
-  // Las categorías de productos que ya usan los productos.
-  await optional("categorías de productos", () =>
-    pool.query(
-      `INSERT IGNORE INTO product_categories (id, name)
-       SELECT DISTINCT category, CONCAT(UPPER(LEFT(category, 1)), SUBSTRING(category, 2))
-         FROM catalog_items`,
-    ),
-  );
+  // Multi-negocio: business_id (todavía aceptando NULL) en cada tabla. Los índices y el NOT NULL van al final.
+  await required("business_id en las tablas", () => addTenantColumns(pool, tables));
 
   // expenses.category deja de ser una lista fija para aceptar categorías nuevas.
   await optional("expenses.category a texto", () => expenseCategoryToText(pool));
 
   // 003: bancos para transferencias y "Tomado por" en pedidos (solo agrega).
-  if (!tables.has("bank_accounts")) await optional("crear bank_accounts", () => pool.query(BANK_TABLE));
-  await optional("bancos de siempre", () =>
-    pool.query(`INSERT IGNORE INTO bank_accounts (id, bank_name) VALUES ('banreservas', 'Banreservas'), ('popular', 'Popular')`),
-  );
   await optional("sales.transfer_bank", () => addColumn(pool, "sales", "transfer_bank", "VARCHAR(40) NULL"));
   if (tables.has("orders")) await optional("orders.taken_by", () => addColumn(pool, "orders", "taken_by", "VARCHAR(100) NULL"));
 
-  // 004: ajustes generales (solo agrega una tabla).
-  if (!tables.has("app_settings")) await optional("crear app_settings", () => pool.query(SETTINGS_TABLE));
-
-  // 005: canal "App" (pedidos de la app web de Sandra Empanadas). Solo agrega.
+  // 005: canal "App" (pedidos de la app web de cada negocio). Solo agrega.
   if (tables.has("orders")) {
     await optional("orders.channel con 'app'", () => addEnumValue(pool, "orders", "channel", "ENUM('counter', 'whatsapp', 'app') NOT NULL DEFAULT 'whatsapp'"));
     await optional("orders.external_order_id", () => addColumn(pool, "orders", "external_order_id", "VARCHAR(64) NULL"));
-    await optional("índice único external_order_id", () => addUniqueIndex(pool, "orders", "uq_orders_external_order_id", "external_order_id"));
     await optional("orders.fulfillment", () => addColumn(pool, "orders", "fulfillment", "VARCHAR(20) NULL"));
     await optional("orders.delivery_address", () => addColumn(pool, "orders", "delivery_address", "VARCHAR(300) NULL"));
     await optional("orders.payment_method", () => addColumn(pool, "orders", "payment_method", "VARCHAR(20) NULL"));
@@ -211,15 +308,9 @@ async function migrate(pool: mysql.Pool): Promise<void> {
   await optional("sales.discount_authorized", () => addColumn(pool, "sales", "discount_authorized", "BOOLEAN NOT NULL DEFAULT FALSE"));
 
   // 007: número de orden corto y hora real de entrega (solo agrega).
-  if (!tables.has("order_counters")) await optional("crear order_counters", () => pool.query(COUNTERS_TABLE));
   if (tables.has("orders")) {
     await optional("orders.order_number", () => addColumn(pool, "orders", "order_number", "INT NULL"));
-    await optional("índice único order_number", () => addUniqueIndex(pool, "orders", "uq_orders_order_number", "order_number"));
     await optional("orders.delivered_at", () => addColumn(pool, "orders", "delivered_at", "DATETIME NULL"));
-    // El contador arranca después del número más alto que ya exista (solo la primera vez).
-    await optional("contador de órdenes", () =>
-      pool.query(`INSERT IGNORE INTO order_counters (name, value) SELECT 'orders', COALESCE(MAX(order_number), 0) FROM orders`),
-    );
   }
 
   // 008: pago separado de la entrega. Al crear la columna, los entregados con "Ya cobrado" quedan pagados.
@@ -234,6 +325,8 @@ async function migrate(pool: mysql.Pool): Promise<void> {
     });
   }
 
+  await required("índices por negocio y datos anteriores", () => finishTenancy(pool));
+
   await optional("revisar columnas nuevas", async () => {
     features = await detectFeatures(pool);
   });
@@ -242,12 +335,6 @@ async function migrate(pool: mysql.Pool): Promise<void> {
 const COUNTERS_TABLE = `CREATE TABLE IF NOT EXISTS order_counters (
     name VARCHAR(40) NOT NULL PRIMARY KEY,
     value INT NOT NULL DEFAULT 0
-  ) ENGINE=InnoDB`;
-
-const SETTINGS_TABLE = `CREATE TABLE IF NOT EXISTS app_settings (
-    setting_key VARCHAR(60) NOT NULL PRIMARY KEY,
-    setting_value TEXT NULL,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
   ) ENGINE=InnoDB`;
 
 const BANK_TABLE = `CREATE TABLE IF NOT EXISTS bank_accounts (
@@ -260,6 +347,153 @@ const BANK_TABLE = `CREATE TABLE IF NOT EXISTS bank_accounts (
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
   ) ENGINE=InnoDB`;
+
+
+/** Tablas que llevan business_id, con las tablas "padre" primero. */
+const TENANT_TABLES = [
+  "catalog_items",
+  "shifts",
+  "sales",
+  "sale_items",
+  "expenses",
+  "shift_closings",
+  "product_categories",
+  "expense_categories",
+  "bank_accounts",
+  "orders",
+  "order_items",
+  "inventory_items",
+  "inventory_movements",
+] as const;
+
+/** Índices por negocio: [nombre, columnas, único?]. Los únicos de antes (globales) se reemplazan por estos. */
+const TENANT_INDEXES: Record<string, [string, string, boolean][]> = {
+  catalog_items: [
+    ["idx_catalog_business_active", "business_id, is_active", false],
+    ["uq_catalog_business_sku", "business_id, sku", true],
+  ],
+  shifts: [
+    ["idx_shifts_business_status", "business_id, status, opened_at", false],
+    // Un solo turno abierto POR NEGOCIO (open_lock vale 1 mientras el turno está abierto y NULL cuando se cierra).
+    ["one_open_shift_per_business", "business_id, open_lock", true],
+  ],
+  sales: [["idx_sales_business_shift", "business_id, shift_id, status", false]],
+  sale_items: [["idx_sale_items_business", "business_id, sale_id", false]],
+  expenses: [["idx_expenses_business_shift", "business_id, shift_id, status", false]],
+  shift_closings: [["idx_closings_business", "business_id, shift_id", false]],
+  product_categories: [["uq_product_categories_business_name", "business_id, name", true]],
+  expense_categories: [["uq_expense_categories_business_name", "business_id, name", true]],
+  bank_accounts: [["idx_banks_business", "business_id", false]],
+  orders: [
+    ["idx_orders_business_status", "business_id, status, created_at", false],
+    ["uq_orders_business_number", "business_id, order_number", true],
+    ["uq_orders_business_external", "business_id, external_order_id", true],
+  ],
+  order_items: [["idx_order_items_business", "business_id, order_id", false]],
+  inventory_items: [["idx_inventory_business", "business_id, status", false]],
+  inventory_movements: [["idx_inv_mov_business", "business_id, created_at", false]],
+};
+
+/** Índices únicos globales de antes: se borran cuando ya existe su reemplazo por negocio. */
+const OLD_GLOBAL_INDEXES: [table: string, old: string, replacement: string][] = [
+  ["shifts", "one_open_shift_at_a_time", "one_open_shift_per_business"],
+  ["orders", "uq_orders_external_order_id", "uq_orders_business_external"],
+  ["orders", "uq_orders_order_number", "uq_orders_business_number"],
+  ["product_categories", "uq_product_categories_name", "uq_product_categories_business_name"],
+  ["expense_categories", "uq_expense_categories_name", "uq_expense_categories_business_name"],
+];
+
+/** Paso 1 de la migración 009: business_id (aceptando NULL todavía) y sku en cada tabla que exista. */
+async function addTenantColumns(pool: mysql.Pool, tables: Set<string>): Promise<void> {
+  for (const table of TENANT_TABLES) {
+    if (tables.has(table)) await addColumn(pool, table, "business_id", "CHAR(36) COLLATE utf8mb4_bin NULL");
+  }
+  await addColumn(pool, "catalog_items", "sku", "VARCHAR(60) NULL");
+}
+
+/**
+ * Paso 2 de la migración 009 (después de las columnas de 005 a 008):
+ * índices por negocio, datos viejos al negocio indicado en LEGACY_BUSINESS_SLUG, business_id NOT NULL y llaves foráneas.
+ * Todo es idempotente y nunca borra datos.
+ */
+async function finishTenancy(pool: mysql.Pool): Promise<void> {
+  const tables = await existingTables(pool);
+  const indexes = async () => {
+    const [rows] = await pool.query<RowDataPacket[]>(
+      `SELECT TABLE_NAME AS t, INDEX_NAME AS i FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE()`,
+    );
+    return new Set(rows.map((r) => `${String(r.t).toLowerCase()}.${String(r.i).toLowerCase()}`));
+  };
+
+  let have = await indexes();
+  for (const table of TENANT_TABLES) {
+    if (!tables.has(table)) continue;
+    for (const [name, columns, unique] of TENANT_INDEXES[table] ?? []) {
+      if (have.has(`${table}.${name}`)) continue;
+      await optional(`índice ${name}`, () => pool.query(`ALTER TABLE ${table} ADD ${unique ? "UNIQUE " : ""}INDEX ${name} (${columns})`));
+    }
+  }
+  have = await indexes();
+  for (const [table, old, replacement] of OLD_GLOBAL_INDEXES) {
+    if (have.has(`${table}.${old}`) && have.has(`${table}.${replacement}`)) {
+      await optional(`quitar índice global ${old}`, () => pool.query(`ALTER TABLE ${table} DROP INDEX ${old}`));
+    }
+  }
+
+  await optional("datos anteriores al negocio de LEGACY_BUSINESS_SLUG", () => adoptLegacyData(pool, tables));
+
+  // business_id obligatorio y con llave foránea, solo cuando ya no queda ninguna fila sin negocio.
+  const [nullable] = await pool.query<RowDataPacket[]>(
+    `SELECT TABLE_NAME AS t, IS_NULLABLE AS n FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND COLUMN_NAME = 'business_id'`,
+  );
+  const isNullable = new Map(nullable.map((r) => [String(r.t).toLowerCase(), r.n === "YES"]));
+  const [fks] = await pool.query<RowDataPacket[]>(
+    `SELECT TABLE_NAME AS t, CONSTRAINT_NAME AS c FROM information_schema.TABLE_CONSTRAINTS
+      WHERE TABLE_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = 'FOREIGN KEY'`,
+  );
+  const haveFk = new Set(fks.map((r) => `${String(r.t).toLowerCase()}.${String(r.c).toLowerCase()}`));
+  for (const table of TENANT_TABLES) {
+    if (!tables.has(table) || !isNullable.has(table)) continue;
+    if (isNullable.get(table)) {
+      const [orphans] = await pool.query<RowDataPacket[]>(`SELECT COUNT(*) AS n FROM ${table} WHERE business_id IS NULL`);
+      if (Number(orphans[0]?.n ?? 0) > 0) {
+        console.warn(`[ordina] ${table} tiene filas sin negocio. Define LEGACY_BUSINESS_SLUG con el negocio dueño de esos datos.`);
+        continue;
+      }
+      await optional(`${table}.business_id NOT NULL`, () =>
+        pool.query(`ALTER TABLE ${table} MODIFY COLUMN business_id CHAR(36) COLLATE utf8mb4_bin NOT NULL`),
+      );
+    }
+    if (!haveFk.has(`${table}.fk_${table}_business`)) {
+      await optional(`llave foránea ${table}.business_id`, () =>
+        pool.query(`ALTER TABLE ${table} ADD CONSTRAINT fk_${table}_business FOREIGN KEY (business_id) REFERENCES businesses(id)`),
+      );
+    }
+  }
+}
+
+/**
+ * Una sola vez: los datos que existían antes de ser multi-negocio (business_id NULL) pasan al negocio cuyo slug
+ * está en LEGACY_BUSINESS_SLUG. Hay que fijarlo a propósito: si no, nadie hereda datos por accidente.
+ */
+async function adoptLegacyData(pool: mysql.Pool, tables: Set<string>): Promise<void> {
+  const slug = process.env.LEGACY_BUSINESS_SLUG?.trim();
+  if (!slug) return;
+  const [found] = await pool.query<RowDataPacket[]>(`SELECT id FROM businesses WHERE slug = ? LIMIT 1`, [slug]);
+  const businessId = found[0]?.id as string | undefined;
+  if (!businessId) return;
+  for (const table of TENANT_TABLES) {
+    if (tables.has(table)) await pool.query(`UPDATE ${table} SET business_id = ? WHERE business_id IS NULL`, [businessId]);
+  }
+  if (tables.has("app_settings")) {
+    await pool.query(
+      `INSERT IGNORE INTO business_settings (business_id, setting_key, setting_value)
+       SELECT ?, setting_key, setting_value FROM app_settings`,
+      [businessId],
+    );
+  }
+}
 
 async function columnsOf(pool: mysql.Pool, table: string): Promise<Set<string>> {
   const [rows] = await pool.query<RowDataPacket[]>(
@@ -287,15 +521,6 @@ async function enumHasApp(pool: mysql.Pool, table: string, column: string): Prom
     [table, column],
   );
   return rows.length > 0 && /'app'/.test(String(rows[0].ct));
-}
-
-async function addUniqueIndex(pool: mysql.Pool, table: string, name: string, column: string): Promise<void> {
-  const [rows] = await pool.query<RowDataPacket[]>(
-    `SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ? LIMIT 1`,
-    [table, name],
-  );
-  if (rows.length > 0) return;
-  await pool.query(`ALTER TABLE ${table} ADD UNIQUE INDEX ${name} (${column})`);
 }
 
 /** Qué partes de las migraciones 003 a 008 están disponibles (si fallaron, la app sigue sin ellas). */
@@ -360,7 +585,7 @@ async function detectFeatures(pool: mysql.Pool): Promise<SchemaFeatures> {
     ordersTakenBy: orderCols.has("taken_by"),
     ordersApp,
     salesApp: await enumHasApp(pool, "sales", "channel"),
-    appSettings: tables.has("app_settings"),
+    appSettings: tables.has("business_settings"),
     salesDiscount: DISCOUNT_COLUMNS.every((c) => salesCols.has(c)),
     ordersNumber,
     ordersDeliveredAt: orderCols.has("delivered_at"),

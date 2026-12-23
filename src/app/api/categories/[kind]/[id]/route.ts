@@ -1,14 +1,15 @@
 import type { ResultSetHeader } from "mysql2/promise";
-import { requireAdmin } from "@/lib/auth";
+import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
 import { CATEGORY_TABLE, parseKind } from "@/lib/categories";
 import { getDb, isDuplicateKey } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 
 /** Renombra o activa/desactiva una categoría. Nunca se borra: ventas, productos y gastos la usan. */
 export async function PATCH(request: Request, ctx: { params: Promise<{ kind: string; id: string }> }) {
-  const denied = requireAdmin(request);
-  if (denied) return denied;
   try {
+    const session = await requireBusinessSession(request);
+    requireRole(session, MANAGER_ROLES);
+    const { businessId } = session;
     const { kind: rawKind, id } = await ctx.params;
     const kind = parseKind(rawKind);
     if (!kind) throw new HttpError(404, "Tipo de categoría no válido.");
@@ -27,8 +28,8 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ kind: str
     if (sets.length === 0) throw new HttpError(400, "No hay cambios.");
     try {
       const [result] = await (await getDb()).query<ResultSetHeader>(
-        `UPDATE ${CATEGORY_TABLE[kind]} SET ${sets.join(", ")} WHERE id = ?`,
-        [...values, id],
+        `UPDATE ${CATEGORY_TABLE[kind]} SET ${sets.join(", ")} WHERE id = ? AND business_id = ?`,
+        [...values, id, businessId],
       );
       if (result.affectedRows === 0) throw new HttpError(404, "Categoría no encontrada.");
     } catch (error) {
