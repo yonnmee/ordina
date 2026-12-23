@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 import { withTransaction } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { isCents } from "@/lib/money";
+import { parsePersonName } from "@/lib/person-name";
 import { computeShiftTotals, getClosing, getShift, isUuid } from "@/lib/queries";
 
 /**
@@ -17,7 +18,8 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     const { id } = await ctx.params;
     if (!isUuid(id)) throw new HttpError(404, "Turno no encontrado.");
     const body = await readJson(request);
-    const closedBy = text(body.closed_by, "quién cierra el turno", { max: 100 })!;
+    const closedBy = parsePersonName(text(body.closed_by, "quién cierra el turno", { max: 100 })!);
+    if (!closedBy) throw new HttpError(400, "Quien cierra el turno debe ser un nombre: solo letras, sin números.");
     const note = text(body.closing_note, "la nota de cierre", { max: 2000, required: false });
     if (!isCents(body.counted_cash_cents)) throw new HttpError(400, "El efectivo contado no es válido.");
     const counted = body.counted_cash_cents;

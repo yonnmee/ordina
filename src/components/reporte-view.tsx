@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import { CHANNEL_LABEL, PAYMENT_SOURCE_LABEL, type Channel } from "@/lib/labels";
 import { describeDifference, formatRD, parseRdToCents } from "@/lib/money";
+import { parsePersonName, withoutDigits } from "@/lib/person-name";
 import { businessDateToday, dateRangeError, formatBusinessDate, formatDateRange, formatDateTime } from "@/lib/time";
 import type { RangeReport, Report, Shift, ShiftReport } from "@/lib/types";
 import { ChannelBars, IncomeExpenseChart, TopProductsDonut } from "./charts";
@@ -320,6 +321,8 @@ function RangeShifts({ report }: { report: RangeReport }) {
   );
 }
 
+const LETTERS_ONLY = "En “Cierra” escribe un nombre: solo letras, sin números.";
+
 function CloseShiftForm({ report, onClosed }: { report: ShiftReport; onClosed: () => Promise<void> }) {
   const [closedBy, setClosedBy] = useState("");
   const [counted, setCounted] = useState("");
@@ -337,12 +340,14 @@ function CloseShiftForm({ report, onClosed }: { report: ShiftReport; onClosed: (
         onSubmit={async (e) => {
           e.preventDefault();
           setError(null);
+          const closerName = parsePersonName(closedBy);
           if (!closedBy.trim()) return setError("Escribe quién cierra.");
+          if (!closerName) return setError(LETTERS_ONLY);
           if (countedCents === null) return setError("Escribe el efectivo contado (máximo 2 decimales).");
           setBusy(true);
           try {
             await api(`/api/shifts/${report.shift.id}/close`, {
-              body: { closed_by: closedBy.trim(), counted_cash_cents: countedCents, closing_note: note.trim() || null },
+              body: { closed_by: closerName, counted_cash_cents: countedCents, closing_note: note.trim() || null },
             });
             await onClosed();
           } catch (err) {
@@ -352,7 +357,20 @@ function CloseShiftForm({ report, onClosed }: { report: ShiftReport; onClosed: (
           }
         }}
       >
-        <Field label="Cierra">{(id) => <Input id={id} value={closedBy} onChange={(e) => setClosedBy(e.target.value)} maxLength={100} />}</Field>
+        <Field label="Cierra">
+          {(id) => (
+            <Input
+              id={id}
+              value={closedBy}
+              onChange={(e) => {
+                const clean = withoutDigits(e.target.value);
+                setClosedBy(clean);
+                setError(clean === e.target.value ? null : LETTERS_ONLY);
+              }}
+              maxLength={100}
+            />
+          )}
+        </Field>
         <Field label="Efectivo real contado">{(id) => <MoneyInput id={id} value={counted} onChange={(e) => setCounted(e.target.value)} />}</Field>
         <div className="grid grid-cols-2 gap-3 rounded-2xl bg-pos-soft p-4 text-sm">
           <div>

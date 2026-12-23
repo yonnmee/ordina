@@ -82,6 +82,7 @@ La letra es SF Pro en equipos Apple e Inter en los demás.
   solo manda id y cantidad.
 - El cierre recalcula todos los montos en el servidor, dentro de una transacción que bloquea el
   turno. Del navegador solo llegan `closed_by`, `counted_cash_cents` y `closing_note`.
+  `closed_by` es un nombre: solo letras, sin números (`src/lib/person-name.ts`).
 - Ventas, gastos y anulaciones solo se aceptan en el turno abierto (lo controla la app; la base de
   datos todavía no lo impide).
 - Las tablas de pedidos e inventario vienen de `db/migrations/002_orders_inventory.sql`, que se aplica
