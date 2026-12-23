@@ -103,7 +103,7 @@ export function ColumnResizer({
       }}
       className="group/resize absolute inset-y-0 right-0 z-10 flex w-2.5 cursor-col-resize touch-none justify-end select-none focus-visible:outline-offset-0"
     >
-      <span aria-hidden className="my-2 w-px bg-pos-slate/25 transition-colors group-hover/resize:my-0 group-hover/resize:w-0.5 group-hover/resize:bg-pos-blue group-active/resize:my-0 group-active/resize:w-0.5 group-active/resize:bg-pos-blue" />
+      <span aria-hidden className="my-2 w-px bg-pos-slate/25 transition-colors group-hover/resize:my-0 group-hover/resize:w-0.5 group-hover/resize:bg-pos-ink group-active/resize:my-0 group-active/resize:w-0.5 group-active/resize:bg-pos-ink" />
     </span>
   );
 }

@@ -41,7 +41,7 @@ export async function POST(request: Request) {
 
     const id = await withTransaction(async (conn) => {
       const shift = await getOpenShift(conn, businessId, { forUpdate: true });
-      if (!shift) throw new HttpError(409, "No hay turno abierto. Abre uno en AJUSTES.");
+      if (!shift) throw new HttpError(409, "No hay turno abierto. Abre uno en Ajustes.");
       const cat = await getCategory(conn, businessId, "expense", category);
       if (!cat || !cat.is_active) throw new HttpError(400, "Esa categoría de gasto no existe o está desactivada.");
       const newId = crypto.randomUUID();

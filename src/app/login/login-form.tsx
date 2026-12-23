@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Alert, Button, Field, Input } from "@/components/ui";
-import { OrdinaLogo } from "@/components/top-bar";
+import { OrdinaLogo } from "@/components/logo";
 import { api } from "@/lib/client";
 
 export function LoginForm() {
@@ -13,8 +13,8 @@ export function LoginForm() {
   const [busy, setBusy] = useState(false);
 
   return (
-    <div className="w-full max-w-sm overflow-hidden rounded-3xl border border-pos-line bg-pos-card">
-      <div className="flex flex-col items-center gap-3 border-b border-pos-line px-6 py-8">
+    <div className="w-full max-w-sm rounded-card border border-pos-line bg-pos-card shadow-card">
+      <div className="flex flex-col items-center gap-3 px-6 pt-9 pb-3">
         <OrdinaLogo className="h-12 w-auto" />
         <p className="text-base font-semibold text-pos-ink">Inicia sesión</p>
       </div>

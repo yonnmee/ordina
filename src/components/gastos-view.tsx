@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLeftRight, Ban, Check, Receipt, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
@@ -9,7 +10,7 @@ import { formatTime } from "@/lib/time";
 import type { Expense } from "@/lib/types";
 import { CategoryDialog, useCategories } from "./categories";
 import { useShift } from "./shift-context";
-import { Alert, Badge, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, MoneyInput, QtyInput, Segmented, Select, useToast, VoidDialog } from "./ui";
+import { Alert, Badge, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, MoneyInput, QtyInput, Segmented, Select, useToast, VoidDialog, Amount, SearchInput } from "./ui";
 
 type SourceFilter = "all" | PaymentSource;
 
@@ -100,16 +101,10 @@ export function GastosView() {
           No hay turno abierto. <Link href="/ajustes" className="font-semibold text-pos-ink underline">Abre un turno</Link> para registrar gastos.
         </Alert>
       )}
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="relative flex-1">
-              <svg viewBox="0 0 24 24" className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-pos-slate" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-                <circle cx="11" cy="11" r="7" />
-                <path d="m20 20-3.5-3.5" strokeLinecap="round" />
-              </svg>
-              <Input aria-label="Buscar gastos" placeholder="Buscar gastos" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
-            </div>
+            <SearchInput label="Buscar gastos" value={search} onChange={(e) => setSearch(e.target.value)} />
             <div className="sm:w-80">
               <Segmented<SourceFilter>
                 label="Filtrar por origen"
@@ -124,10 +119,10 @@ export function GastosView() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Kpi tone="rose" label="Total gastos del turno" value={formatRD(kpiTotal)} sub={`${active.length} ${active.length === 1 ? "gasto activo" : "gastos activos"}`} />
-            <Kpi tone="green" label="Desde caja" value={formatRD(kpiCash)} />
-            <Kpi tone="cyan" label="Por transferencia" value={formatRD(kpiTransfer)} />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+            <Kpi tone="expense" icon={Receipt} label="Total gastos del turno" value={formatRD(kpiTotal)} sub={`${active.length} ${active.length === 1 ? "gasto activo" : "gastos activos"}`} />
+            <Kpi icon={Wallet} label="Desde caja" value={formatRD(kpiCash)} />
+            <Kpi icon={ArrowLeftRight} label="Por transferencia" value={formatRD(kpiTransfer)} />
           </div>
 
           <Card className="min-w-0">
@@ -135,7 +130,34 @@ export function GastosView() {
             {visible.length === 0 ? (
               <Empty>{shift ? (expenses.length ? "Ningún gasto coincide con el filtro." : "Todavía no hay gastos en este turno.") : "Sin turno abierto."}</Empty>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+              <ul className="divide-y divide-pos-line pt-2 md:hidden lg:block xl:hidden">
+                {visible.map((e) => {
+                  const voided = e.status === "voided";
+                  return (
+                    <li key={e.id} className={cx("flex items-start gap-3 px-5 py-3.5 text-sm", voided && "text-pos-slate")}>
+                      <div className="min-w-0 flex-1">
+                        <p className="leading-snug font-medium break-words">{e.description}</p>
+                        <p className="mt-0.5 text-[13px] text-pos-slate">
+                          {formatTime(e.created_at)} · {e.category_name} · {PAYMENT_SOURCE_LABEL[e.payment_source]}
+                        </p>
+                        {voided && <p className="text-[13px] break-words">Motivo: {e.void_reason}</p>}
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <p className={cx("font-semibold whitespace-nowrap tabular-nums", voided ? "line-through" : "text-pos-ink")}>{formatRD(e.amount_cents)}</p>
+                        {voided ? (
+                          <Badge muted>Anulado</Badge>
+                        ) : (
+                          <Button size="sm" variant="ghost" className="-mr-3" onClick={() => setVoiding(e)}>
+                            <Ban aria-hidden /> Anular
+                          </Button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="hidden overflow-x-auto md:block lg:hidden xl:block">
                 <table className="w-full min-w-[600px] text-sm">
                   <thead>
                     <tr className="text-left text-xs text-pos-slate">
@@ -150,20 +172,20 @@ export function GastosView() {
                   <tbody className="divide-y divide-pos-line">
                     {visible.map((e) => (
                       <tr key={e.id} className={e.status === "voided" ? "text-pos-slate" : ""}>
-                        <td className="px-5 py-3 whitespace-nowrap tabular-nums">{formatTime(e.created_at)}</td>
+                        <td className="px-5 py-3 whitespace-nowrap">{formatTime(e.created_at)}</td>
                         <td className="max-w-[240px] px-3 py-3">
                           <p className="truncate">{e.description}</p>
                           {e.status === "voided" && <p className="truncate text-xs">Motivo: {e.void_reason}</p>}
                         </td>
                         <td className="px-3 py-3">{e.category_name}</td>
                         <td className="px-3 py-3">{PAYMENT_SOURCE_LABEL[e.payment_source]}</td>
-                        <td className={cx("px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums", e.status === "voided" && "line-through")}>
+                        <td className={cx("px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums", e.status === "voided" ? "line-through" : "text-pos-ink")}>
                           {formatRD(e.amount_cents)}
                         </td>
                         <td className="px-5 py-3 text-right">
                           {e.status === "active" ? (
                             <Button size="sm" variant="ghost" onClick={() => setVoiding(e)}>
-                              Anular
+                              <Ban aria-hidden /> Anular
                             </Button>
                           ) : (
                             <Badge muted>Anulado</Badge>
@@ -174,11 +196,12 @@ export function GastosView() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </Card>
         </div>
 
-        <Card className="self-start lg:sticky lg:top-4">
+        <Card className="self-start lg:sticky lg:top-[80px]">
           <CardTitle>Registrar gasto</CardTitle>
           <form className="flex flex-col gap-4 p-5" onSubmit={save}>
             <Field label="Descripción">
@@ -228,14 +251,16 @@ export function GastosView() {
               <Field label={qty > 1 ? "Monto por unidad" : `Monto (${getCurrencySymbol()})`}>{(id) => <MoneyInput id={id} value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
             </div>
             {qty > 1 && (
-              <div className="flex items-center justify-between rounded-xl bg-pos-soft px-4 py-2.5">
+              <div className="flex items-center justify-between rounded-2xl bg-pos-soft px-4 py-3">
                 <span className="text-sm text-pos-slate">Total del gasto</span>
-                <span className="text-lg font-semibold tabular-nums">{totalCents !== null ? formatRD(totalCents) : "—"}</span>
+                <span className="text-xl font-bold">
+                  <Amount value={totalCents !== null ? formatRD(totalCents) : "—"} />
+                </span>
               </div>
             )}
             {error && <Alert tone="error">{error}</Alert>}
             <Button type="submit" variant="primary" size="lg" disabled={!shift || saving} className="w-full">
-              {saving ? "Guardando…" : "Guardar gasto"}
+              <Check aria-hidden /> {saving ? "Guardando…" : "Guardar gasto"}
             </Button>
           </form>
         </Card>

@@ -71,7 +71,7 @@ export function CatalogoView() {
             canManage && (
               <div className="flex items-center gap-2">
                 <label className="flex items-center gap-1.5 text-xs text-pos-slate">
-                  <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} className="accent-pos-header" />
+                  <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} className="accent-pos-brand" />
                   Ver inactivos
                 </label>
                 <Button size="sm" variant="primary" onClick={newProduct}>
@@ -246,7 +246,7 @@ function ProductDialog({
           <Field label="Precio">{(id) => <MoneyInput id={id} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />}</Field>
           <Field label="SKU (opcional)">{(id) => <Input id={id} value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} maxLength={60} />}</Field>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} className="accent-pos-header" />
+            <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} className="accent-pos-brand" />
             Disponible (aparece en VENTA)
           </label>
           {error && <Alert tone="error">{error}</Alert>}

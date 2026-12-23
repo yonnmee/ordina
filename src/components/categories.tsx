@@ -1,5 +1,6 @@
 "use client";
 
+import { Pencil, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import type { Category, CategoryKind } from "@/lib/types";
@@ -102,7 +103,7 @@ export function CategoryDialog({
   );
 }
 
-/** Tarjeta para administrar categorías en AJUSTES. */
+/** Tarjeta para administrar categorías en Ajustes. */
 export function CategoryManager({ kind, onChanged, version = 0 }: { kind: CategoryKind; onChanged?: () => void; version?: number }) {
   const { categories, error, reload } = useCategories(kind);
   useEffect(() => {
@@ -127,7 +128,7 @@ export function CategoryManager({ kind, onChanged, version = 0 }: { kind: Catego
       <CardTitle
         action={
           <Button size="sm" variant="primary" onClick={() => setDialog({ open: true, editing: null })}>
-            + Nueva categoría
+            <Plus aria-hidden /> Nueva categoría
           </Button>
         }
       >
@@ -151,7 +152,7 @@ export function CategoryManager({ kind, onChanged, version = 0 }: { kind: Catego
               {!c.is_active && <Badge muted>Inactiva</Badge>}
               <div className="flex gap-1">
                 <Button size="sm" variant="ghost" onClick={() => setDialog({ open: true, editing: c })}>
-                  Renombrar
+                  <Pencil aria-hidden /> Renombrar
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => toggle(c)}>
                   {c.is_active ? "Desactivar" : "Activar"}
@@ -163,8 +164,8 @@ export function CategoryManager({ kind, onChanged, version = 0 }: { kind: Catego
       )}
       <p className="border-t border-pos-line px-5 py-3 text-xs text-pos-slate">
         {kind === "product"
-          ? "Al desactivar una categoría, sus productos dejan de salir en VENTA."
-          : "Al desactivar una categoría, ya no se puede elegir en GASTOS. Los gastos guardados no cambian."}
+          ? "Al desactivar una categoría, sus productos dejan de salir en Ventas."
+          : "Al desactivar una categoría, ya no se puede elegir en Gastos. Los gastos guardados no cambian."}
       </p>
       <CategoryDialog
         kind={kind}

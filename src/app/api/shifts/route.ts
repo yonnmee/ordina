@@ -30,7 +30,7 @@ export async function POST(request: Request) {
       );
     } catch (error) {
       if (isDuplicateKey(error, "one_open_shift_per_business")) {
-        throw new HttpError(409, "Ya hay un turno abierto. Ciérralo en REPORTE antes de abrir otro.");
+        throw new HttpError(409, "Ya hay un turno abierto. Ciérralo en Reporte antes de abrir otro.");
       }
       throw error;
     }

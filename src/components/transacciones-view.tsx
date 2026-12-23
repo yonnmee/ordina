@@ -1,0 +1,251 @@
+"use client";
+
+import { Globe, MessageCircle, Receipt, ShoppingBag, type LucideIcon } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api } from "@/lib/client";
+import { CHANNEL_LABEL, PAYMENT_SOURCE_LABEL, type Channel } from "@/lib/labels";
+import { formatRD } from "@/lib/money";
+import { businessDateToday, formatShortDate, formatTime } from "@/lib/time";
+import type { Expense, Sale, Shift } from "@/lib/types";
+import { BusinessTabs } from "./business-tabs";
+import { Alert, Badge, Button, Card, cx, Empty, SearchInput } from "./ui";
+
+type Transaction = {
+  id: string;
+  kind: "income" | "expense";
+  at: string;
+  title: string;
+  category: string;
+  method: string;
+  note: string | null;
+  cents: number;
+  voided: boolean;
+  icon: LucideIcon;
+};
+type Filter = "all" | "income" | "expense";
+
+const FILTERS: { value: Filter; label: string }[] = [
+  { value: "all", label: "Todas" },
+  { value: "income", label: "Ingresos" },
+  { value: "expense", label: "Gastos" },
+];
+const CHANNEL_ICON: Record<Channel, LucideIcon> = { counter: ShoppingBag, whatsapp: MessageCircle, app: Globe };
+/** Turnos que se leen de una vez. */
+const PAGE = 7;
+
+function fromSale(s: Sale): Transaction {
+  return {
+    id: s.id,
+    kind: "income",
+    at: s.created_at,
+    title: s.items.map((i) => `${i.quantity}× ${i.item_name}`).join(", ") || "Venta",
+    category: `Venta · ${CHANNEL_LABEL[s.channel]}`,
+    method: s.cash_cents > 0 && s.transfer_cents > 0 ? "Mixto" : s.transfer_cents > 0 ? "Transferencia" : "Efectivo",
+    note: s.note,
+    cents: s.total_cents,
+    voided: s.status === "voided",
+    icon: CHANNEL_ICON[s.channel],
+  };
+}
+
+function fromExpense(e: Expense): Transaction {
+  return {
+    id: e.id,
+    kind: "expense",
+    at: e.created_at,
+    title: e.description,
+    category: e.category_name,
+    method: PAYMENT_SOURCE_LABEL[e.payment_source],
+    note: null,
+    cents: e.amount_cents,
+    voided: e.status === "voided",
+    icon: Receipt,
+  };
+}
+
+/** "12 FEB" */
+function dayLabel(date: string): string {
+  return formatShortDate(date).replace(/\./g, "").toUpperCase();
+}
+
+export function TransaccionesView() {
+  const query = useSearchParams().get("q") ?? "";
+  const [search, setSearch] = useState(query);
+  useEffect(() => setSearch(query), [query]);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [pending, setPending] = useState<Shift[]>([]); // turnos que faltan por leer
+  const [loaded, setLoaded] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadMore = useCallback(async (shifts: Shift[]) => {
+    setLoading(true);
+    try {
+      const page = shifts.slice(0, PAGE);
+      const lists = await Promise.all(
+        page.map(async (s) => {
+          const [a, b] = await Promise.all([
+            api<{ sales: Sale[] }>(`/api/sales?shift_id=${s.id}`),
+            api<{ expenses: Expense[] }>(`/api/expenses?shift_id=${s.id}`),
+          ]);
+          return [...a.sales.map(fromSale), ...b.expenses.map(fromExpense)];
+        }),
+      );
+      setTransactions((prev) => [...prev, ...lists.flat()].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)));
+      setPending(shifts.slice(PAGE));
+      setLoaded((n) => n + page.length);
+      setError(null);
+    } catch (e) {
+      setPending(shifts);
+      setError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const start = useCallback(async () => {
+    setLoading(true);
+    try {
+      await loadMore((await api<{ shifts: Shift[] }>("/api/shifts")).shifts);
+    } catch (e) {
+      setError((e as Error).message);
+      setLoading(false);
+    }
+  }, [loadMore]);
+
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    start();
+  }, [start]);
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return transactions.filter(
+      (t) => (filter === "all" || t.kind === filter) && (!q || `${t.title} ${t.category} ${t.method} ${t.note ?? ""}`.toLowerCase().includes(q)),
+    );
+  }, [transactions, search, filter]);
+  const days = useMemo(() => {
+    const map = new Map<string, Transaction[]>();
+    for (const t of visible) {
+      const day = businessDateToday(new Date(t.at));
+      map.set(day, [...(map.get(day) ?? []), t]);
+    }
+    return [...map.entries()];
+  }, [visible]);
+  const sum = (kind: Transaction["kind"]) => transactions.filter((t) => t.kind === kind && !t.voided).reduce((s, t) => s + t.cents, 0);
+  const ready = loaded > 0 || (!loading && !error);
+
+  return (
+    <div className="flex flex-col gap-4 sm:gap-5">
+      <BusinessTabs income={ready ? sum("income") : null} expenses={ready ? sum("expense") : null} />
+
+      <div className="-mx-4 -mt-4 flex flex-col gap-3 sm:-mx-6 sm:-mt-5 lg:mx-0 lg:mt-0 lg:flex-row lg:items-center">
+        <div role="radiogroup" aria-label="Filtrar transacciones" className="mx-4 mt-4 flex rounded-full border border-pos-edge bg-pos-card p-1 sm:mx-6 lg:mx-0 lg:mt-0 lg:w-80">
+          {FILTERS.map((f) => (
+            <button
+              key={f.value}
+              type="button"
+              role="radio"
+              aria-checked={filter === f.value}
+              onClick={() => setFilter(f.value)}
+              className={cx("h-10 flex-1 rounded-full text-sm font-semibold transition-colors lg:h-8", filter === f.value ? "bg-pos-brand text-white" : "text-pos-slate hover:text-pos-ink")}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <SearchInput label="Buscar transacciones" className="mx-4 sm:mx-6 lg:mx-0" value={search} onChange={(e) => setSearch(e.target.value)} />
+      </div>
+
+      {error && (
+        <Alert tone="error">
+          {error}{" "}
+          {loaded === 0 && (
+            <button type="button" onClick={start} className="underline">
+              Reintentar
+            </button>
+          )}
+        </Alert>
+      )}
+
+      {days.length > 0 ? (
+        <Card className="-mx-4 min-w-0 overflow-hidden rounded-none border-x-0 sm:-mx-6 lg:mx-0 lg:rounded-card lg:border-x">
+          <div aria-hidden className="hidden grid-cols-[2.25rem_minmax(0,2fr)_minmax(0,1fr)_8rem_8rem] gap-4 px-5 py-2.5 text-xs font-medium text-pos-slate lg:grid">
+            <span />
+            <span>Descripción</span>
+            <span>Categoría</span>
+            <span>Método</span>
+            <span className="text-right">Monto</span>
+          </div>
+          {days.map(([day, list]) => (
+            <section key={day} aria-label={dayLabel(day)}>
+              <h2 className="border-y border-pos-line bg-pos-bg px-4 py-2 text-xs font-semibold tracking-[0.06em] text-pos-slate sm:px-6 lg:px-5">{dayLabel(day)}</h2>
+              <ul className="divide-y divide-pos-line">
+                {list.map((t) => (
+                  <Row key={t.id} t={t} />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </Card>
+      ) : (
+        !error && (
+          <Card>
+            <Empty>{loading ? "Cargando transacciones…" : transactions.length ? "Ninguna transacción coincide con el filtro." : "Todavía no hay transacciones."}</Empty>
+          </Card>
+        )
+      )}
+
+      {loaded > 0 && (
+        <div className="flex flex-col items-center gap-2 text-center">
+          <p className="text-xs text-pos-slate">
+            {loaded === 1 ? "Último turno" : `Últimos ${loaded} turnos`}. Las anuladas no cuentan en los totales.
+          </p>
+          {pending.length > 0 && (
+            <Button disabled={loading} onClick={() => loadMore(pending)}>
+              {loading ? "Cargando…" : "Ver turnos anteriores"}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Row({ t }: { t: Transaction }) {
+  const income = t.kind === "income";
+  const Icon = t.icon;
+  return (
+    <li className="flex items-center gap-3 px-4 py-3 text-sm sm:px-6 lg:grid lg:grid-cols-[2.25rem_minmax(0,2fr)_minmax(0,1fr)_8rem_8rem] lg:gap-4 lg:px-5">
+      <span aria-hidden className={cx("flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white", income ? "bg-pos-brand" : "bg-pos-expense", t.voided && "opacity-40")}>
+        <Icon className="h-[18px] w-[18px]" strokeWidth={1.9} />
+      </span>
+      <div className={cx("min-w-0 flex-1", t.voided && "text-pos-slate")}>
+        <p className="truncate font-semibold" title={t.title}>
+          {t.title}
+        </p>
+        <p className="truncate text-xs text-pos-slate">
+          {formatTime(t.at)}
+          <span className="lg:hidden">
+            {" "}
+            · {t.category} · {t.method}
+          </span>
+          {t.note && <span className="hidden lg:inline"> · {t.note}</span>}
+        </p>
+      </div>
+      <span className="hidden truncate text-pos-slate lg:block">{t.category}</span>
+      <span className="hidden text-pos-slate lg:block">{t.method}</span>
+      <span className="flex shrink-0 flex-col items-end gap-0.5">
+        <span className={cx("font-semibold whitespace-nowrap tabular-nums", t.voided ? "text-pos-slate line-through" : income ? "text-pos-ok-ink" : "text-pos-rose-ink")}>
+          {income ? "+" : "−"}
+          {formatRD(t.cents)}
+        </span>
+        {t.voided && <Badge>{income ? "Anulada" : "Anulado"}</Badge>}
+      </span>
+    </li>
+  );
+}

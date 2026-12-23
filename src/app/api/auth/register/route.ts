@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { createSessionToken, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
-import { createAccount } from "@/lib/business";
+import { createAccount } from "@/lib/accounts";
 import { getDb } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { isEmail } from "@/lib/settings";

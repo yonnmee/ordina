@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Alert, Button, Field, Input } from "@/components/ui";
-import { OrdinaLogo } from "@/components/top-bar";
+import { OrdinaLogo } from "@/components/logo";
 import { api } from "@/lib/client";
 
 export function RegisterForm() {

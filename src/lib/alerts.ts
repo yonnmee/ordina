@@ -1,5 +1,5 @@
 import "server-only";
-import { getBusiness } from "./business";
+import { getBusiness } from "./accounts";
 import { getDb } from "./db";
 import { logServerError } from "./http";
 import { formatRD } from "./money";

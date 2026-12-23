@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { BusinessProvider } from "@/components/business-context";
+import { MobileTabBar, PageTitle, Sidebar } from "@/components/nav";
 import { ShiftProvider } from "@/components/shift-context";
-import { SidebarNav } from "@/components/sidebar-nav";
-import { SupportPill } from "@/components/support-pill";
-import { OrdinaLogo, OrdinaMark, TopBar } from "@/components/top-bar";
-import { getBusiness } from "@/lib/business";
+import { TopBar } from "@/components/top-bar";
+import { getBusiness } from "@/lib/accounts";
 import { getDb } from "@/lib/db";
 import { pageSession } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
@@ -28,8 +26,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Distribución (según el boceto): logo arriba a la izquierda, sobre el menú lateral,
- * y a su derecha la barra con el nombre del negocio. Ocupa todo el ancho de la ventana.
+ * Distribución: en computadora, menú lateral de 220 px y encabezado de 64 px;
+ * en móvil y tableta, encabezado con el título y barra inferior fija.
  */
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const ctx = await loadPanelContext();
@@ -38,18 +36,15 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   return (
     <BusinessProvider business={business} role={session.role} channels={settings.active_channels} receiptFooter={settings.receipt_footer}>
     <ShiftProvider>
-      <div className="grid min-h-dvh w-full grid-cols-[auto_minmax(0,1fr)] content-start gap-3 p-3 sm:gap-4 sm:p-4 xl:grid-cols-[13rem_minmax(0,1fr)]">
-        <Link href="/venta" aria-label="Ordina · ir a VENTA" className="no-print flex items-center xl:justify-center">
-          <OrdinaMark className="h-10 w-10 sm:hidden" />
-          <OrdinaLogo className="hidden h-10 w-auto sm:block xl:h-12" />
-        </Link>
+      <div className="min-h-dvh lg:pl-[220px] print:pl-0">
+        <Sidebar />
         <TopBar />
-        <aside className="col-span-2 xl:col-span-1">
-          <SidebarNav />
-        </aside>
-        <main className="col-span-2 min-w-0 pb-20 xl:col-span-1">{children}</main>
+        <div className="mx-auto flex max-w-[1600px] flex-col gap-4 px-4 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 lg:pt-6 lg:pb-10">
+          <PageTitle />
+          <main className="min-w-0">{children}</main>
+        </div>
       </div>
-      <SupportPill />
+      <MobileTabBar />
     </ShiftProvider>
     </BusinessProvider>
   );

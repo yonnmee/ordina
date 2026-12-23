@@ -1,76 +1,96 @@
 @import "tailwindcss";
 
-/* Paleta Ordina: base neutra + acentos. Los tonos -soft son fondos y los -ink, texto sobre ellos. */
+/* Paleta Ordina, tomada del logo: lienzo hielo, tarjetas blancas y azul para actuar.
+   Azul = ingresos y acciones; coral = gastos y vencido; verde = cobrado; ámbar = atención.
+   Los tonos -soft son fondos y los -ink, texto sobre ellos. */
 :root {
-  --pos-black: #0F172A;
-  --pos-header: #1E293B;
+  --pos-ink: #0F172A; /* títulos y cifras */
+  --pos-ink-hover: #0A2540; /* azul profundo */
   --pos-slate: #64748B; /* texto secundario */
-  --pos-ice: #ADEEFC;
-  --pos-bg: #F7F5F0; /* lienzo */
-  --pos-card: #FFFFFF; /* tarjetas y menú lateral */
-  --pos-soft: #FBF9F6; /* productos, filas internas e inputs */
-  --pos-line: #E5E1D8; /* bordes de tarjetas y divisores */
-  --pos-line-inner: #DFDBD2; /* bordes de productos, filas e inputs */
-  --pos-blue: #0066FF;
-  --pos-blue-soft: #E1EDFF;
-  --pos-blue-ink: #0A4DBF;
-  --pos-cyan: #0AB4D6;
-  --pos-cyan-soft: #DDF7FC;
-  --pos-cyan-ink: #0B6B80;
-  --pos-green: #12B07C;
-  --pos-green-soft: #DCF8EA;
-  --pos-green-ink: #14653F;
-  --pos-amber: #F59E0B;
-  --pos-amber-soft: #FEF1C7;
-  --pos-amber-ink: #8A4208;
-  --pos-rose: #E11D48;
-  --pos-rose-soft: #FFE4E8;
-  --pos-rose-ink: #9F1239;
-}
-
-/* El 0 de JetBrains Mono siempre trae un punto (ninguna opción de la fuente lo quita):
-   este archivo solo tiene un 0 limpio, con el mismo ancho y grosor. */
-@font-face {
-  font-family: "Ordina Cero";
-  src: url("/ordina-cero.woff") format("woff");
-  font-weight: 100 800;
-  font-display: swap;
-  unicode-range: U+30;
+  --pos-muted: #94A3B8; /* deshabilitado y metadatos */
+  --pos-bg: #F4F8FD; /* lienzo */
+  --pos-card: #FFFFFF;
+  --pos-soft: #F8FBFF; /* filas internas y menú lateral */
+  --pos-fill: #EEF4FB; /* controles segmentados y botones secundarios */
+  --pos-edge: #E1ECF8; /* borde de tarjetas */
+  --pos-field: #CBD9EA; /* borde de campos y selectores */
+  --pos-line: #E2E8F0; /* divisores */
+  --pos-brand: #0077FF; /* botones, pestañas activas e ingresos en gráficas */
+  --pos-brand-hover: #005CE6;
+  --pos-brand-soft: #EBF4FF;
+  --pos-brand-ink: #0066FF; /* texto sobre brand-soft */
+  --pos-accent: #0088FF; /* barra del menú activo */
+  --pos-cyan: #00C2FF;
+  --pos-deep: #0A2540;
+  --pos-link: #0066FF; /* enlaces */
+  --pos-ok: #10B981; /* cobrado y turno abierto */
+  --pos-ok-soft: #E7F8F1;
+  --pos-ok-ink: #047857; /* montos que entran */
+  --pos-expense: #F43F5E; /* gastos y vencido */
+  --pos-expense-soft: #FFF1F3;
+  --pos-rose: #E11D48; /* errores y anulaciones */
+  --pos-rose-soft: #FFF1F3;
+  --pos-rose-ink: #BE123C;
+  --pos-warn: #F59E0B; /* stock bajo */
+  --pos-amber-soft: #FFF7E6;
+  --pos-amber-ink: #92500A;
+  --pos-chart-1: #0055D4; /* gráficas: siempre en este orden */
+  --pos-chart-2: #0088FF;
+  --pos-chart-3: #00C2FF;
+  --pos-chart-4: #7DD3FC;
+  --pos-chart-5: #CBD5E1; /* "Otros" */
+  --pos-age-1: #7DD3FC; /* por cobrar: 30 días o menos */
+  --pos-age-2: #00A3FF; /* 31 a 60 días */
+  --pos-age-3: #0055D4; /* más de 60 días */
+  --pos-gradient: linear-gradient(135deg, #0077FF 0%, #00C2FF 100%);
 }
 
 @theme inline {
-  --color-pos-ink: var(--pos-black);
-  --color-pos-header: var(--pos-header);
+  --color-pos-ink: var(--pos-ink);
+  --color-pos-ink-hover: var(--pos-ink-hover);
   --color-pos-slate: var(--pos-slate);
-  --color-pos-ice: var(--pos-ice);
+  --color-pos-muted: var(--pos-muted);
   --color-pos-bg: var(--pos-bg);
   --color-pos-card: var(--pos-card);
   --color-pos-soft: var(--pos-soft);
+  --color-pos-fill: var(--pos-fill);
+  --color-pos-edge: var(--pos-edge);
+  --color-pos-field: var(--pos-field);
   --color-pos-line: var(--pos-line);
-  --color-pos-line-inner: var(--pos-line-inner);
-  --color-pos-blue: var(--pos-blue);
-  --color-pos-blue-soft: var(--pos-blue-soft);
-  --color-pos-blue-ink: var(--pos-blue-ink);
+  --color-pos-brand: var(--pos-brand);
+  --color-pos-brand-hover: var(--pos-brand-hover);
+  --color-pos-brand-soft: var(--pos-brand-soft);
+  --color-pos-brand-ink: var(--pos-brand-ink);
+  --color-pos-accent: var(--pos-accent);
   --color-pos-cyan: var(--pos-cyan);
-  --color-pos-cyan-soft: var(--pos-cyan-soft);
-  --color-pos-cyan-ink: var(--pos-cyan-ink);
-  --color-pos-green: var(--pos-green);
-  --color-pos-green-soft: var(--pos-green-soft);
-  --color-pos-green-ink: var(--pos-green-ink);
-  --color-pos-amber: var(--pos-amber);
-  --color-pos-amber-soft: var(--pos-amber-soft);
-  --color-pos-amber-ink: var(--pos-amber-ink);
+  --color-pos-deep: var(--pos-deep);
+  --color-pos-link: var(--pos-link);
+  --color-pos-ok: var(--pos-ok);
+  --color-pos-ok-soft: var(--pos-ok-soft);
+  --color-pos-ok-ink: var(--pos-ok-ink);
+  --color-pos-expense: var(--pos-expense);
+  --color-pos-expense-soft: var(--pos-expense-soft);
   --color-pos-rose: var(--pos-rose);
   --color-pos-rose-soft: var(--pos-rose-soft);
   --color-pos-rose-ink: var(--pos-rose-ink);
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "Ordina Cero", var(--font-jetbrains), ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --color-pos-warn: var(--pos-warn);
+  --color-pos-amber-soft: var(--pos-amber-soft);
+  --color-pos-amber-ink: var(--pos-amber-ink);
+  /* 12 px en tarjetas, 8 px en campos y botones. */
+  --radius-card: 12px;
+  --radius-2xl: 12px;
+  --radius-xl: 8px;
+  --radius-lg: 8px;
+  --shadow-card: 0 4px 20px -2px rgb(15 23 42 / 0.04);
+  --shadow-float: 0 2px 6px rgb(15 23 42 / 0.05), 0 16px 40px -8px rgb(15 23 42 / 0.18);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 }
 
 html,
 body {
   background: var(--pos-bg);
-  color: var(--pos-black);
+  color: var(--pos-ink);
 }
 
 body {
@@ -78,20 +98,38 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Precios, totales y códigos: cada cifra ocupa el mismo ancho. Para frases con números, agregar font-sans. */
+/* Montos, porcentajes y métricas: letra de cifras, todas del mismo ancho. */
 @layer base {
-  .font-mono,
   .tabular-nums {
     font-family: var(--font-mono);
-    font-feature-settings: "zero" 0;
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.02em;
+    font-feature-settings: "zero" 0;
+    letter-spacing: -0.04em;
+  }
+}
+
+@layer components {
+  .brand-gradient {
+    background-image: var(--pos-gradient);
+  }
+}
+
+/* Flecha de los menús desplegables, igual en todos los navegadores. */
+@layer components {
+  .select-field {
+    appearance: none;
+    padding-right: 2.25rem !important; /* gana al px de inputClass */
+    text-overflow: ellipsis;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1.1rem;
   }
 }
 
 /* Foco visible y consistente */
 :focus-visible {
-  outline: 2px solid var(--pos-blue);
+  outline: 2px solid var(--pos-brand);
   outline-offset: 2px;
 }
 

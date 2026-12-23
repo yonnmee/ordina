@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { createSessionToken, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
-import { authenticate } from "@/lib/business";
+import { authenticate } from "@/lib/accounts";
 import { handleError, HttpError, readJson } from "@/lib/http";
 
 /** Inicio de sesión con correo y contraseña. Cuerpo: { email, password }. */

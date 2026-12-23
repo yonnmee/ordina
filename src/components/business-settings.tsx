@@ -58,11 +58,11 @@ export function BusinessSettings() {
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-xs font-medium text-pos-slate">Canales de venta</legend>
           <label className="flex items-center gap-2 text-sm text-pos-slate">
-            <input type="checkbox" checked disabled className="accent-pos-header" />
+            <input type="checkbox" checked disabled className="accent-pos-brand" />
             {CHANNEL_LABEL.counter} (siempre activo)
           </label>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={whatsapp} onChange={(e) => setWhatsapp(e.target.checked)} className="accent-pos-header" />
+            <input type="checkbox" checked={whatsapp} onChange={(e) => setWhatsapp(e.target.checked)} className="accent-pos-brand" />
             {CHANNEL_LABEL.whatsapp}
           </label>
           {channels.includes("app") && <p className="text-xs text-pos-slate">Pedidos web: activo (llave en “Pedidos web”).</p>}

@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowRight, Check, Pencil, Play, Plus, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/lib/client";
@@ -12,6 +13,7 @@ import { BusinessSettings } from "./business-settings";
 import { CategoryManager } from "./categories";
 import { IntegrationSettings } from "./integration-settings";
 import { useShift } from "./shift-context";
+import { MobileHelp } from "./support";
 import { Alert, Button, Card, CardTitle, Empty, Field, Input, MoneyInput } from "./ui";
 
 export function ConfigView() {
@@ -33,6 +35,7 @@ export function ConfigView() {
         ) : (
           <Alert>Solo el dueño o un administrador puede cambiar los datos del negocio.</Alert>
         )}
+        <MobileHelp />
       </div>
     </div>
   );
@@ -86,7 +89,7 @@ export function ShiftPanel() {
           <Field label="Fondo inicial en caja">{(id) => <MoneyInput id={id} value={cash} onChange={(e) => setCash(e.target.value)} />}</Field>
           {error && <Alert tone="error">{error}</Alert>}
           <Button type="submit" variant="primary" size="lg" disabled={busy} className="w-full">
-            {busy ? "Abriendo…" : "Abrir turno"}
+            <Play aria-hidden /> {busy ? "Abriendo…" : "Abrir turno"}
           </Button>
         </form>
       </Card>
@@ -105,14 +108,14 @@ export function ShiftPanel() {
       <CardTitle
         action={
           <Button size="sm" variant="ghost" onClick={() => refresh()}>
-            Actualizar
+            <RefreshCw aria-hidden /> Actualizar
           </Button>
         }
       >
         Turno activo
       </CardTitle>
       <div className="flex items-center gap-3 border-b border-pos-line px-5 py-4">
-        <span aria-hidden className="h-2.5 w-2.5 rounded-full border border-pos-header bg-pos-ice" />
+        <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-pos-ok" />
         <div>
           <p className="text-sm font-semibold">{formatBusinessDate(shift.business_date)} · Abierto</p>
           <p className="text-xs text-pos-slate">
@@ -139,9 +142,10 @@ export function ShiftPanel() {
       <div className="border-t border-pos-line p-5">
         <Link
           href="/reporte"
-          className="flex h-10 w-full items-center justify-center rounded-xl bg-pos-header text-sm font-medium text-white hover:bg-pos-slate"
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-pos-brand text-sm font-semibold text-white transition-colors hover:bg-pos-brand-hover"
         >
-          Ir a REPORTE para cerrar el turno
+          Ir a Reportes para cerrar el turno
+          <ArrowRight aria-hidden className="h-4 w-4" />
         </Link>
       </div>
     </Card>

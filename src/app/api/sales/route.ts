@@ -1,7 +1,7 @@
 import type { RowDataPacket } from "mysql2/promise";
 import { requireBusinessSession } from "@/lib/auth";
 import { getDb, num, withTransaction } from "@/lib/db";
-import { isManagerPassword } from "@/lib/business";
+import { isManagerPassword } from "@/lib/accounts";
 import { getSettings } from "@/lib/settings";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { resolveTransferBank } from "@/lib/banks";
@@ -76,7 +76,7 @@ export async function POST(request: Request) {
 
     const saleId = await withTransaction(async (conn) => {
       const shift = await getOpenShift(conn, businessId, { forUpdate: true });
-      if (!shift) throw new HttpError(409, "No hay turno abierto. Abre uno en AJUSTES.");
+      if (!shift) throw new HttpError(409, "No hay turno abierto. Abre uno en Ajustes.");
 
       // Precios vigentes del catálogo.
       const ids = [

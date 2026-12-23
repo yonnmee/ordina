@@ -1,5 +1,5 @@
 import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
-import { requireBusiness, updateBusiness } from "@/lib/business";
+import { requireBusiness, updateBusiness } from "@/lib/accounts";
 import { getDb } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { getSettings } from "@/lib/settings";

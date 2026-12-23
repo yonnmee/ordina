@@ -1,5 +1,5 @@
 import { requireBusinessSession } from "@/lib/auth";
-import { requireBusiness } from "@/lib/business";
+import { requireBusiness } from "@/lib/accounts";
 import { getDb } from "@/lib/db";
 import { handleError, HttpError } from "@/lib/http";
 import { reportFromRequest } from "@/lib/report-route";

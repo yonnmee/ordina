@@ -12,6 +12,11 @@ export function businessDateToday(now: Date = new Date()): string {
   }).format(now);
 }
 
+/** Hora del día (0–23) en Santo Domingo. */
+export function businessHour(value: string | Date): number {
+  return new Date(toDate(value).getTime() - 4 * 3_600_000).getUTCHours();
+}
+
 function toDate(value: string | Date): Date {
   return value instanceof Date ? value : new Date(value);
 }

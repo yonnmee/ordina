@@ -1,7 +1,9 @@
 "use client";
 
+import { Check, Clock, HandCoins, Plus, RefreshCw, Truck } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNewParam } from "./new-menu";
 import { api } from "@/lib/client";
 import {
   appOrderReference,
@@ -23,7 +25,7 @@ import type { CatalogItem, Order } from "@/lib/types";
 import { BankPicker, useBanks } from "./banks";
 import { ColumnResizer, useColumnWidths, type ColumnDef } from "./column-resize";
 import { useShift } from "./shift-context";
-import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, Modal, MoneyInput, QtyInput, Segmented, Textarea, useToast } from "./ui";
+import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, Modal, MoneyInput, QtyInput, SearchInput, Segmented, Textarea, useToast, Amount } from "./ui";
 
 type StatusFilter = OrderState | "unpaid" | "all";
 /** WhatsApp ya no es un origen de pedidos; los que se guardaron así se conservan y salen en "Todos". */
@@ -31,32 +33,26 @@ type ChannelFilter = "all" | Exclude<Channel, "whatsapp">;
 
 type ColumnKey = "number" | "customer" | "created" | "delivery" | "qty" | "item" | "price" | "channel" | "total" | "payment" | "method" | "state";
 const COLUMNS: readonly ColumnDef<ColumnKey>[] = [
-  { key: "number", label: "No. Orden", width: 92, min: 60 },
-  { key: "customer", label: "Cliente", width: 112, min: 70 },
-  { key: "created", label: "Entró", width: 90, min: 86 },
-  { key: "delivery", label: "Entrega", width: 92, min: 86 },
-  { key: "qty", label: "Cant.", width: 54, min: 50, align: "right" },
-  { key: "item", label: "Descripción", width: 136, min: 80 },
-  { key: "price", label: "Precio", width: 98, min: 70, align: "right" },
-  { key: "channel", label: "Origen", width: 94, min: 60 },
-  { key: "total", label: "Total", width: 126, min: 80, align: "right" },
-  { key: "payment", label: "Pago", width: 120, min: 80 },
-  { key: "method", label: "Método de pago", width: 140, min: 90 },
-  { key: "state", label: "Estado", width: 122, min: 80 },
+  { key: "number", label: "No. Orden", width: 80, min: 60 },
+  { key: "customer", label: "Cliente", width: 104, min: 70 },
+  { key: "created", label: "Entró", width: 86, min: 86 },
+  { key: "delivery", label: "Entrega", width: 86, min: 86 },
+  { key: "qty", label: "Cant.", width: 50, min: 50, align: "right" },
+  { key: "item", label: "Descripción", width: 120, min: 80 },
+  { key: "price", label: "Precio", width: 84, min: 70, align: "right" },
+  { key: "channel", label: "Origen", width: 90, min: 60 },
+  { key: "total", label: "Total", width: 108, min: 80, align: "right" },
+  { key: "payment", label: "Pago", width: 112, min: 80 },
+  { key: "method", label: "Método de pago", width: 132, min: 90 },
+  { key: "state", label: "Estado", width: 112, min: 80 },
 ];
 
-const CHANNEL_TONE: Record<Channel, string> = {
-  counter: "bg-pos-cyan-soft text-pos-cyan-ink",
-  whatsapp: "bg-pos-green-soft text-pos-green-ink",
-  app: "bg-pos-blue-soft text-pos-blue-ink",
-};
-
-const STATUS_FILTERS: { value: StatusFilter; label: string; count: string }[] = [
-  { value: "pending", label: "Pendientes", count: "bg-pos-cyan-soft text-pos-cyan-ink" },
-  { value: "unpaid", label: "Por cobrar", count: "bg-pos-amber-soft text-pos-amber-ink" },
-  { value: "delivered", label: "Entregados", count: "bg-pos-green-soft text-pos-green-ink" },
-  { value: "cancelled", label: "Cancelados", count: "bg-pos-rose-soft text-pos-rose-ink" },
-  { value: "all", label: "Todos", count: "bg-pos-bg text-pos-slate" },
+const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
+  { value: "pending", label: "Pendientes" },
+  { value: "unpaid", label: "Por cobrar" },
+  { value: "delivered", label: "Entregados" },
+  { value: "cancelled", label: "Cancelados" },
+  { value: "all", label: "Todos" },
 ];
 
 function matchesStatus(order: Order, filter: StatusFilter) {
@@ -121,12 +117,12 @@ function CellSelect<T extends string>({
         disabled={disabled}
         onChange={(e) => onChange(e.target.value as T)}
         className={cx(
-          "h-8 w-full cursor-pointer appearance-none rounded-full border py-0 pr-6 pl-2.5 text-xs text-ellipsis font-semibold transition-colors",
-          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pos-blue disabled:cursor-not-allowed disabled:opacity-70",
-          tone === "amber" && "border-pos-amber/50 bg-pos-amber-soft text-pos-amber-ink hover:border-pos-amber",
-          tone === "green" && "border-pos-green/50 bg-pos-green-soft text-pos-green-ink hover:border-pos-green",
+          "h-10 w-full cursor-pointer md:h-9 appearance-none rounded-full border py-0 pr-7 pl-3 text-base text-ellipsis md:pr-6 md:pl-2.5 md:text-xs font-semibold transition-colors",
+          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pos-ink disabled:cursor-not-allowed disabled:opacity-70",
+          tone === "amber" && "border-pos-amber-ink/20 bg-pos-amber-soft text-pos-amber-ink hover:border-pos-amber-ink/60",
+          tone === "green" && "border-pos-ok/40 bg-pos-ok-soft text-pos-ok-ink hover:border-pos-ok",
           tone === "rose" && "border-pos-rose/30 bg-pos-rose-soft text-pos-rose-ink hover:border-pos-rose",
-          tone === "neutral" && "border-pos-line-inner bg-pos-soft text-pos-ink hover:border-pos-blue",
+          tone === "neutral" && "border-pos-line bg-pos-soft text-pos-ink hover:border-pos-slate/50",
         )}
       >
         {placeholder !== undefined && value === "" && (
@@ -170,6 +166,7 @@ export function PedidosView() {
   const [rowError, setRowError] = useState<string | null>(null);
 
   const [creating, setCreating] = useState(false);
+  useNewParam(() => setCreating(true));
   const [paying, setPaying] = useState<Order | null>(null);
   const [cancelling, setCancelling] = useState<Order | null>(null);
   const [detail, setDetail] = useState<Order | null>(null);
@@ -246,6 +243,71 @@ export function PedidosView() {
     }
   }
 
+  // Los mismos controles sirven a la tabla (computadora) y a las tarjetas (móvil).
+  function paymentControl(o: Order) {
+    const busy = busyId === o.id;
+    const voidedSale = !!o.sale_id && o.sale_status === "voided";
+    return o.status === "cancelled" && !o.paid ? (
+      <span className="text-pos-slate">—</span>
+    ) : (
+      <div className="flex flex-col items-start gap-1">
+        <CellSelect<"paid" | "pending">
+          label={`Pago del pedido de ${o.customer_name}`}
+          className="w-full max-w-[128px]"
+          value={o.paid ? "paid" : "pending"}
+          tone={o.paid ? "green" : "amber"}
+          disabled={busy || o.paid}
+          options={[
+            { value: "pending", label: "Pendiente" },
+            { value: "paid", label: "Pago" },
+          ]}
+          onChange={(v) => {
+            if (v === "paid") setPaying(o);
+          }}
+        />
+        {o.paid && o.sale_id && <p className="text-[11px] text-pos-slate">Venta registrada</p>}
+        {o.paid && !o.sale_id && <p className="text-[11px] text-pos-slate">Cobrado aparte</p>}
+        {voidedSale && !o.paid && <p className="text-[11px] text-pos-slate">Venta anulada</p>}
+      </div>
+    );
+  }
+
+  function methodControl(o: Order) {
+    return o.paid || o.status === "cancelled" ? (
+      <span className={cx(!o.payment_method && "text-pos-slate")}>{o.payment_method ? PAYMENT_METHOD_LABEL[o.payment_method] : "—"}</span>
+    ) : (
+      <CellSelect<PaymentMethod>
+        label={`Método de pago del pedido de ${o.customer_name}`}
+        className="w-full max-w-[150px]"
+        value={o.payment_method ?? ""}
+        placeholder="Elegir"
+        disabled={busyId === o.id}
+        options={PAYMENT_METHODS.map((m) => ({ value: m, label: PAYMENT_METHOD_LABEL[m] }))}
+        onChange={(m) => changeMethod(o, m)}
+      />
+    );
+  }
+
+  function stateControl(o: Order) {
+    const state = orderState(o.status);
+    const busy = busyId === o.id;
+    return (
+      <>
+        <CellSelect<OrderState>
+          label={`Estado del pedido de ${o.customer_name}`}
+          className="w-full max-w-[130px]"
+          value={state}
+          tone={STATE_TONE[state]}
+          disabled={busy}
+          options={ORDER_STATE_OPTIONS.map((s) => ({ value: s, label: ORDER_STATE_LABEL[s] }))}
+          onChange={(to) => changeState(o, to)}
+        />
+        {busy && <p className="mt-1 text-[11px] text-pos-slate">Guardando…</p>}
+        {state === "delivered" && !o.paid && <p className="mt-1 text-[11px] text-pos-slate">Falta cobrar</p>}
+      </>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
       {!shift && (
@@ -259,13 +321,7 @@ export function PedidosView() {
       )}
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-        <div className="relative flex-1">
-          <svg viewBox="0 0 24 24" className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-pos-slate" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" strokeLinecap="round" />
-          </svg>
-          <Input aria-label="Buscar pedidos" placeholder="Buscar por cliente, teléfono, No. Orden o producto" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
-        </div>
+        <SearchInput label="Buscar pedidos" placeholder="Cliente, teléfono, No. Orden o producto" value={search} onChange={(e) => setSearch(e.target.value)} />
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="sm:w-72">
             <Segmented<ChannelFilter>
@@ -280,12 +336,12 @@ export function PedidosView() {
             />
           </div>
           <Button variant="primary" onClick={() => setCreating(true)} className="whitespace-nowrap">
-            + Nuevo pedido
+            <Plus aria-hidden /> Nuevo pedido
           </Button>
         </div>
       </div>
 
-      <div role="radiogroup" aria-label="Filtrar por estado" className="flex flex-wrap gap-2">
+      <div role="radiogroup" aria-label="Filtrar por estado" className="-mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
         {STATUS_FILTERS.map((f) => {
           const on = f.value === status;
           return (
@@ -296,12 +352,12 @@ export function PedidosView() {
               aria-checked={on}
               onClick={() => setStatus(f.value)}
               className={cx(
-                "inline-flex h-8 items-center gap-2 rounded-full border px-3.5 text-xs font-medium transition-colors",
-                on ? "border-pos-blue bg-pos-blue text-white" : "border-pos-line-inner bg-pos-soft text-pos-ink hover:border-pos-blue",
+                "inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors",
+                on ? "border-pos-brand bg-pos-brand font-semibold text-white" : "border-pos-line bg-pos-card text-pos-ink hover:border-pos-slate/50",
               )}
             >
               {f.label}
-              <span className={cx("rounded-full px-1.5 text-[11px] tabular-nums", on ? "bg-pos-ice text-pos-ink" : f.count)}>
+              <span className={cx("text-[13px] tabular-nums", on ? "text-white" : "text-pos-slate")}>
                 {counts.get(f.value) ?? 0}
               </span>
             </button>
@@ -310,9 +366,9 @@ export function PedidosView() {
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Kpi tone="blue" icon="M12 3 4 7v10l8 4 8-4V7l-8-4ZM4 7l8 4 8-4M12 11v10" label="Pedidos pendientes" value={String(pending.length)} sub="Por entregar" />
-        <Kpi tone="cyan" icon="M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" label="Entregados sin cobrar" value={String(deliveredUnpaid.length)} />
-        <Kpi tone="amber" icon="M3 7h18v10H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM6 10v4M18 10v4" label="Por cobrar" value={formatRD(unpaidCents)} sub="Pedidos sin pagar, menos abonos" />
+        <Kpi icon={Clock} label="Pedidos pendientes" value={String(pending.length)} sub="Por entregar" />
+        <Kpi icon={Truck} label="Entregados sin cobrar" value={String(deliveredUnpaid.length)} />
+        <Kpi tone="amber" icon={HandCoins} label="Por cobrar" value={formatRD(unpaidCents)} sub="Pedidos sin pagar, menos abonos" />
       </div>
 
       <Card className="min-w-0">
@@ -325,7 +381,7 @@ export function PedidosView() {
                 </Button>
               )}
               <Button size="sm" variant="ghost" onClick={() => load()}>
-                Actualizar
+                <RefreshCw aria-hidden /> Actualizar
               </Button>
             </div>
           }
@@ -347,9 +403,66 @@ export function PedidosView() {
         ) : loading ? (
           <Empty>Cargando pedidos…</Empty>
         ) : visible.length === 0 ? (
-          <Empty>{orders.length ? "Ningún pedido coincide con los filtros." : "Todavía no hay pedidos. Crea el primero con + Nuevo pedido."}</Empty>
+          <Empty>{orders.length ? "Ningún pedido coincide con los filtros." : "Todavía no hay pedidos. Crea el primero con Nuevo pedido."}</Empty>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <ul className="divide-y divide-pos-line pt-2 md:hidden">
+            {visible.map((o) => {
+              const label = orderLabel(o);
+              const cancelled = o.status === "cancelled";
+              return (
+                <li key={o.id} className={cx("flex flex-col gap-3 px-5 py-4 text-sm", cancelled && "text-pos-slate")}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <button type="button" onClick={() => setDetail(o)} className="text-left text-base leading-snug font-semibold break-words text-pos-ink underline decoration-pos-slate/40 underline-offset-2">
+                        {o.customer_name}
+                      </button>
+                      <p className="mt-0.5 text-[13px] text-pos-slate">{[label, CHANNEL_LABEL[o.channel], o.taken_by].filter(Boolean).join(" · ")}</p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className={cx("text-lg font-bold", cancelled ? "line-through" : "text-pos-ink")}>
+                        <Amount value={formatRD(o.total_cents)} />
+                      </p>
+                      {o.deposit_cents > 0 && <p className="text-xs text-pos-slate">Abono {formatRD(o.deposit_cents)}</p>}
+                    </div>
+                  </div>
+                  <ul className="flex flex-col gap-1">
+                    {o.items.map((it) => (
+                      <li key={it.id} className="flex justify-between gap-3">
+                        <span className="min-w-0 break-words">
+                          <span className="font-semibold tabular-nums">{it.qty}×</span> {it.item_name}
+                        </span>
+                        <span className="shrink-0 text-pos-slate tabular-nums">{formatRD(it.unit_price_cents)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="grid grid-cols-2 gap-3 text-[13px]">
+                    <div>
+                      <p className="text-xs text-pos-slate">Entró</p>
+                      {formatDateTimeShort(o.created_at)}
+                    </div>
+                    <div>
+                      <p className="text-xs text-pos-slate">Entrega</p>
+                      <DeliveryCell order={o} />
+                    </div>
+                    <div>
+                      <p className="mb-1 text-xs text-pos-slate">Pago</p>
+                      {paymentControl(o)}
+                    </div>
+                    <div>
+                      <p className="mb-1 text-xs text-pos-slate">Método de pago</p>
+                      {methodControl(o)}
+                    </div>
+                    <div>
+                      <p className="mb-1 text-xs text-pos-slate">Estado</p>
+                      {stateControl(o)}
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full table-fixed border-collapse text-[13px]" style={{ minWidth: columns.total }}>
               <colgroup>
                 {COLUMNS.map((c) => (
@@ -359,7 +472,7 @@ export function PedidosView() {
                 <col />
               </colgroup>
               <thead>
-                <tr className="border-b border-pos-line-inner bg-pos-soft text-left text-xs whitespace-nowrap text-pos-slate">
+                <tr className="border-b border-pos-line bg-pos-soft text-left text-xs whitespace-nowrap text-pos-slate">
                   {COLUMNS.map((c) => (
                     <th key={c.key} scope="col" className={cx("relative px-2 py-2.5 font-medium first:pl-3", c.align === "right" && "text-right")}>
                       <span className="block truncate">{c.label}</span>
@@ -377,12 +490,9 @@ export function PedidosView() {
               </thead>
               {visible.map((o) => {
                 const state = orderState(o.status);
-                const closed = state !== "pending";
                 const items = o.items.length > 0 ? o.items : [null];
                 const span = items.length;
-                const busy = busyId === o.id;
                 const label = orderLabel(o);
-                const voidedSale = !!o.sale_id && o.sale_status === "voided";
                 return (
                   <tbody key={o.id} className={cx("border-b border-pos-line last:border-b-0", state === "cancelled" && "text-pos-slate")}>
                     {items.map((it, i) => (
@@ -416,65 +526,21 @@ export function PedidosView() {
                         {i === 0 && (
                           <>
                             <td rowSpan={span} className="px-2 py-3">
-                              <span className={cx("inline-block max-w-full truncate rounded-full px-2 py-0.5 align-top text-[11px] font-semibold", CHANNEL_TONE[o.channel])}>{CHANNEL_LABEL[o.channel]}</span>
+                              <span className={cx("inline-block max-w-full truncate rounded-full px-2 py-0.5 align-top text-[11px] font-semibold", "bg-pos-fill text-pos-ink/75")}>{CHANNEL_LABEL[o.channel]}</span>
                               {o.taken_by && <p className="text-xs break-words text-pos-slate">{o.taken_by}</p>}
                             </td>
                             <td rowSpan={span} className="px-2 py-3 text-right tabular-nums">
                               <p className={cx("truncate font-semibold text-pos-ink", state === "cancelled" && "text-pos-slate line-through")}>{formatRD(o.total_cents)}</p>
-                              {o.deposit_cents > 0 && <p className="font-sans text-xs text-pos-slate">Abono <span className="whitespace-nowrap">{formatRD(o.deposit_cents)}</span></p>}
+                              {o.deposit_cents > 0 && <p className="text-xs text-pos-slate">Abono <span className="whitespace-nowrap">{formatRD(o.deposit_cents)}</span></p>}
                             </td>
                             <td rowSpan={span} className="px-2 py-3">
-                              {state === "cancelled" && !o.paid ? (
-                                <span className="text-pos-slate">—</span>
-                              ) : (
-                                <div className="flex flex-col items-start gap-1">
-                                  <CellSelect<"paid" | "pending">
-                                    label={`Pago del pedido de ${o.customer_name}`}
-                                    className="w-full max-w-[128px]"
-                                    value={o.paid ? "paid" : "pending"}
-                                    tone={o.paid ? "green" : "amber"}
-                                    disabled={busy || o.paid}
-                                    options={[
-                                      { value: "pending", label: "Pendiente" },
-                                      { value: "paid", label: "Pago" },
-                                    ]}
-                                    onChange={(v) => {
-                                      if (v === "paid") setPaying(o);
-                                    }}
-                                  />
-                                  {o.paid && o.sale_id && <p className="text-[11px] text-pos-slate">Venta registrada</p>}
-                                  {o.paid && !o.sale_id && <p className="text-[11px] text-pos-slate">Cobrado aparte</p>}
-                                  {voidedSale && !o.paid && <p className="text-[11px] text-pos-slate">Venta anulada</p>}
-                                </div>
-                              )}
+                              {paymentControl(o)}
                             </td>
                             <td rowSpan={span} className="px-2 py-3">
-                              {o.paid || state === "cancelled" ? (
-                                <span className={cx(!o.payment_method && "text-pos-slate")}>{o.payment_method ? PAYMENT_METHOD_LABEL[o.payment_method] : "—"}</span>
-                              ) : (
-                                <CellSelect<PaymentMethod>
-                                  label={`Método de pago del pedido de ${o.customer_name}`}
-                                  className="w-full max-w-[150px]"
-                                  value={o.payment_method ?? ""}
-                                  placeholder="Elegir"
-                                  disabled={busy}
-                                  options={PAYMENT_METHODS.map((m) => ({ value: m, label: PAYMENT_METHOD_LABEL[m] }))}
-                                  onChange={(m) => changeMethod(o, m)}
-                                />
-                              )}
+                              {methodControl(o)}
                             </td>
                             <td rowSpan={span} className="px-2 py-3">
-                              <CellSelect<OrderState>
-                                label={`Estado del pedido de ${o.customer_name}`}
-                                className="w-full max-w-[130px]"
-                                value={state}
-                                tone={STATE_TONE[state]}
-                                disabled={busy}
-                                options={ORDER_STATE_OPTIONS.map((s) => ({ value: s, label: ORDER_STATE_LABEL[s] }))}
-                                onChange={(to) => changeState(o, to)}
-                              />
-                              {busy && <p className="mt-1 text-[11px] text-pos-slate">Guardando…</p>}
-                              {closed && state === "delivered" && !o.paid && <p className="mt-1 text-[11px] text-pos-slate">Falta cobrar</p>}
+                              {stateControl(o)}
                             </td>
                             <td rowSpan={span} aria-hidden className="p-0" />
                           </>
@@ -486,6 +552,7 @@ export function PedidosView() {
               })}
             </table>
           </div>
+          </>
         )}
       </Card>
 
@@ -706,12 +773,12 @@ function NewOrderDialog({
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs font-medium text-pos-slate">Productos</p>
-            <p className="font-sans text-xs text-pos-slate tabular-nums">
+            <p className="text-xs text-pos-slate tabular-nums">
               {units} {units === 1 ? "artículo" : "artículos"}
             </p>
           </div>
           <Input aria-label="Buscar productos" placeholder="Buscar productos" value={search} onChange={(e) => setSearch(e.target.value)} />
-          <div className="max-h-60 overflow-y-auto rounded-xl border border-pos-line">
+          <div className="max-h-60 overflow-y-auto rounded-xl border border-pos-edge">
             {catalogError ? (
               <div className="p-3">
                 <Alert tone="error">{catalogError}</Alert>
@@ -719,7 +786,7 @@ function NewOrderDialog({
             ) : catalogLoading ? (
               <p className="p-4 text-center text-sm text-pos-slate">Cargando productos…</p>
             ) : visible.length === 0 ? (
-              <p className="p-4 text-center text-sm text-pos-slate">{catalog.length ? "No hay productos que coincidan." : "No hay productos activos. Créalos en AJUSTES."}</p>
+              <p className="p-4 text-center text-sm text-pos-slate">{catalog.length ? "No hay productos que coincidan." : "No hay productos activos. Créalos en Ajustes."}</p>
             ) : (
               <ul className="divide-y divide-pos-line">
                 {visible.map((c) => {
@@ -728,7 +795,7 @@ function NewOrderDialog({
                     <li key={c.id} className={cx("flex items-center gap-3 px-3 py-2", n > 0 && "bg-pos-soft")}>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{c.name}</p>
-                        <p className="font-sans text-xs text-pos-slate tabular-nums">
+                        <p className="text-xs text-pos-slate tabular-nums">
                           {c.category_name} · {formatRD(c.price_cents)}
                         </p>
                       </div>
@@ -750,9 +817,11 @@ function NewOrderDialog({
           </Field>
         </div>
 
-        <div className="flex items-center justify-between rounded-xl bg-pos-soft px-4 py-3">
+        <div className="flex items-center justify-between rounded-2xl bg-pos-soft px-4 py-3">
           <span className="text-sm font-medium text-pos-slate">Total</span>
-          <span className="text-xl font-semibold tabular-nums">{formatRD(total)}</span>
+          <span className="text-2xl font-bold">
+            <Amount value={formatRD(total)} />
+          </span>
         </div>
 
         {error && <Alert tone="error">{error}</Alert>}
@@ -821,9 +890,11 @@ function PayDialog({
   return (
     <Modal open title={`Pago del pedido de ${order.customer_name}`} onClose={onClose}>
       <form className="flex flex-col gap-4" onSubmit={submit}>
-        <div className="flex items-center justify-between rounded-xl bg-pos-soft px-4 py-3">
+        <div className="flex items-center justify-between rounded-2xl bg-pos-soft px-4 py-3">
           <span className="text-sm font-medium text-pos-slate">Total del pedido</span>
-          <span className="text-xl font-semibold tabular-nums">{formatRD(order.total_cents)}</span>
+          <span className="text-2xl font-bold">
+            <Amount value={formatRD(order.total_cents)} />
+          </span>
         </div>
         {order.deposit_cents > 0 && (
           <p className="text-xs text-pos-slate">Abono anotado: {formatRD(order.deposit_cents)}. El pago se registra por el total, una sola vez.</p>
@@ -841,14 +912,14 @@ function PayDialog({
         </Field>
         {method === "transferencia" && <BankPicker banks={banks} value={bank} onChange={setBank} error={banksError} />}
         <p className="text-xs text-pos-slate">
-          Se registra una venta pagada en el turno abierto y aparece en REPORTE y en el cierre de caja.
+          Se registra una venta pagada en el turno abierto y aparece en Reportes y en el cierre de caja.
           {method === "tarjeta" ? " Tarjeta no entra a la caja de efectivo: se cuenta con las transferencias." : ""}
         </p>
         {!hasShift && (
           <Alert tone="error">
             No hay turno abierto.{" "}
             <Link href="/ajustes" className="underline">
-              Abre uno en AJUSTES
+              Abre uno en Ajustes
             </Link>
             .
           </Alert>
@@ -923,7 +994,7 @@ function CancelDialog({
           <Button type="button" variant="ghost" onClick={onClose}>
             Volver
           </Button>
-          <Button type="submit" variant="dark" disabled={busy}>
+          <Button type="submit" variant="danger" disabled={busy}>
             {busy ? "Cancelando…" : "Cancelar pedido"}
           </Button>
         </div>
