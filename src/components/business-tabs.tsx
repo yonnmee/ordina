@@ -5,29 +5,28 @@ import { usePathname } from "next/navigation";
 import { formatRD } from "@/lib/money";
 import { cx } from "./ui";
 
-export const BUSINESS_TABS = [
-  { href: "/dashboard", label: "Resumen del negocio", short: "Dashboard" },
-  { href: "/transacciones", label: "Transacciones", short: "Transacciones" },
-  { href: "/flujo-de-caja", label: "Flujo de caja", short: null },
+const TABS = [
+  { href: "/dashboard", label: "Dashboard" },
+  { href: "/transacciones", label: "Transacciones" },
 ];
 
 /**
- * Totales en una línea (móvil) y pestañas de Dashboard, Transacciones y Flujo de caja.
- * En móvil son dos pestañas de medio ancho; Flujo de caja se abre desde Más.
+ * Móvil y tableta: totales en una línea y pestañas de Dashboard y Transacciones.
+ * En computadora no hacen falta: esas vistas están en el menú lateral.
  */
 export function BusinessTabs({ income, expenses }: { income: number | null; expenses: number | null }) {
   const pathname = usePathname();
-  const inTabs = BUSINESS_TABS.some((t) => t.short && t.href === pathname);
+  const inTabs = TABS.some((t) => t.href === pathname);
   const show = (cents: number | null) => (cents === null ? "—" : formatRD(cents));
   return (
-    <div className="no-print -mx-4 -mt-4 border-b border-pos-edge bg-pos-card sm:-mx-6 lg:mx-0 lg:mt-0 lg:bg-transparent">
-      <p className="flex flex-wrap gap-x-2 px-4 pt-1 pb-3 text-[11px] min-[360px]:text-[13px] font-semibold tabular-nums sm:px-6 lg:hidden">
-        <span className="whitespace-nowrap text-pos-green">Ingresos {show(income)}</span>
+    <div className="no-print -mx-4 -mt-4 border-b border-pos-edge bg-pos-card sm:-mx-6 lg:hidden">
+      <p className="flex flex-wrap gap-x-1.5 px-4 sm:gap-x-2 pt-1 pb-3 text-[11px] font-semibold min-[360px]:text-xs sm:text-[13px] sm:px-6">
+        <span className="whitespace-nowrap text-pos-ok-ink">Ingresos <span className="tabular-nums">{show(income)}</span></span>
         <span aria-hidden className="text-pos-muted">•</span>
-        <span className="whitespace-nowrap text-pos-blue">Gastos {show(expenses)}</span>
+        <span className="whitespace-nowrap text-pos-rose-ink">Gastos <span className="tabular-nums">{show(expenses)}</span></span>
       </p>
-      <nav aria-label="Vistas del negocio" className={cx("grid-cols-2 lg:flex lg:gap-8", inTabs ? "grid" : "hidden")}>
-        {BUSINESS_TABS.map((t) => {
+      <nav aria-label="Vistas del negocio" className={cx("grid-cols-2", inTabs ? "grid" : "hidden")}>
+        {TABS.map((t) => {
           const active = pathname === t.href;
           return (
             <Link
@@ -35,13 +34,11 @@ export function BusinessTabs({ income, expenses }: { income: number | null; expe
               href={t.href}
               aria-current={active ? "page" : undefined}
               className={cx(
-                "-mb-px h-11 items-center justify-center border-b-[3px] text-sm transition-colors",
-                t.short ? "flex" : "hidden lg:flex",
-                active ? "border-pos-green font-semibold text-pos-ink" : "border-transparent font-medium text-pos-slate hover:text-pos-ink",
+                "-mb-px flex h-11 items-center justify-center border-b-[3px] text-sm transition-colors",
+                active ? "border-pos-brand font-semibold text-pos-ink" : "border-transparent font-medium text-pos-slate hover:text-pos-ink",
               )}
             >
-              <span className="lg:hidden">{t.short}</span>
-              <span className="hidden lg:inline">{t.label}</span>
+              {t.label}
             </Link>
           );
         })}

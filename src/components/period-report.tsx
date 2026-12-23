@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PERIODS, periodRange, type Period } from "@/lib/business";
+import { PERIODS, periodRange, previousRange, type Period } from "@/lib/business";
 import { api } from "@/lib/client";
 import { businessDateToday } from "@/lib/time";
-import type { RangeReport } from "@/lib/types";
+import type { PeriodTotals, RangeReport } from "@/lib/types";
 import { dailyPoints, hourlyPoints, type ChartPoint } from "./charts";
 import { cx, inputClass } from "./ui";
 
@@ -39,6 +39,24 @@ export function usePeriodReport(initial: Period = "month") {
   }, [period]);
 
   return { period, setPeriod, report, loading, error };
+}
+
+/** Totales del período anterior comparable, o null si no hay (o no se pudieron cargar: solo sirven para la tendencia). */
+export function usePreviousTotals(period: Period): PeriodTotals | null {
+  const [totals, setTotals] = useState<PeriodTotals | null>(null);
+  useEffect(() => {
+    let current = true;
+    setTotals(null);
+    const range = previousRange(period, businessDateToday());
+    if (!range) return;
+    api<{ report: RangeReport | null }>(`/api/reports?from=${range.from}&to=${range.to}`)
+      .then((d) => current && setTotals(d.report?.totals ?? null))
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [period]);
+  return totals;
 }
 
 /** Por hora si es un solo día; por día si es un rango. */

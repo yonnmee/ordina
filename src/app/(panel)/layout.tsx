@@ -5,7 +5,7 @@ import { TopBar } from "@/components/top-bar";
 import { hasSession } from "@/lib/session";
 
 /**
- * Distribución: en computadora, menú lateral de 220 px y encabezado de 56 px;
+ * Distribución: en computadora, menú lateral de 220 px y encabezado de 64 px;
  * en móvil y tableta, encabezado con el título y barra inferior fija.
  */
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {

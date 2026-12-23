@@ -250,8 +250,8 @@ export function VentaView() {
                         type="button"
                         onClick={() => addItem(item)}
                         className={cx(
-                          "relative flex min-h-28 flex-col justify-between rounded-card border bg-pos-card p-4 text-left transition-colors hover:border-pos-slate/50 active:bg-pos-green-soft",
-                          inCart ? "border-pos-green ring-1 ring-pos-green" : "border-pos-line",
+                          "relative flex min-h-28 flex-col justify-between rounded-card border bg-pos-card p-4 text-left transition-colors hover:border-pos-slate/50 active:bg-pos-brand-soft",
+                          inCart ? "border-pos-brand ring-1 ring-pos-brand" : "border-pos-line",
                         )}
                       >
                         <span>
@@ -261,7 +261,7 @@ export function VentaView() {
                           <Amount value={formatRD(item.price_cents)} />
                         </span>
                         {inCart > 0 && (
-                          <span className="absolute -top-2 -right-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-pos-green px-1.5 text-xs font-semibold text-white tabular-nums">
+                          <span className="absolute -top-2 -right-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-pos-brand px-1.5 text-xs font-semibold text-white tabular-nums">
                             {inCart}
                           </span>
                         )}
@@ -275,7 +275,7 @@ export function VentaView() {
         </Card>
 
         {/* Detalle de venta */}
-        <Card className="flex flex-col self-start lg:sticky lg:top-[72px]">
+        <Card className="flex flex-col self-start lg:sticky lg:top-[80px]">
           <CardTitle
             action={
               lines.length > 0 && (
@@ -474,7 +474,7 @@ export function VentaView() {
                     {voided && <p className="text-[13px] break-words">Motivo: {s.void_reason}</p>}
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
-                    <p className={cx("font-semibold whitespace-nowrap tabular-nums", voided ? "line-through" : "text-pos-green-ink")}>{formatRD(s.total_cents)}</p>
+                    <p className={cx("font-semibold whitespace-nowrap tabular-nums", voided ? "line-through" : "text-pos-ok-ink")}>{formatRD(s.total_cents)}</p>
                     {voided ? (
                       <Badge muted>Anulada</Badge>
                     ) : (
@@ -502,7 +502,7 @@ export function VentaView() {
               <tbody className="divide-y divide-pos-line">
                 {sales.map((s) => (
                   <tr key={s.id} className={s.status === "voided" ? "text-pos-slate" : ""}>
-                    <td className="px-5 py-3 whitespace-nowrap tabular-nums">{formatTime(s.created_at)}</td>
+                    <td className="px-5 py-3 whitespace-nowrap">{formatTime(s.created_at)}</td>
                     <td className="px-3 py-3">{CHANNEL_LABEL[s.channel]}</td>
                     <td className="max-w-[280px] px-3 py-3">
                       <p className="truncate">{s.items.map((i) => `${i.quantity}× ${i.item_name}`).join(", ")}</p>
@@ -510,7 +510,7 @@ export function VentaView() {
                       {s.status === "voided" && <p className="truncate text-xs">Motivo: {s.void_reason}</p>}
                     </td>
                     <td className="px-3 py-3 whitespace-nowrap">{paymentLabel(s, bankName)}</td>
-                    <td className={cx("px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums", s.status === "voided" ? "line-through" : "text-pos-green-ink")}>
+                    <td className={cx("px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums", s.status === "voided" ? "line-through" : "text-pos-ok-ink")}>
                       {formatRD(s.total_cents)}
                       {s.discount_cents > 0 && (
                         <span className="block text-xs font-normal text-pos-slate no-underline">

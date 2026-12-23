@@ -6,7 +6,8 @@ import { describeDifference, formatRD } from "@/lib/money";
 import { formatBusinessDate } from "@/lib/time";
 import type { RangeReport } from "@/lib/types";
 import { BusinessTabs } from "./business-tabs";
-import { Legend, PointsChart } from "./dashboard-charts";
+import { Legend } from "./charts";
+import { PointsChart } from "./dashboard-charts";
 import { PeriodSelect, reportPoints, usePeriodReport } from "./period-report";
 import { Alert, Card, CardTitle, cx, Empty, Kpi } from "./ui";
 
@@ -16,7 +17,7 @@ export function FlujoView() {
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
       <BusinessTabs income={t?.sales_total_cents ?? (loading || error ? null : 0)} expenses={t?.expenses_total_cents ?? (loading || error ? null : 0)} />
-      <div className="sm:w-52">
+      <div className="sm:w-52 lg:-mt-[50px] lg:self-end">
         <PeriodSelect value={period} onChange={setPeriod} />
       </div>
       {error && <Alert tone="error">{error}</Alert>}
@@ -29,14 +30,14 @@ export function FlujoView() {
       ) : (
         <div className={cx("flex flex-col gap-4 sm:gap-5", loading && "opacity-60")}>
           <div className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-3">
-            <Kpi tone="green" icon={ArrowDownLeft} label="Entró" value={formatRD(t.sales_total_cents)} sub={`Efectivo ${formatRD(t.sales_cash_cents)}`} />
-            <Kpi tone="blue" icon={ArrowUpRight} label="Salió" value={formatRD(t.expenses_total_cents)} sub={`De caja ${formatRD(t.expenses_cash_cents)}`} />
+            <Kpi tone="income" icon={ArrowDownLeft} label="Entró" value={formatRD(t.sales_total_cents)} sub={`Efectivo ${formatRD(t.sales_cash_cents)}`} />
+            <Kpi tone="expense" icon={ArrowUpRight} label="Salió" value={formatRD(t.expenses_total_cents)} sub={`De caja ${formatRD(t.expenses_cash_cents)}`} />
             <Kpi icon={Scale} label="Flujo neto" value={formatRD(t.net_balance_cents)} sub="Entró menos salió" />
           </div>
           <Card>
-            <CardTitle action={<Legend items={[{ color: "var(--pos-green)", label: "Ingresos" }, { color: "var(--pos-chart-out)", label: "Egresos" }]} />}>Ingresos y egresos</CardTitle>
+            <CardTitle action={<Legend items={[{ color: "var(--pos-brand)", label: "Ingresos" }, { color: "var(--pos-expense)", label: "Egresos" }]} />}>Ingresos y egresos</CardTitle>
             <div className="p-5">
-              <PointsChart kind="bars" points={reportPoints(report)} label="Ingresos y egresos del período" />
+              <PointsChart points={reportPoints(report)} label="Ingresos y egresos del período" />
             </div>
           </Card>
           <CashByShift report={report} />

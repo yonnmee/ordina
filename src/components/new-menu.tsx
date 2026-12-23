@@ -13,18 +13,14 @@ const OPTIONS = [
   { href: "/inventario?nuevo=1", label: "Insumo", icon: Package },
 ];
 
-/** Botón "+ Nuevo" del menú lateral. */
+/** Botón "+" del encabezado: crear venta, pedido, gasto o insumo. */
 export function NewMenu() {
   return (
     <Popover
       label="Nuevo"
-      buttonClassName="flex h-10 w-full items-center justify-center gap-2 rounded-full border border-white text-sm font-semibold text-white transition-colors hover:bg-white/10"
-      button={
-        <>
-          <Plus aria-hidden className="h-4 w-4" strokeWidth={2.4} /> Nuevo
-        </>
-      }
-      panelClassName="top-full left-0 mt-2 w-full"
+      buttonClassName="brand-gradient flex h-10 w-10 items-center justify-center rounded-lg text-white transition-opacity hover:opacity-90"
+      button={<Plus aria-hidden className="h-5 w-5" strokeWidth={2.4} />}
+      panelClassName="top-full left-0 mt-2 w-48"
     >
       <ul className="py-1.5">
         {OPTIONS.map(({ href, label, icon: Icon }) => (

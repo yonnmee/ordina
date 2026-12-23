@@ -5,9 +5,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { formatBusinessDate } from "@/lib/time";
-import { BUSINESS_TABS } from "./business-tabs";
 import { LogoutButton } from "./logout-button";
 import { useSectionTitle } from "./nav";
+import { NewMenu } from "./new-menu";
 import { Notifications } from "./notifications";
 import { Popover } from "./popover";
 import { useShift } from "./shift-context";
@@ -15,20 +15,25 @@ import { cx } from "./ui";
 
 const BUSINESS = "Sandra Empanadas";
 
-/** Móvil: título de la sección. Computadora: negocio, buscador, avisos y usuario. */
+/** Vistas que en móvil siguen con sus totales dentro del mismo encabezado blanco. */
+const WITH_TOTALS = ["/dashboard", "/transacciones", "/flujo-de-caja"];
+
+/** Móvil: título de la sección. Computadora: crear, buscador, turno, avisos, negocio y usuario. */
 export function TopBar() {
   const title = useSectionTitle();
   const pathname = usePathname();
-  // En móvil, los totales y las pestañas de estas vistas siguen dentro del mismo encabezado blanco.
-  const continues = BUSINESS_TABS.some((t) => t.href === pathname);
+  const continues = WITH_TOTALS.includes(pathname);
   return (
-    <header className={cx("no-print sticky top-0 z-30 border-[#E3E5E8] bg-pos-card pt-[env(safe-area-inset-top)] lg:border-b", !continues && "border-b")}>
-      <div className="flex h-14 items-center gap-1.5 px-4 sm:px-6">
+    <header className={cx("no-print sticky top-0 z-30 border-pos-edge bg-pos-card pt-[env(safe-area-inset-top)] lg:border-b", !continues && "border-b")}>
+      <div className="flex h-14 items-center gap-1.5 px-4 sm:px-6 lg:h-16 lg:gap-2">
         <h1 className="min-w-0 flex-1 truncate text-[22px] font-bold text-pos-ink lg:hidden">{title}</h1>
-        <p className="hidden min-w-0 truncate text-[15px] font-semibold text-pos-ink lg:block">{BUSINESS}</p>
-        <QuickSearch />
+        <div className="hidden flex-1 items-center gap-2.5 lg:flex">
+          <NewMenu />
+          <QuickSearch />
+        </div>
         <ShiftChip />
         <Notifications />
+        <p className="hidden border-l border-pos-line pl-4 text-sm font-semibold whitespace-nowrap text-pos-ink lg:block">{BUSINESS}</p>
         <UserMenu />
       </div>
     </header>
@@ -41,7 +46,7 @@ function QuickSearch() {
   return (
     <form
       role="search"
-      className="relative mx-auto hidden w-full max-w-sm px-4 lg:block"
+      className="relative w-full max-w-xs"
       onSubmit={(e) => {
         e.preventDefault();
         if (!text.trim()) return;
@@ -49,13 +54,13 @@ function QuickSearch() {
         setText("");
       }}
     >
-      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-7 h-4 w-4 -translate-y-1/2 text-pos-slate" />
+      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-pos-slate" />
       <input
         aria-label="Buscar en transacciones"
         placeholder="Buscar ventas y gastos"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        className="h-9 w-full rounded-full border border-pos-edge bg-pos-soft pr-3 pl-9 text-sm placeholder:text-pos-slate focus:border-pos-green focus:bg-pos-card focus:ring-3 focus:ring-pos-green/15 focus:outline-none"
+        className="h-10 w-full rounded-lg border border-pos-field bg-pos-card pr-3 pl-9 text-sm placeholder:text-pos-slate focus:border-pos-brand focus:ring-3 focus:ring-pos-brand/15 focus:outline-none"
       />
     </form>
   );
@@ -67,9 +72,9 @@ function ShiftChip() {
     <Link
       href="/ajustes"
       title={error ?? (shift ? `Turno del ${formatBusinessDate(shift.business_date)}, abrió ${shift.opened_by}` : "Turno")}
-      className={cx("flex h-8 shrink-0 items-center gap-2 rounded-full px-3 text-xs font-semibold whitespace-nowrap", shift && !error ? "bg-pos-green-soft text-pos-green-ink" : "bg-pos-fill text-pos-slate")}
+      className={cx("flex h-8 shrink-0 items-center gap-2 rounded-full px-3 text-xs font-semibold whitespace-nowrap", shift && !error ? "bg-pos-ok-soft text-pos-ok-ink" : "bg-pos-fill text-pos-slate")}
     >
-      <span aria-hidden className={cx("h-2 w-2 rounded-full", shift && !error ? "bg-pos-green" : "bg-pos-muted")} />
+      <span aria-hidden className={cx("h-2 w-2 rounded-full", shift && !error ? "bg-pos-ok" : "bg-pos-muted")} />
       {loading ? (
         "Cargando…"
       ) : error ? (
@@ -92,7 +97,7 @@ function UserMenu() {
   return (
     <Popover
       label="Cuenta"
-      buttonClassName="flex h-9 w-9 items-center justify-center rounded-full bg-pos-blue-link text-sm font-semibold text-white"
+      buttonClassName="flex h-9 w-9 items-center justify-center rounded-full bg-pos-deep text-sm font-semibold text-white"
       button={initial}
       panelClassName="top-full right-0 mt-1.5 w-56"
     >

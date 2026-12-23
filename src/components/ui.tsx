@@ -37,10 +37,10 @@ export function Button({ variant = "outline", size = "md", className, ...rest }:
         size === "sm" && "h-9 px-3 text-[13px]",
         size === "md" && "h-11 px-4 text-sm sm:h-10",
         size === "lg" && "h-12 px-5 text-base",
-        variant === "primary" && "bg-pos-green font-semibold text-white hover:bg-pos-green-hover",
+        variant === "primary" && "bg-pos-brand font-semibold text-white hover:bg-pos-brand-hover",
         variant === "soft" && "bg-pos-fill text-pos-ink hover:bg-pos-line",
         variant === "danger" && "bg-pos-rose font-semibold text-white hover:bg-pos-rose-ink",
-        variant === "outline" && "border border-pos-edge bg-pos-card text-pos-ink hover:border-pos-muted",
+        variant === "outline" && "border border-pos-field bg-pos-card text-pos-ink hover:border-pos-accent hover:text-pos-link",
         variant === "ghost" && "text-pos-slate hover:bg-pos-fill hover:text-pos-ink",
         className,
       )}
@@ -64,7 +64,7 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
 
 // 16 px en móvil: con letra más pequeña, el iPhone acerca la página al escribir.
 export const inputClass =
-  "h-11 w-full rounded-xl border border-pos-edge bg-pos-card px-3.5 text-base text-pos-ink placeholder:text-pos-muted focus:border-pos-green focus:outline-none focus:ring-3 focus:ring-pos-green/15 disabled:bg-pos-soft sm:h-10 sm:text-sm";
+  "h-11 w-full rounded-xl border border-pos-field bg-pos-card px-3.5 text-base text-pos-ink placeholder:text-pos-muted focus:border-pos-brand focus:outline-none focus:ring-3 focus:ring-pos-brand/15 disabled:bg-pos-soft sm:h-10 sm:text-sm";
 
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(inputClass, props.className)} />;
@@ -166,7 +166,7 @@ export function QtyInput({
         }}
         className={cx(
           size === "sm" ? "h-9 w-12" : "h-10 w-14",
-          "rounded-lg border border-transparent bg-transparent text-center text-base font-semibold text-pos-ink tabular-nums focus:border-pos-green focus:ring-2 focus:ring-pos-green/15 focus:outline-none",
+          "rounded-lg border border-transparent bg-transparent text-center text-base font-semibold text-pos-ink tabular-nums focus:border-pos-brand focus:ring-2 focus:ring-pos-brand/15 focus:outline-none",
         )}
       />
       <button
@@ -174,7 +174,7 @@ export function QtyInput({
         aria-label={`Sumar uno: ${label}`}
         disabled={value >= max}
         onClick={() => onChange(clamp(value + 1))}
-        className={cx(box, "flex shrink-0 items-center justify-center rounded-full bg-pos-green text-white transition-colors hover:bg-pos-green-hover disabled:opacity-40")}
+        className={cx(box, "flex shrink-0 items-center justify-center rounded-full bg-pos-brand text-white transition-colors hover:bg-pos-brand-hover disabled:opacity-40")}
       >
         <Plus aria-hidden className="h-4 w-4" />
       </button>
@@ -197,7 +197,7 @@ export function Segmented<T extends string>({
   size?: "sm" | "md";
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex rounded-xl bg-pos-fill p-0.5">
+    <div role="radiogroup" aria-label={label} className="flex rounded-full bg-pos-fill p-0.5">
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -208,9 +208,9 @@ export function Segmented<T extends string>({
             aria-checked={active}
             onClick={() => onChange(o.value)}
             className={cx(
-              "flex-1 rounded-[5px] px-1.5 font-medium whitespace-nowrap transition-colors sm:px-3",
+              "flex-1 rounded-full px-1.5 font-medium whitespace-nowrap transition-colors sm:px-3",
               size === "md" ? "h-10 text-[13px] sm:h-9 sm:text-sm" : "h-8 text-xs",
-              active ? "bg-pos-card font-semibold text-pos-ink shadow-[0_1px_3px_rgb(17_24_39/0.12)]" : "text-pos-ink/70 hover:text-pos-ink",
+              active ? "bg-pos-brand font-semibold text-white" : "text-pos-slate hover:text-pos-ink",
             )}
           >
             {o.label}
@@ -239,12 +239,12 @@ export function Amount({ value, className }: { value: string; className?: string
   );
 }
 
-/** green = ingresos, blue = gastos, amber = necesita atención; lo demás, neutral. */
-export type KpiTone = "neutral" | "green" | "blue" | "amber";
+/** income = ingresos, expense = gastos, amber = necesita atención; lo demás, neutral. */
+export type KpiTone = "neutral" | "income" | "expense" | "amber";
 const KPI_TONE: Record<KpiTone, string> = {
   neutral: "bg-pos-fill text-pos-ink",
-  green: "bg-pos-green-soft text-pos-green-ink",
-  blue: "bg-pos-blue-soft text-pos-blue-link",
+  income: "bg-pos-brand-soft text-pos-brand-ink",
+  expense: "bg-pos-expense-soft text-pos-rose-ink",
   amber: "bg-pos-amber-soft text-pos-amber-ink",
 };
 

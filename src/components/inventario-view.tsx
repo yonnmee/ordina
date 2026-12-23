@@ -40,7 +40,7 @@ function StockBar({ item }: { item: InventoryItem }) {
   const pct = Math.max(0, Math.min(100, (item.stock_qty / (item.min_stock_qty * 2)) * 100));
   return (
     <div className="mt-1.5 h-1 w-24 overflow-hidden rounded-full bg-pos-line" aria-hidden>
-      <div className={cx("h-full rounded-full", isLow(item) ? "bg-pos-orange" : "bg-pos-green")} style={{ width: `${pct}%` }} />
+      <div className={cx("h-full rounded-full", isLow(item) ? "bg-pos-warn" : "bg-pos-brand")} style={{ width: `${pct}%` }} />
     </div>
   );
 }

@@ -144,7 +144,7 @@ export function TransaccionesView() {
       <BusinessTabs income={ready ? sum("income") : null} expenses={ready ? sum("expense") : null} />
 
       <div className="-mx-4 -mt-4 flex flex-col gap-3 sm:-mx-6 sm:-mt-5 lg:mx-0 lg:mt-0 lg:flex-row lg:items-center">
-        <div role="radiogroup" aria-label="Filtrar transacciones" className="flex bg-pos-green p-1.5 lg:w-80 lg:rounded-card lg:p-1">
+        <div role="radiogroup" aria-label="Filtrar transacciones" className="mx-4 mt-4 flex rounded-full border border-pos-edge bg-pos-card p-1 sm:mx-6 lg:mx-0 lg:mt-0 lg:w-80">
           {FILTERS.map((f) => (
             <button
               key={f.value}
@@ -152,7 +152,7 @@ export function TransaccionesView() {
               role="radio"
               aria-checked={filter === f.value}
               onClick={() => setFilter(f.value)}
-              className={cx("h-10 flex-1 rounded-lg text-sm font-semibold transition-colors lg:h-8", filter === f.value ? "bg-pos-card text-pos-green-ink" : "text-white hover:bg-pos-green-hover")}
+              className={cx("h-10 flex-1 rounded-full text-sm font-semibold transition-colors lg:h-8", filter === f.value ? "bg-pos-brand text-white" : "text-pos-slate hover:text-pos-ink")}
             >
               {f.label}
             </button>
@@ -221,7 +221,7 @@ function Row({ t }: { t: Transaction }) {
   const Icon = t.icon;
   return (
     <li className="flex items-center gap-3 px-4 py-3 text-sm sm:px-6 lg:grid lg:grid-cols-[2.25rem_minmax(0,2fr)_minmax(0,1fr)_8rem_8rem] lg:gap-4 lg:px-5">
-      <span aria-hidden className={cx("flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white", income ? "bg-pos-blue" : "bg-pos-ink", t.voided && "opacity-40")}>
+      <span aria-hidden className={cx("flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white", income ? "bg-pos-brand" : "bg-pos-expense", t.voided && "opacity-40")}>
         <Icon className="h-[18px] w-[18px]" strokeWidth={1.9} />
       </span>
       <div className={cx("min-w-0 flex-1", t.voided && "text-pos-slate")}>
@@ -240,7 +240,7 @@ function Row({ t }: { t: Transaction }) {
       <span className="hidden truncate text-pos-slate lg:block">{t.category}</span>
       <span className="hidden text-pos-slate lg:block">{t.method}</span>
       <span className="flex shrink-0 flex-col items-end gap-0.5">
-        <span className={cx("font-semibold whitespace-nowrap tabular-nums", t.voided ? "text-pos-slate line-through" : income ? "text-pos-green" : "text-pos-ink")}>
+        <span className={cx("font-semibold whitespace-nowrap tabular-nums", t.voided ? "text-pos-slate line-through" : income ? "text-pos-ok-ink" : "text-pos-rose-ink")}>
           {income ? "+" : "−"}
           {formatRD(t.cents)}
         </span>

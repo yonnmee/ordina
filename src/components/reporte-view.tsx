@@ -192,8 +192,8 @@ export function ReporteView() {
               </p>
               <p className="mt-1 text-[13px] text-pos-slate">Ventas pagadas menos gastos{report.channel ? " · todos los canales" : ""}</p>
             </Card>
-            <Kpi tone="green" icon={TrendingUp} label="Ventas totales" value={formatRD(f.total_cents)} sub={`${f.count} ${f.count === 1 ? "venta pagada" : "ventas pagadas"}`} />
-            <Kpi tone="blue" icon={TrendingDown} label="Gastos totales" value={formatRD(t.expenses_total_cents)} sub={`Caja ${formatRD(t.expenses_cash_cents)}`} />
+            <Kpi tone="income" icon={TrendingUp} label="Ventas totales" value={formatRD(f.total_cents)} sub={`${f.count} ${f.count === 1 ? "venta pagada" : "ventas pagadas"}`} />
+            <Kpi tone="expense" icon={TrendingDown} label="Gastos totales" value={formatRD(t.expenses_total_cents)} sub={`Caja ${formatRD(t.expenses_cash_cents)}`} />
             {report.kind === "shift" ? (
               <Kpi
                 icon={Wallet}

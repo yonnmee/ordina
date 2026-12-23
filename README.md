@@ -51,9 +51,9 @@ Next.js (App Router) + TypeScript + Tailwind CSS v4 + MySQL 8 (`mysql2/promise`)
 
 | Vista | Qué hace |
 |---|---|
-| Encabezado | En computadora: negocio, buscador (abre Transacciones con lo escrito), turno, avisos (turno sin abrir, pedidos vencidos, stock bajo) y menú de usuario. En móvil: título de la sección, turno, avisos y usuario. |
-| Navegación | En computadora, menú lateral con **+ Nuevo** y todas las secciones. En móvil y tableta, barra inferior con Dashboard, Ventas, Pedidos, Gastos y **Más** (el resto). |
-| **DASHBOARD** (`/dashboard`) | Seis tarjetas por período: flujo de caja, gastos por categoría, pérdidas y ganancias, facturas y cobros, ventas, y cuentas y cajas. Solo lee `/api/reports`, `/api/orders`, `/api/sales` y `/api/banks`. "Facturas" son los pedidos sin pagar; están vencidos si se entregaron o pasó su hora de entrega. De los bancos se muestra lo recibido en el turno, no el saldo: la app no lo guarda. |
+| Encabezado | En computadora: botón **+** (venta, pedido, gasto o insumo), buscador (abre Transacciones con lo escrito), turno, avisos (turno sin abrir, pedidos vencidos, stock bajo), negocio y menú de usuario. En móvil: título de la sección, turno, avisos y usuario. |
+| Navegación | En computadora, menú lateral con todas las secciones. En móvil y tableta, barra inferior con Dashboard, Ventas, Pedidos, Gastos y **Más** (el resto). |
+| **DASHBOARD** (`/dashboard`) | Cinco indicadores (por cobrar, ventas, pedidos por cobrar, utilidades y clientes), ingresos vs gastos, por cobrar según antigüedad, mejores clientes o más vendidos, gastos por categoría, y cuentas y cajas. Solo lee `/api/reports`, `/api/orders`, `/api/sales` y `/api/banks`. La tendencia compara con los mismos días del período anterior ("Hoy" no la muestra). **Pagado** son las ventas cobradas; **Causado** les suma lo que falta por cobrar de los pedidos, en la fecha en que se tomaron. La antigüedad se cuenta desde la entrega. Los clientes salen de los pedidos (los 300 más recientes): las ventas de mostrador no guardan cliente. De los bancos se muestra lo recibido en el turno, no el saldo: la app no lo guarda. |
 | **TRANSACCIONES** (`/transacciones`) | Ventas y gastos juntos, agrupados por día, con filtro y búsqueda. Lee los últimos 7 turnos y permite ver los anteriores. |
 | **FLUJO DE CAJA** (`/flujo-de-caja`) | Lo que entró y salió en el período, por día, y el efectivo de cada turno. |
 | **VENTA** | Productos activos por categoría, producto libre, canal (Mostrador / WhatsApp), pago en efectivo, transferencia o mixto, nota, **descuento** (hasta 5 % libre; de 6 % a 10 % con la contraseña del admin; máximo 10 %) y lista de ventas del turno con **Anular**. |
@@ -67,10 +67,11 @@ Nada se borra: ventas y gastos se **anulan** con un motivo, y los productos se *
 
 ## Diseño
 
-Limpio y modular: lienzo `#F4F5F8`, tarjetas blancas de 6 px con borde `#D4D7DC`, menú lateral `#393A3D`, letra Inter
-con cifras tabulares. Verde `#2CA01C` para acciones e ingresos, azul `#0097E6` para gastos, naranja `#FF6A00` para lo
-vencido y rojo `#E03E3E` para errores y anulaciones. Las variables están en `src/app/globals.css`, los componentes
-comunes en `src/components/ui.tsx` y los iconos son de `lucide-react`.
+Fintech claro con los colores del logo: lienzo `#F4F8FD`, tarjetas blancas de 12 px con borde `#E1ECF8`, campos de 8 px y
+controles de elegir en píldora. Azul `#0077FF` para acciones e ingresos, cian `#00C2FF` para acentos, coral `#F43F5E` para
+gastos y vencido, verde `#10B981` para lo cobrado y ámbar para stock bajo. Letra Plus Jakarta Sans; los montos usan
+JetBrains Mono con la clase `tabular-nums`. Las variables están en `src/app/globals.css`, los componentes comunes en
+`src/components/ui.tsx` y los iconos son de `lucide-react`.
 
 ## Reglas importantes
 

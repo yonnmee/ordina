@@ -1,38 +1,34 @@
 "use client";
 
-import { Banknote, ChevronRight, Landmark } from "lucide-react";
+import { Banknote, ChevronRight, Landmark, Minus, TrendingDown, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { isOverdue, orderBalance, PERIODS } from "@/lib/business";
+import { accruedDaily, accruedHourly, customerTotals, orderBalance, orderDate, PERIODS, periodRange, receivablesByMonth, trendPercent } from "@/lib/business";
 import { api } from "@/lib/client";
 import { formatRD } from "@/lib/money";
+import { businessDateToday } from "@/lib/time";
 import type { Order, RangeReport, Sale } from "@/lib/types";
 import { useBanks } from "./banks";
 import { BusinessTabs } from "./business-tabs";
-import { Ring } from "./charts";
-import { Legend, PointsChart, SplitBar } from "./dashboard-charts";
-import { PeriodSelect, reportPoints, usePeriodReport } from "./period-report";
+import { AreaChart, dailyPoints, hourlyPoints, Legend, Ring, TopProductsDonut } from "./charts";
+import { AGES, ReceivablesChart } from "./dashboard-charts";
+import { PeriodSelect, usePeriodReport, usePreviousTotals } from "./period-report";
 import { useShift } from "./shift-context";
-import { Alert, Amount, Card, cx } from "./ui";
+import { Alert, Amount, Card, cx, Segmented } from "./ui";
 
-const GREEN = "var(--pos-green)";
-const BLUE = "var(--pos-blue)";
-const GRAY = "var(--pos-edge)";
-const ORANGE = "var(--pos-orange)";
+/** /api/orders devuelve los pedidos activos y los más recientes, hasta este número. */
+const ORDERS_LIMIT = 300;
 
-function Panel({ title, value, sub, link, children }: { title: string; value?: string; sub?: string; link?: { href: string; label: string }; children: ReactNode }) {
+function Panel({ title, action, link, className, children }: { title: string; action?: ReactNode; link?: { href: string; label: string }; className?: string; children: ReactNode }) {
   return (
-    <Card className="flex min-w-0 flex-col p-5">
-      <h2 className="text-xs font-semibold tracking-[0.08em] text-pos-slate uppercase">{title}</h2>
-      {value !== undefined && (
-        <p className="mt-2 text-[28px] leading-tight font-bold text-pos-ink">
-          <Amount value={value} />
-        </p>
-      )}
-      {sub && <p className="mt-0.5 text-[13px] text-pos-slate">{sub}</p>}
-      <div className="mt-4 flex flex-1 flex-col gap-3">{children}</div>
+    <Card className={cx("flex min-w-0 flex-col", className)}>
+      <div className="flex min-h-15 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-pos-line px-5 py-3">
+        <h2 className="text-[15px] font-semibold text-pos-ink">{title}</h2>
+        {action}
+      </div>
+      <div className="flex flex-1 flex-col gap-4 p-5">{children}</div>
       {link && (
-        <Link href={link.href} className="-mx-5 mt-4 -mb-5 flex h-11 items-center justify-center gap-1 border-t border-pos-line text-sm font-semibold text-pos-green hover:text-pos-green-hover">
+        <Link href={link.href} className="flex h-11 items-center justify-center gap-1 border-t border-pos-line text-sm font-semibold text-pos-link hover:text-pos-brand-hover">
           {link.label}
           <ChevronRight aria-hidden className="h-4 w-4" />
         </Link>
@@ -42,56 +38,182 @@ function Panel({ title, value, sub, link, children }: { title: string; value?: s
 }
 
 function Nothing({ children }: { children: ReactNode }) {
-  return <p className="py-10 text-center text-sm text-pos-slate">{children}</p>;
+  return <p className="m-auto py-10 text-center text-sm text-pos-slate">{children}</p>;
 }
 
 export function DashboardView() {
   const { period, setPeriod, report, loading, error } = usePeriodReport();
+  const previous = usePreviousTotals(period);
+  const [orders, setOrders] = useState<Order[] | null>(null);
+  const [ordersError, setOrdersError] = useState<string | null>(null);
+  useEffect(() => {
+    api<{ orders: Order[] }>("/api/orders")
+      .then((d) => setOrders(d.orders))
+      .catch((e) => setOrdersError((e as Error).message));
+  }, []);
+
+  const today = businessDateToday();
+  const { from, to } = periodRange(period, today);
   const t = report?.totals;
   const sub = PERIODS.find((p) => p.value === period)!.label;
-  const points = useMemo(() => reportPoints(report), [report]);
-  const moved = !!t && (t.sales_total_cents > 0 || t.expenses_total_cents > 0);
-  const net = t?.net_balance_cents ?? 0;
-  const nothing = loading ? "Cargando…" : error ? "No se pudo cargar." : "Sin movimientos en estas fechas.";
-  const shown = (cents: number | undefined) => (report ? formatRD(cents ?? 0) : loading || error ? "—" : formatRD(0));
+  // Sin turnos en el período el reporte llega vacío: eso es cero, no "sin dato".
+  const known = !!report || (!loading && !error);
+  const money = (cents: number | undefined) => (known ? formatRD(cents ?? 0) : "—");
+
+  const unpaid = useMemo(() => orders?.filter((o) => orderBalance(o) > 0), [orders]);
+  const customers = useMemo(() => orders && customerTotals(orders.filter((o) => orderDate(o) >= from && orderDate(o) <= to)), [orders, from, to]);
+  // Si la lista llegó completa hasta su límite y no alcanza el inicio del período, faltan pedidos viejos.
+  const partial = !!orders && orders.length >= ORDERS_LIMIT && orders.every((o) => orderDate(o) >= from || orderBalance(o) > 0);
+  const pending = ordersError ? "Sin conexión" : "Ahora mismo";
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
-      <BusinessTabs income={report ? t!.sales_total_cents : loading || error ? null : 0} expenses={report ? t!.expenses_total_cents : loading || error ? null : 0} />
-      <div className="sm:w-52">
+      <BusinessTabs income={known ? (t?.sales_total_cents ?? 0) : null} expenses={known ? (t?.expenses_total_cents ?? 0) : null} />
+      <div className="sm:w-52 lg:-mt-[50px] lg:self-end">
         <PeriodSelect value={period} onChange={setPeriod} />
       </div>
       {error && <Alert tone="error">{error}</Alert>}
+      {ordersError && <Alert tone="error">{ordersError}</Alert>}
 
-      <div className={cx("grid grid-cols-[minmax(0,1fr)] gap-4 sm:gap-5 md:grid-cols-2 xl:grid-cols-3", loading && report && "opacity-60")}>
-        <Panel title="Flujo de caja" value={shown(net)} sub={`Entró menos salió · ${sub}`} link={{ href: "/flujo-de-caja", label: "Ver flujo de caja" }}>
-          {moved ? (
-            <>
-              <PointsChart kind="bars" points={points} label="Ingresos y egresos del período" />
-              <Legend items={[{ color: GREEN, label: "Ingresos" }, { color: "var(--pos-chart-out)", label: "Egresos" }]} />
-            </>
-          ) : (
-            <Nothing>{nothing}</Nothing>
-          )}
+      {/* Una sola tarjeta: las líneas divisorias son el fondo que se ve entre las celdas. */}
+      <Card className={cx("grid grid-cols-2 gap-px overflow-hidden bg-pos-line md:grid-cols-6 xl:grid-cols-5", loading && report && "opacity-60")}>
+        <Metric href="/pedidos" label="Cuentas por cobrar" value={unpaid ? formatRD(unpaid.reduce((s, o) => s + orderBalance(o), 0)) : "—"} sub={pending} brand className="col-span-2 xl:col-span-1" />
+        <Metric href="/transacciones" label="Ventas totales" value={money(t?.sales_total_cents)} sub={sub} trend={t && trendPercent(t.sales_total_cents, previous?.sales_total_cents)} brand className="col-span-2 xl:col-span-1" />
+        <Metric href="/reporte" label="Utilidades" value={money(t?.net_balance_cents)} sub={sub} trend={t && trendPercent(t.net_balance_cents, previous?.net_balance_cents)} className="col-span-2 xl:order-1 xl:col-span-1" />
+        <Metric href="/pedidos" label="Pedidos por cobrar" value={unpaid ? String(unpaid.length) : "—"} sub={pending} className="md:col-span-3 xl:col-span-1" />
+        <Metric href="/pedidos" label="Clientes" value={customers ? `${customers.length}${partial ? "+" : ""}` : "—"} sub={`Con pedidos · ${sub}`} className="md:col-span-3 xl:order-2 xl:col-span-1" />
+      </Card>
+
+      <IncomePanel report={report} orders={orders} from={from} to={to} loading={loading} known={known} />
+
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:gap-5 md:grid-cols-2 xl:grid-cols-5">
+        <Panel title="Cuentas por cobrar" link={{ href: "/pedidos", label: "Ver pedidos" }} className="xl:col-span-3">
+          {!orders ? <Nothing>{ordersError ? "No se pudo cargar." : "Cargando…"}</Nothing> : unpaid!.length === 0 ? <Nothing>No hay pedidos por cobrar.</Nothing> : <Receivables orders={orders} today={today} />}
         </Panel>
-
-        <Panel title="Gastos" value={shown(t?.expenses_total_cents)} sub={sub} link={{ href: "/gastos", label: "Ver gastos" }}>
-          {report ? <ExpenseRing report={report} /> : <Nothing>{nothing}</Nothing>}
+        <SalesPanel report={report} customers={customers} known={known} partial={partial} failed={!!ordersError} />
+        <Panel title="Gastos por categoría" link={{ href: "/gastos", label: "Ver gastos" }} className="xl:col-span-3">
+          {report ? <ExpenseRing report={report} /> : <Nothing>{loading ? "Cargando…" : error ? "No se pudo cargar." : "Sin gastos en estas fechas."}</Nothing>}
         </Panel>
-
-        <Panel title="Pérdidas y ganancias" value={shown(net)} sub={`${net < 0 ? "Pérdida" : "Utilidad"} neta · ${sub}`} link={{ href: "/reporte", label: "Ver reporte completo" }}>
-          {moved ? <ProfitBars income={t.sales_total_cents} expenses={t.expenses_total_cents} /> : <Nothing>{nothing}</Nothing>}
-        </Panel>
-
-        <ReceivablesPanel report={report} sub={sub} />
-
-        <Panel title="Ventas" value={shown(t?.sales_total_cents)} sub={`${t?.sales_count ?? 0} ${t?.sales_count === 1 ? "venta pagada" : "ventas pagadas"} · ${sub}`} link={{ href: "/transacciones", label: "Ver transacciones" }}>
-          {t && t.sales_total_cents > 0 ? <PointsChart kind="line" points={points} label="Ventas del período" /> : <Nothing>{loading || error ? nothing : "Sin ventas en estas fechas."}</Nothing>}
-        </Panel>
-
         <AccountsPanel />
       </div>
     </div>
+  );
+}
+
+function Metric({ href, label, value, sub, trend, brand, className }: { href: string; label: string; value: string; sub: string; trend?: number | null; brand?: boolean; className?: string }) {
+  const up = (trend ?? 0) > 0;
+  const Icon = !trend ? Minus : up ? TrendingUp : TrendingDown;
+  return (
+    <Link href={href} className={cx("flex min-w-0 flex-col gap-1 bg-pos-card px-5 py-4 transition-colors -outline-offset-2 hover:bg-pos-soft xl:px-4 2xl:px-5", className)}>
+      <span className="text-[13px] font-medium text-pos-slate">{label}</span>
+      <span className={cx("text-[22px] leading-tight font-bold xl:text-[19px] 2xl:text-[22px]", brand ? "text-pos-brand" : "text-pos-ink")}>
+        <Amount value={value} />
+      </span>
+      <span className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-pos-slate">
+        {sub}
+        {trend !== null && trend !== undefined && (
+          <span title="Frente al período anterior" className={cx("flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-semibold", !trend ? "bg-pos-fill text-pos-slate" : up ? "bg-pos-ok-soft text-pos-ok-ink" : "bg-pos-rose-soft text-pos-rose-ink")}>
+            <Icon aria-hidden className="h-3 w-3" strokeWidth={2.4} />
+            <span className="tabular-nums">
+              {!trend ? "" : up ? "+" : "−"}
+              {Math.abs(trend)}%
+            </span>
+            <span className="sr-only">frente al período anterior</span>
+          </span>
+        )}
+      </span>
+    </Link>
+  );
+}
+
+type Basis = "accrued" | "paid";
+
+/** Causado: lo cobrado más lo que falta por cobrar de los pedidos. Pagado: solo ventas cobradas. */
+function IncomePanel({ report, orders, from, to, loading, known }: { report: RangeReport | null; orders: Order[] | null; from: string; to: string; loading: boolean; known: boolean }) {
+  const [basis, setBasis] = useState<Basis>("paid");
+  const series = useMemo(() => {
+    const extra = basis === "accrued" ? (orders ?? []) : [];
+    return from === to ? hourlyPoints(accruedHourly(report?.hourly ?? [], extra, from)) : dailyPoints(from, to, accruedDaily(report?.daily ?? [], extra, from, to));
+  }, [report, orders, basis, from, to]);
+  return (
+    <Panel
+      title="Ingresos vs gastos"
+      action={
+        <Segmented
+          label="Qué ingresos contar"
+          size="sm"
+          value={basis}
+          onChange={setBasis}
+          options={[
+            { value: "accrued", label: "Causado" },
+            { value: "paid", label: "Pagado" },
+          ]}
+        />
+      }
+    >
+      <div className={cx("flex flex-col gap-3", loading && report && "opacity-60")}>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <p className="text-xs text-pos-slate">{basis === "paid" ? "Solo ventas cobradas." : "Ventas cobradas más pedidos por cobrar."}</p>
+          <Legend items={[{ color: "var(--pos-brand)", label: "Ingresos" }, { color: "var(--pos-expense)", label: "Gastos" }]} />
+        </div>
+        <AreaChart series={series} label="Ingresos y gastos del período" empty={loading ? "Cargando…" : known ? "Sin movimientos en estas fechas" : "No se pudo cargar"} />
+      </div>
+    </Panel>
+  );
+}
+
+function Receivables({ orders, today }: { orders: Order[]; today: string }) {
+  const rows = receivablesByMonth(orders, today);
+  return (
+    <>
+      <ReceivablesChart rows={rows} />
+      <ul className="grid grid-cols-1 gap-x-4 gap-y-2 min-[480px]:grid-cols-3 md:grid-cols-1 xl:grid-cols-3">
+        {AGES.map((a, k) => (
+          <li key={a.label} className="flex items-baseline justify-between gap-2 text-xs text-pos-slate min-[480px]:block md:flex xl:block">
+            <span className="flex items-center gap-1.5">
+              <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: a.color }} />
+              {a.label}
+            </span>
+            <span className="text-sm font-semibold whitespace-nowrap text-pos-ink tabular-nums">{formatRD(rows.reduce((s, r) => s + r.ages[k], 0))}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function SalesPanel({ report, customers, known, partial, failed }: { report: RangeReport | null; customers: ReturnType<typeof customerTotals> | null; known: boolean; partial: boolean; failed: boolean }) {
+  const [by, setBy] = useState<"customers" | "products">("customers");
+  return (
+    <Panel title="Ventas" link={{ href: "/reporte", label: "Ver reporte completo" }} className="xl:col-span-2">
+      <Segmented
+        label="Ventas por"
+        size="sm"
+        value={by}
+        onChange={setBy}
+        options={[
+          { value: "customers", label: "Mejores clientes" },
+          { value: "products", label: "Más vendidos" },
+        ]}
+      />
+      <div className="flex flex-1 items-center *:w-full">
+        {by === "products" ? (
+          known ? <TopProductsDonut products={report?.top_products ?? []} /> : <Nothing>Sin datos todavía.</Nothing>
+        ) : customers ? (
+          <Ring
+            items={customers.map((c) => ({ label: c.name, value: c.total_cents }))}
+            label="Mejores clientes"
+            empty="Sin pedidos en estas fechas."
+            center={String(customers.length)}
+            centerLabel={customers.length === 1 ? "cliente" : "clientes"}
+            format={formatRD}
+          />
+        ) : (
+          <Nothing>{failed ? "No se pudo cargar." : "Cargando…"}</Nothing>
+        )}
+      </div>
+      {by === "customers" && <p className="text-xs text-pos-slate">{partial ? "Según los 300 pedidos más recientes." : "Según los pedidos."} Las ventas de mostrador no guardan cliente.</p>}
+    </Panel>
   );
 }
 
@@ -105,83 +227,8 @@ function ExpenseRing({ report }: { report: RangeReport }) {
   }
   const items = [...byCategory.values()].sort((a, b) => b.value - a.value);
   return (
-    <div className="flex flex-1 items-center">
-      <div className="w-full">
-        <Ring items={items} label="Gastos por categoría" empty="Sin gastos en estas fechas." center={String(items.length)} centerLabel={items.length === 1 ? "categoría" : "categorías"} format={formatRD} />
-      </div>
-    </div>
-  );
-}
-
-function ProfitBars({ income, expenses }: { income: number; expenses: number }) {
-  const max = Math.max(income, expenses);
-  return (
-    <div className="flex flex-1 flex-col justify-center gap-5">
-      {[
-        { label: "Ingresos", value: income, color: GREEN },
-        { label: "Gastos", value: expenses, color: BLUE },
-      ].map((r) => (
-        <div key={r.label}>
-          <p className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
-            <span className="text-pos-slate">{r.label}</span>
-            <span className="font-semibold tabular-nums">{formatRD(r.value)}</span>
-          </p>
-          <SplitBar className="h-6" max={max} parts={[r]} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** Pedidos por cobrar (al momento) y cómo entró lo ya cobrado en el período. */
-function ReceivablesPanel({ report, sub }: { report: RangeReport | null; sub: string }) {
-  const [orders, setOrders] = useState<Order[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    api<{ orders: Order[] }>("/api/orders")
-      .then((d) => setOrders(d.orders))
-      .catch((e) => setError((e as Error).message));
-  }, []);
-  const now = Date.now();
-  const sum = (list: Order[]) => list.reduce((s, o) => s + orderBalance(o), 0);
-  const overdue = sum((orders ?? []).filter((o) => isOverdue(o, now)));
-  const upcoming = sum(orders ?? []) - overdue;
-  const cash = report?.totals.sales_cash_cents ?? 0;
-  const transfer = report?.totals.sales_transfer_cents ?? 0;
-
-  return (
-    <Panel title="Facturas y cobros" value={orders ? formatRD(overdue + upcoming) : "—"} sub="Pedidos por cobrar ahora" link={{ href: "/pedidos", label: "Ver pedidos" }}>
-      {error ? (
-        <Alert tone="error">{error}</Alert>
-      ) : (
-        <div className="flex flex-1 flex-col justify-center gap-5">
-          <PairBar left={{ label: "Vencido", value: overdue, color: ORANGE }} right={{ label: "Por vencer", value: upcoming, color: GRAY }} />
-          <div>
-            <p className="mb-2 text-xs text-pos-slate">Cobrado · {sub}</p>
-            <PairBar left={{ label: "En efectivo", value: cash, color: GREEN }} right={{ label: "Depositado", value: transfer, color: "var(--pos-green-light)" }} />
-          </div>
-        </div>
-      )}
-    </Panel>
-  );
-}
-
-type Part = { label: string; value: number; color: string };
-function PairBar({ left, right }: { left: Part; right: Part }) {
-  return (
-    <div>
-      <div className="mb-2 flex justify-between gap-3">
-        {[left, right].map((p, i) => (
-          <div key={p.label} className={i ? "text-right" : ""}>
-            <p className="text-[15px] font-semibold whitespace-nowrap tabular-nums">{formatRD(p.value)}</p>
-            <p className={cx("flex items-center gap-1.5 text-xs text-pos-slate", i === 1 && "justify-end")}>
-              <span aria-hidden className="h-2.5 w-2.5 rounded-[2px]" style={{ background: p.color }} />
-              {p.label}
-            </p>
-          </div>
-        ))}
-      </div>
-      <SplitBar parts={[left, right]} />
+    <div className="flex flex-1 items-center *:w-full">
+      <Ring items={items} label="Gastos por categoría" empty="Sin gastos en estas fechas." center={String(items.length)} centerLabel={items.length === 1 ? "categoría" : "categorías"} format={formatRD} />
     </div>
   );
 }
@@ -211,8 +258,8 @@ function AccountsPanel() {
   const failed = error ?? banksError;
 
   return (
-    <Panel title="Cuentas y cajas" link={{ href: "/ajustes", label: shift ? "Ver turno y cuentas" : "Abrir turno" }}>
-      <ul className="-my-1 divide-y divide-pos-line">
+    <Panel title="Cuentas y cajas" link={{ href: "/ajustes", label: shift ? "Ver turno y cuentas" : "Abrir turno" }} className="xl:col-span-2">
+      <ul className="-my-3 divide-y divide-pos-line">
         <AccountRow icon="cash" name="Caja" detail={shift ? "Efectivo esperado ahora" : loading ? "Cargando…" : "Sin turno abierto"} value={totals ? formatRD(totals.expected_cash_cents) : "—"} />
         {rows.map((r) => (
           <AccountRow key={r.key} icon="bank" name={r.name} detail={shift ? "Recibido en este turno" : "Sin turno abierto"} value={shift && sales ? formatRD(r.cents) : "—"} />
@@ -227,7 +274,7 @@ function AccountRow({ icon, name, detail, value }: { icon: "cash" | "bank"; name
   const Icon = icon === "cash" ? Banknote : Landmark;
   return (
     <li className="flex items-center gap-3 py-3">
-      <span aria-hidden className={cx("flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white", icon === "cash" ? "bg-pos-green" : "bg-pos-blue-link")}>
+      <span aria-hidden className={cx("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", icon === "cash" ? "bg-pos-ok-soft text-pos-ok-ink" : "bg-pos-brand-soft text-pos-brand-ink")}>
         <Icon className="h-[18px] w-[18px]" strokeWidth={1.9} />
       </span>
       <span className="min-w-0 flex-1">

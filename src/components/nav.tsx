@@ -5,8 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LogoutButton } from "./logout-button";
-import { OrdinaMark } from "./logo";
-import { NewMenu } from "./new-menu";
+import { OrdinaLogo } from "./logo";
 import { SupportButton } from "./support";
 import { cx, Modal } from "./ui";
 
@@ -47,7 +46,7 @@ export function MobileTabBar() {
   useEffect(() => setMore(false), [pathname]);
   const inMore = MORE.some((s) => s !== TRANSACTIONS && isActive(pathname, s.href));
   const item = (active: boolean) =>
-    cx("flex h-15 w-full flex-col items-center justify-center gap-1 text-[11px] transition-colors", active ? "font-semibold text-pos-green-ink" : "font-medium text-pos-slate");
+    cx("flex h-15 w-full flex-col items-center justify-center gap-1 text-[11px] transition-colors", active ? "font-semibold text-pos-brand-ink" : "font-medium text-pos-slate");
   return (
     <>
       <nav aria-label="Secciones" className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-pos-edge bg-pos-card pb-[env(safe-area-inset-bottom)] lg:hidden">
@@ -82,7 +81,7 @@ export function MobileTabBar() {
                   href={href}
                   aria-current={active ? "page" : undefined}
                   onClick={() => setMore(false)}
-                  className={cx("flex h-12 items-center gap-3 rounded-xl px-3 text-[15px]", active ? "bg-pos-green-soft font-semibold text-pos-green-ink" : "font-medium hover:bg-pos-soft")}
+                  className={cx("flex h-12 items-center gap-3 rounded-xl px-3 text-[15px]", active ? "bg-pos-brand-soft font-semibold text-pos-brand-ink" : "font-medium hover:bg-pos-soft")}
                 >
                   <Icon aria-hidden className="h-5 w-5" strokeWidth={1.8} />
                   {label}
@@ -96,8 +95,8 @@ export function MobileTabBar() {
   );
 }
 
-const SIDE_ITEM = "relative flex h-10 items-center gap-3 px-5 text-sm transition-colors";
-const SIDE_IDLE = "font-medium text-pos-side-text hover:bg-pos-side-active";
+const SIDE_ITEM = "relative flex h-10 shrink-0 items-center gap-3 rounded-lg px-3 text-sm transition-colors";
+const SIDE_IDLE = "font-medium text-pos-slate hover:bg-pos-fill hover:text-pos-ink";
 
 /** Computadora: menú lateral fijo de 220 px. */
 export function Sidebar() {
@@ -105,28 +104,24 @@ export function Sidebar() {
   const link = ({ href, label, icon: Icon }: Section) => {
     const active = isActive(pathname, href);
     return (
-      <Link key={href} href={href} aria-current={active ? "page" : undefined} className={cx(SIDE_ITEM, active ? "bg-pos-side-active font-semibold text-white" : SIDE_IDLE)}>
-        {active && <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-pos-green" />}
+      <Link key={href} href={href} aria-current={active ? "page" : undefined} className={cx(SIDE_ITEM, active ? "bg-pos-brand-soft font-semibold text-pos-brand-ink" : SIDE_IDLE)}>
+        {active && <span aria-hidden className="absolute inset-y-2 -left-3 w-[3px] rounded-r-full bg-pos-accent" />}
         <Icon aria-hidden className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8} />
         {label}
       </Link>
     );
   };
   return (
-    <aside className="no-print fixed inset-y-0 left-0 z-40 hidden w-[220px] flex-col bg-pos-side lg:flex">
-      <Link href="/dashboard" aria-label="Ordina · ir a Dashboard" className="flex h-14 shrink-0 items-center gap-2.5 px-5 text-lg font-bold text-white">
-        <OrdinaMark className="h-7 w-7" />
-        Ordina
+    <aside className="no-print fixed inset-y-0 left-0 z-40 hidden w-[220px] flex-col border-r border-pos-edge bg-pos-soft lg:flex">
+      <Link href="/dashboard" aria-label="Ordina · ir a Dashboard" className="flex h-16 shrink-0 items-center px-5">
+        <OrdinaLogo className="h-8 w-auto" />
       </Link>
-      <div className="shrink-0 px-4 pt-3 pb-4">
-        <NewMenu />
-      </div>
-      <nav aria-label="Secciones" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <nav aria-label="Secciones" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pt-2">
         {MAIN.map(link)}
-        <hr className="mx-5 my-3 shrink-0 border-white/15" />
+        <p className="shrink-0 px-3 pt-5 pb-2 text-xs font-semibold text-pos-slate">Operación</p>
         {OPERATION.map(link)}
       </nav>
-      <div className="shrink-0 border-t border-white/15 py-2">
+      <div className="shrink-0 border-t border-pos-edge px-3 py-2">
         <SupportButton className={cx(SIDE_ITEM, SIDE_IDLE, "w-full")} />
         <LogoutButton className={cx(SIDE_ITEM, SIDE_IDLE, "w-full")} />
       </div>

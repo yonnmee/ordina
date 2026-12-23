@@ -42,7 +42,7 @@ export function Notifications() {
       button={
         <>
           <Bell aria-hidden className="h-5 w-5" strokeWidth={1.8} />
-          {items.length > 0 && <span aria-hidden className="absolute top-2 right-2 h-2.5 w-2.5 rounded-full border-2 border-pos-card bg-pos-orange" />}
+          {items.length > 0 && <span aria-hidden className="absolute top-2 right-2 h-2.5 w-2.5 rounded-full border-2 border-pos-card bg-pos-expense" />}
         </>
       }
       panelClassName="top-full right-0 mt-1 w-72"

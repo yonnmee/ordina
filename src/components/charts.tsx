@@ -1,24 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { CHANNEL_LABEL, CHANNELS } from "@/lib/labels";
 import { formatRD } from "@/lib/money";
 import { datesInRange, formatBusinessDate, formatHour, formatShortDate } from "@/lib/time";
 import type { Report } from "@/lib/types";
 
-// Variables de globals.css: los gráficos siguen la paleta. Verde = ingresos y azul = gastos.
+// Variables de globals.css: los gráficos siguen la paleta. Azul = ingresos y coral = gastos.
 const INK = "var(--pos-ink)";
 const SLATE = "var(--pos-slate)";
-const INCOME = "var(--pos-green)";
-const EXPENSE = "var(--pos-blue)";
-const CATEGORY_COLORS = ["var(--pos-chart-1)", "var(--pos-chart-2)", "var(--pos-chart-3)", "var(--pos-chart-4)"];
-const [CASH, TRANSFER] = CATEGORY_COLORS;
+const INCOME = "var(--pos-brand)";
+const EXPENSE = "var(--pos-expense)";
+const CATEGORY_COLORS = ["var(--pos-chart-1)", "var(--pos-chart-2)", "var(--pos-chart-3)", "var(--pos-chart-4)", "var(--pos-chart-5)"];
+const [CASH, , TRANSFER] = CATEGORY_COLORS;
 
 export function compactRD(cents: number): string {
   const rd = cents / 100;
   if (rd >= 1000) return `RD$ ${(rd / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 })}k`;
   return `RD$ ${Math.round(rd)}`;
 }
+
+/** Etiqueta corta de los ejes: "$12.5k". */
+export const axisRD = (cents: number) => compactRD(cents).replace("RD$ ", "$");
 
 export function niceMax(value: number): number {
   if (value <= 0) return 100_00;
@@ -71,88 +74,100 @@ export function dailyPoints(from: string, to: string, daily: { date: string; sal
   }));
 }
 
-/** INGRESOS VS GASTOS: por hora en un turno o un solo día; por día en un rango. */
-export function IncomeExpenseChart({ report }: { report: Report }) {
-  const byDay = report.kind === "range" && report.from !== report.to;
-  const series = byDay ? dailyPoints(report.from, report.to, report.daily) : hourlyPoints(report.hourly);
-  const max = niceMax(Math.max(...series.map((s) => Math.max(s.sales, s.expenses))));
+/**
+ * Curva suave que pasa por todos los puntos sin subir ni bajar más que ellos (interpolación monótona):
+ * así la línea nunca muestra montos que no existen, como ventas bajo cero.
+ */
+export function smoothPath(points: { x: number; y: number }[]): string {
+  const n = points.length;
+  if (n === 0) return "";
+  const slope = points.slice(1).map((p, i) => (p.y - points[i].y) / (p.x - points[i].x));
+  const tangent = points.map((_, i) => {
+    if (i === 0 || i === n - 1) return slope[i === 0 ? 0 : n - 2] ?? 0;
+    const [a, b] = [slope[i - 1], slope[i]];
+    return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+  });
+  const f = (v: number) => v.toFixed(1);
+  return points.reduce((d, p, i) => {
+    if (i === 0) return `M${f(p.x)},${f(p.y)}`;
+    const prev = points[i - 1];
+    const third = (p.x - prev.x) / 3;
+    return `${d} C${f(prev.x + third)},${f(prev.y + tangent[i - 1] * third)} ${f(p.x - third)},${f(p.y - tangent[i] * third)} ${f(p.x)},${f(p.y)}`;
+  }, "");
+}
 
+/** Ingresos (línea azul con relleno degradado) y gastos (línea coral), con detalle al pasar el dedo o el mouse. */
+export function AreaChart({ series, label, empty }: { series: ChartPoint[]; label: string; empty: string }) {
   const [box, W] = useChartWidth();
+  const gradient = useId();
+  const [active, setActive] = useState<number | null>(null);
+  const hasData = series.some((s) => s.sales > 0 || s.expenses > 0);
+  const max = niceMax(Math.max(0, ...series.map((s) => Math.max(s.sales, s.expenses))));
   const H = 260;
-  const pad = { l: 64, r: 16, t: 16, b: 30 };
+  const pad = { l: 50, r: 14, t: 12, b: 28 };
   const iw = W - pad.l - pad.r;
   const ih = H - pad.t - pad.b;
-  const x = (i: number) => pad.l + (i / (series.length - 1)) * iw;
+  const step = iw / Math.max(1, series.length - 1);
+  const x = (i: number) => pad.l + i * step;
   const y = (v: number) => pad.t + ih - (v / max) * ih;
-  const path = (key: "sales" | "expenses") => series.map((s, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(s[key]).toFixed(1)}`).join(" ");
-  const area = `${path("sales")} L${x(series.length - 1)},${y(0)} L${x(0)},${y(0)} Z`;
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * max);
-  const labelEvery = Math.max(1, Math.ceil(series.length / Math.max(2, Math.floor(iw / 48))));
-  const empty = report.hourly.length === 0;
-  const [active, setActive] = useState<number | null>(null);
+  const line = (key: "sales" | "expenses") => smoothPath(series.map((s, i) => ({ x: x(i), y: y(s[key]) })));
+  const labelEvery = Math.max(1, Math.ceil(series.length / Math.max(2, Math.floor(iw / 52))));
   const point = active === null ? undefined : series[active];
 
   function pick(e: React.PointerEvent<SVGSVGElement>) {
     const px = e.clientX - e.currentTarget.getBoundingClientRect().left;
-    setActive(Math.max(0, Math.min(series.length - 1, Math.round(((px - pad.l) / iw) * (series.length - 1)))));
+    setActive(Math.max(0, Math.min(series.length - 1, Math.round((px - pad.l) / step))));
   }
 
   return (
     <div ref={box} className="relative">
-      <div className="mb-2 flex flex-wrap items-center gap-4 text-xs text-pos-slate">
-        <span className="flex items-center gap-1.5">
-          <svg width="22" height="10" aria-hidden>
-            <line x1="1" y1="5" x2="21" y2="5" stroke={INCOME} strokeWidth="2.5" strokeLinecap="round" />
-          </svg>
-          Ingresos (ventas pagadas)
-        </span>
-        <span className="flex items-center gap-1.5">
-          <svg width="22" height="10" aria-hidden>
-            <line x1="0" y1="5" x2="22" y2="5" stroke={EXPENSE} strokeWidth="2" strokeDasharray="5 3" />
-          </svg>
-          Gastos activos
-        </span>
-      </div>
-      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block touch-pan-y print:h-auto print:w-full" onPointerMove={pick} onPointerDown={pick} onPointerLeave={() => setActive(null)} role="img" aria-label={`Ingresos y gastos por ${byDay ? "día" : "hora"}`}>
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke={SLATE} strokeOpacity="0.16" />
-            <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill={SLATE} className="tabular-nums">
-              {compactRD(t)}
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block touch-pan-y print:h-auto print:w-full" onPointerMove={pick} onPointerDown={pick} onPointerLeave={() => setActive(null)} role="img" aria-label={label}>
+        <defs>
+          <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="rgb(0 194 255)" stopOpacity="0.18" />
+            <stop offset="1" stopColor="rgb(255 255 255)" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {[0, 0.25, 0.5, 0.75, 1].map((f) => (
+          <g key={f}>
+            <line x1={pad.l} x2={W - pad.r} y1={y(f * max)} y2={y(f * max)} stroke="var(--pos-line)" />
+            <text x={pad.l - 8} y={y(f * max) + 4} textAnchor="end" fontSize="11" fill={SLATE} className="tabular-nums">
+              {axisRD(f * max)}
             </text>
           </g>
         ))}
         {series.map((s, i) =>
           i % labelEvery === 0 ? (
-            <text key={s.key} x={x(i)} y={H - 8} textAnchor="middle" fontSize="11" fill={SLATE}>
+            <text key={s.key} x={x(i)} y={H - 6} textAnchor="middle" fontSize="11" fill={SLATE}>
               {s.tick}
             </text>
           ) : null,
         )}
-        {!empty && (
+        {hasData ? (
           <>
-            <path d={area} fill={INCOME} fillOpacity="0.07" />
-            <path d={path("sales")} fill="none" stroke={INCOME} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-            <path d={path("expenses")} fill="none" stroke={EXPENSE} strokeWidth="2" strokeDasharray="6 4" strokeLinejoin="round" />
+            <path d={`${line("sales")} L${x(series.length - 1)},${y(0)} L${x(0)},${y(0)} Z`} fill={`url(#${gradient})`} />
+            <path d={line("expenses")} fill="none" stroke={EXPENSE} strokeWidth="2" strokeLinecap="round" />
+            <path d={line("sales")} fill="none" stroke={INCOME} strokeWidth="2.5" strokeLinecap="round" />
+            {/* Con muchos días en pantalla chica, los puntos taparían la línea. */}
+            {step >= 16 && series.map((s, i) => <circle key={s.key} cx={x(i)} cy={y(s.sales)} r="3.5" fill="var(--pos-card)" stroke={INCOME} strokeWidth="2" />)}
             {active !== null && point && (
               <g pointerEvents="none">
-                <line x1={x(active)} x2={x(active)} y1={pad.t} y2={y(0)} stroke={SLATE} strokeOpacity="0.4" />
-                <circle cx={x(active)} cy={y(point.expenses)} r="4.5" fill={EXPENSE} stroke="var(--pos-card)" strokeWidth="2" />
-                <circle cx={x(active)} cy={y(point.sales)} r="4.5" fill={INCOME} stroke="var(--pos-card)" strokeWidth="2" />
+                <line x1={x(active)} x2={x(active)} y1={pad.t} y2={y(0)} stroke={INCOME} strokeOpacity="0.35" strokeDasharray="3 3" />
+                <circle cx={x(active)} cy={y(point.expenses)} r="4.5" fill="var(--pos-card)" stroke={EXPENSE} strokeWidth="2.5" />
+                <circle cx={x(active)} cy={y(point.sales)} r="5" fill="var(--pos-card)" stroke={INCOME} strokeWidth="2.5" />
               </g>
             )}
           </>
-        )}
-        {empty && (
-          <text x={pad.l + iw / 2} y={pad.t + ih / 2} textAnchor="middle" fontSize="13" fill={SLATE}>
-            {report.kind === "shift" ? "Sin movimientos en este turno" : "Sin movimientos en estas fechas"}
+        ) : (
+          <text x={pad.l + iw / 2} y={pad.t + ih / 2 - 8} textAnchor="middle" fontSize="13" fill={SLATE}>
+            {empty}
           </text>
         )}
       </svg>
-      {!empty && active !== null && point && (
+      {hasData && active !== null && point && (
         <div
-          className="pointer-events-none absolute top-8 z-10 w-44 rounded-xl border border-pos-edge bg-pos-card p-3 text-xs shadow-float"
-          style={{ left: Math.max(0, Math.min(W - 176, x(active) > W / 2 ? x(active) - 188 : x(active) + 12)) }}
+          className="pointer-events-none absolute top-2 z-10 w-48 rounded-card border border-pos-edge bg-pos-card p-3 text-xs shadow-float"
+          style={{ left: Math.max(0, Math.min(W - 192, x(active) > W / 2 ? x(active) - 204 : x(active) + 12)) }}
         >
           <p className="mb-1.5 font-semibold text-pos-ink">{point.title}</p>
           <p className="flex justify-between gap-2 text-pos-slate">
@@ -164,6 +179,34 @@ export function IncomeExpenseChart({ report }: { report: Report }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** INGRESOS VS GASTOS: por hora en un turno o un solo día; por día en un rango. */
+export function IncomeExpenseChart({ report }: { report: Report }) {
+  const byDay = report.kind === "range" && report.from !== report.to;
+  return (
+    <div className="flex flex-col gap-3">
+      <Legend items={[{ color: INCOME, label: "Ingresos (ventas pagadas)" }, { color: EXPENSE, label: "Gastos activos" }]} />
+      <AreaChart
+        series={byDay ? dailyPoints(report.from, report.to, report.daily) : hourlyPoints(report.hourly)}
+        label={`Ingresos y gastos por ${byDay ? "día" : "hora"}`}
+        empty={report.kind === "shift" ? "Sin movimientos en este turno" : "Sin movimientos en estas fechas"}
+      />
+    </div>
+  );
+}
+
+export function Legend({ items }: { items: { color: string; label: string }[] }) {
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-pos-slate">
+      {items.map((i) => (
+        <li key={i.label} className="flex items-center gap-1.5">
+          <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: i.color }} />
+          {i.label}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -212,7 +255,7 @@ export function ChannelBars({ byChannel, channel }: { byChannel: Report["by_chan
   );
 }
 
-/** Dona con leyenda: los tres primeros y "Otros". `format` es el texto de cada valor en la leyenda. */
+/** Dona con leyenda: hasta cinco partes; si hay más, las cuatro primeras y "Otros". `format` es el texto de cada valor en la leyenda. */
 export function Ring({
   items,
   label,
@@ -228,13 +271,13 @@ export function Ring({
   centerLabel: string;
   format?: (value: number) => string;
 }) {
-  const top = items.slice(0, 3);
-  const rest = items.slice(3).reduce((s, p) => s + p.value, 0);
+  const top = items.slice(0, items.length > 5 ? 4 : 5);
+  const rest = items.slice(top.length).reduce((s, p) => s + p.value, 0);
   if (rest > 0) top.push({ label: "Otros", value: rest });
   const total = top.reduce((s, p) => s + p.value, 0);
   if (total <= 0) return <p className="py-10 text-center text-sm text-pos-slate">{empty}</p>;
 
-  const R = 56;
+  const R = 60;
   const C = 2 * Math.PI * R;
   let offset = 0;
   return (
@@ -251,7 +294,7 @@ export function Ring({
               r={R}
               fill="none"
               stroke={CATEGORY_COLORS[i]}
-              strokeWidth="18"
+              strokeWidth="14"
               strokeDasharray={`${len - gap} ${C - len + gap}`}
               strokeDashoffset={-offset}
               transform="rotate(-90 70 70)"
@@ -269,17 +312,17 @@ export function Ring({
           {centerLabel}
         </text>
       </svg>
-      <ul className="flex min-w-0 flex-1 flex-col gap-2.5">
+      <ul className="flex max-w-72 min-w-0 flex-1 flex-col gap-2.5">
         {top.map((p, i) => (
           <li key={p.label} className="flex items-start gap-2 text-[13px] leading-tight">
             <span className="mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: CATEGORY_COLORS[i] }} />
             <span className="min-w-0 flex-1">
-              <span className="block font-semibold whitespace-nowrap tabular-nums">{format(p.value)}</span>
-              <span className="flex gap-1 text-pos-slate">
-                <span className="truncate" title={p.label}>
-                  {p.label}
-                </span>
-                <span className="shrink-0 whitespace-nowrap">· {Math.round((p.value / total) * 100)}%</span>
+              <span className="flex flex-wrap items-baseline justify-between gap-x-2 whitespace-nowrap tabular-nums">
+                <span className="font-semibold">{format(p.value)}</span>
+                <span className="text-xs text-pos-slate">{Math.round((p.value / total) * 100)}%</span>
+              </span>
+              <span className="line-clamp-2 text-pos-slate" title={p.label}>
+                {p.label}
               </span>
             </span>
           </li>
@@ -289,7 +332,7 @@ export function Ring({
   );
 }
 
-/** PRODUCTOS MÁS VENDIDOS: top 3 + Otros. */
+/** PRODUCTOS MÁS VENDIDOS: los primeros y "Otros". */
 export function TopProductsDonut({ products }: { products: Report["top_products"] }) {
   const units = products.reduce((s, p) => s + p.units, 0);
   return (

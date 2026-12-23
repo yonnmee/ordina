@@ -108,7 +108,7 @@ export function ShiftPanel() {
         Turno activo
       </CardTitle>
       <div className="flex items-center gap-3 border-b border-pos-line px-5 py-4">
-        <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-pos-green" />
+        <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-pos-ok" />
         <div>
           <p className="text-sm font-semibold">{formatBusinessDate(shift.business_date)} · Abierto</p>
           <p className="text-xs text-pos-slate">
@@ -135,7 +135,7 @@ export function ShiftPanel() {
       <div className="border-t border-pos-line p-5">
         <Link
           href="/reporte"
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-pos-green text-sm font-semibold text-white transition-colors hover:bg-pos-green-hover"
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-pos-brand text-sm font-semibold text-white transition-colors hover:bg-pos-brand-hover"
         >
           Ir a Reportes para cerrar el turno
           <ArrowRight aria-hidden className="h-4 w-4" />
@@ -249,7 +249,7 @@ function CatalogAdmin({ version, onCategoriesChanged }: { version: number; onCat
                 <tr key={item.id} className={cx(!item.is_active && "text-pos-slate")}>
                   <td className="px-5 py-3 font-medium">{item.name}</td>
                   <td className="px-3 py-3">{item.category_name}</td>
-                  <td className="px-3 py-3 text-right font-semibold tabular-nums">{formatRD(item.price_cents)}</td>
+                  <td className="px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums">{formatRD(item.price_cents)}</td>
                   <td className="px-3 py-3">{item.is_active ? <Badge>Activo</Badge> : <Badge muted>Inactivo</Badge>}</td>
                   <td className="px-5 py-3">
                     <div className="flex justify-end gap-1">

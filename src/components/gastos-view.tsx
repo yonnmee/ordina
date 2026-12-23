@@ -120,7 +120,7 @@ export function GastosView() {
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
-            <Kpi tone="blue" icon={Receipt} label="Total gastos del turno" value={formatRD(kpiTotal)} sub={`${active.length} ${active.length === 1 ? "gasto activo" : "gastos activos"}`} />
+            <Kpi tone="expense" icon={Receipt} label="Total gastos del turno" value={formatRD(kpiTotal)} sub={`${active.length} ${active.length === 1 ? "gasto activo" : "gastos activos"}`} />
             <Kpi icon={Wallet} label="Desde caja" value={formatRD(kpiCash)} />
             <Kpi icon={ArrowLeftRight} label="Por transferencia" value={formatRD(kpiTransfer)} />
           </div>
@@ -172,7 +172,7 @@ export function GastosView() {
                   <tbody className="divide-y divide-pos-line">
                     {visible.map((e) => (
                       <tr key={e.id} className={e.status === "voided" ? "text-pos-slate" : ""}>
-                        <td className="px-5 py-3 whitespace-nowrap tabular-nums">{formatTime(e.created_at)}</td>
+                        <td className="px-5 py-3 whitespace-nowrap">{formatTime(e.created_at)}</td>
                         <td className="max-w-[240px] px-3 py-3">
                           <p className="truncate">{e.description}</p>
                           {e.status === "voided" && <p className="truncate text-xs">Motivo: {e.void_reason}</p>}
@@ -201,7 +201,7 @@ export function GastosView() {
           </Card>
         </div>
 
-        <Card className="self-start lg:sticky lg:top-[72px]">
+        <Card className="self-start lg:sticky lg:top-[80px]">
           <CardTitle>Registrar gasto</CardTitle>
           <form className="flex flex-col gap-4 p-5" onSubmit={save}>
             <Field label="Descripción">

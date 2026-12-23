@@ -120,7 +120,7 @@ function CellSelect<T extends string>({
           "h-10 w-full cursor-pointer md:h-9 appearance-none rounded-full border py-0 pr-7 pl-3 text-base text-ellipsis md:pr-6 md:pl-2.5 md:text-xs font-semibold transition-colors",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pos-ink disabled:cursor-not-allowed disabled:opacity-70",
           tone === "amber" && "border-pos-amber-ink/20 bg-pos-amber-soft text-pos-amber-ink hover:border-pos-amber-ink/60",
-          tone === "green" && "border-pos-green/50 bg-pos-green-soft text-pos-green-ink hover:border-pos-green",
+          tone === "green" && "border-pos-ok/40 bg-pos-ok-soft text-pos-ok-ink hover:border-pos-ok",
           tone === "rose" && "border-pos-rose/30 bg-pos-rose-soft text-pos-rose-ink hover:border-pos-rose",
           tone === "neutral" && "border-pos-line bg-pos-soft text-pos-ink hover:border-pos-slate/50",
         )}
@@ -353,7 +353,7 @@ export function PedidosView() {
               onClick={() => setStatus(f.value)}
               className={cx(
                 "inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors",
-                on ? "border-pos-green bg-pos-green font-semibold text-white" : "border-pos-line bg-pos-card text-pos-ink hover:border-pos-slate/50",
+                on ? "border-pos-brand bg-pos-brand font-semibold text-white" : "border-pos-line bg-pos-card text-pos-ink hover:border-pos-slate/50",
               )}
             >
               {f.label}
