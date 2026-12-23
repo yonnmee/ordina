@@ -1,76 +1,60 @@
 @import "tailwindcss";
 
-/* Paleta Ordina: base neutra + acentos. Los tonos -soft son fondos y los -ink, texto sobre ellos. */
+/* Paleta Ordina: lienzo gris claro, tarjetas blancas y azul marino.
+   El color se reserva para el dinero: verde = ingresos, rojo = gastos, amarillo = lo que queda en caja.
+   Los tonos -soft son fondos y los -ink, texto sobre ellos. */
 :root {
-  --pos-black: #0F172A;
-  --pos-header: #1E293B;
-  --pos-slate: #64748B; /* texto secundario */
-  --pos-ice: #ADEEFC;
-  --pos-bg: #F7F5F0; /* lienzo */
-  --pos-card: #FFFFFF; /* tarjetas y menú lateral */
-  --pos-soft: #FBF9F6; /* productos, filas internas e inputs */
-  --pos-line: #E5E1D8; /* bordes de tarjetas y divisores */
-  --pos-line-inner: #DFDBD2; /* bordes de productos, filas e inputs */
-  --pos-blue: #0066FF;
-  --pos-blue-soft: #E1EDFF;
-  --pos-blue-ink: #0A4DBF;
-  --pos-cyan: #0AB4D6;
-  --pos-cyan-soft: #DDF7FC;
-  --pos-cyan-ink: #0B6B80;
-  --pos-green: #12B07C;
-  --pos-green-soft: #DCF8EA;
-  --pos-green-ink: #14653F;
-  --pos-amber: #F59E0B;
-  --pos-amber-soft: #FEF1C7;
-  --pos-amber-ink: #8A4208;
-  --pos-rose: #E11D48;
-  --pos-rose-soft: #FFE4E8;
-  --pos-rose-ink: #9F1239;
-}
-
-/* El 0 de JetBrains Mono siempre trae un punto (ninguna opción de la fuente lo quita):
-   este archivo solo tiene un 0 limpio, con el mismo ancho y grosor. */
-@font-face {
-  font-family: "Ordina Cero";
-  src: url("/ordina-cero.woff") format("woff");
-  font-weight: 100 800;
-  font-display: swap;
-  unicode-range: U+30;
+  --pos-ink: #111827; /* texto principal y botones */
+  --pos-ink-hover: #1F2937;
+  --pos-slate: #6B7280; /* texto secundario */
+  --pos-bg: #F7F8FA; /* lienzo */
+  --pos-card: #FFFFFF; /* tarjetas, menú e inputs */
+  --pos-soft: #F7F8FA; /* filas internas y resúmenes */
+  --pos-fill: #F3F4F6; /* controles segmentados y botones secundarios */
+  --pos-line: #E5E7EB; /* bordes y divisores */
+  --pos-green: #17A34A;
+  --pos-green-soft: #E9F7EE;
+  --pos-green-ink: #166534;
+  --pos-rose: #DB2625;
+  --pos-rose-soft: #FDECEC;
+  --pos-rose-ink: #991B1B;
+  --pos-amber-soft: #FEF3C7;
+  --pos-amber-ink: #92400E;
+  /* Gráficos sin significado de ingreso o gasto: del más fuerte al más suave. */
+  --pos-chart-1: #111827;
+  --pos-chart-2: #6B7280;
+  --pos-chart-3: #A3AAB6;
+  --pos-chart-4: #D1D5DB;
 }
 
 @theme inline {
-  --color-pos-ink: var(--pos-black);
-  --color-pos-header: var(--pos-header);
+  --color-pos-ink: var(--pos-ink);
+  --color-pos-ink-hover: var(--pos-ink-hover);
   --color-pos-slate: var(--pos-slate);
-  --color-pos-ice: var(--pos-ice);
   --color-pos-bg: var(--pos-bg);
   --color-pos-card: var(--pos-card);
   --color-pos-soft: var(--pos-soft);
+  --color-pos-fill: var(--pos-fill);
   --color-pos-line: var(--pos-line);
-  --color-pos-line-inner: var(--pos-line-inner);
-  --color-pos-blue: var(--pos-blue);
-  --color-pos-blue-soft: var(--pos-blue-soft);
-  --color-pos-blue-ink: var(--pos-blue-ink);
-  --color-pos-cyan: var(--pos-cyan);
-  --color-pos-cyan-soft: var(--pos-cyan-soft);
-  --color-pos-cyan-ink: var(--pos-cyan-ink);
   --color-pos-green: var(--pos-green);
   --color-pos-green-soft: var(--pos-green-soft);
   --color-pos-green-ink: var(--pos-green-ink);
-  --color-pos-amber: var(--pos-amber);
-  --color-pos-amber-soft: var(--pos-amber-soft);
-  --color-pos-amber-ink: var(--pos-amber-ink);
   --color-pos-rose: var(--pos-rose);
   --color-pos-rose-soft: var(--pos-rose-soft);
   --color-pos-rose-ink: var(--pos-rose-ink);
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "Ordina Cero", var(--font-jetbrains), ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --color-pos-amber-soft: var(--pos-amber-soft);
+  --color-pos-amber-ink: var(--pos-amber-ink);
+  --radius-card: 22px;
+  --shadow-card: 0 1px 2px rgb(17 24 39 / 0.03), 0 6px 20px rgb(17 24 39 / 0.04);
+  --shadow-float: 0 4px 12px rgb(17 24 39 / 0.06), 0 16px 40px rgb(17 24 39 / 0.12);
+  /* SF Pro en iPhone y Mac; Inter en los demás equipos. */
+  --font-sans: -apple-system, BlinkMacSystemFont, var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
 html,
 body {
   background: var(--pos-bg);
-  color: var(--pos-black);
+  color: var(--pos-ink);
 }
 
 body {
@@ -78,20 +62,30 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Precios, totales y códigos: cada cifra ocupa el mismo ancho. Para frases con números, agregar font-sans. */
+/* Precios y totales: cada cifra ocupa el mismo ancho. */
 @layer base {
-  .font-mono,
   .tabular-nums {
-    font-family: var(--font-mono);
-    font-feature-settings: "zero" 0;
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.01em;
+  }
+}
+
+/* Flecha de los menús desplegables, igual en todos los navegadores. */
+@layer components {
+  .select-field {
+    appearance: none;
+    padding-right: 2.25rem;
+    text-overflow: ellipsis;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1.1rem;
   }
 }
 
 /* Foco visible y consistente */
 :focus-visible {
-  outline: 2px solid var(--pos-blue);
+  outline: 2px solid var(--pos-ink);
   outline-offset: 2px;
 }
 

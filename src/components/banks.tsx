@@ -1,5 +1,6 @@
 "use client";
 
+import { Pencil } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import type { BankAccount } from "@/lib/types";
@@ -62,7 +63,7 @@ export function BankPicker({
       {error ? (
         <p className="text-xs text-pos-ink">{error}</p>
       ) : active.length === 0 ? (
-        <p className="text-xs text-pos-slate">No hay bancos activos. Actívalos en AJUSTES.</p>
+        <p className="text-xs text-pos-slate">No hay bancos activos. Actívalos en Ajustes.</p>
       ) : (
         <div role="radiogroup" aria-label="Banco de la transferencia" className="grid grid-cols-2 gap-2">
           {active.map((b) => {
@@ -75,8 +76,8 @@ export function BankPicker({
                 aria-checked={on}
                 onClick={() => onChange(b.id)}
                 className={cx(
-                  "h-10 rounded-xl border px-3 text-sm font-medium transition-colors",
-                  on ? "border-pos-header bg-pos-header text-white" : "border-pos-line-inner bg-pos-soft text-pos-ink hover:border-pos-blue",
+                  "h-11 rounded-xl border px-3 text-sm font-medium transition-colors",
+                  on ? "border-pos-ink bg-pos-ink text-white" : "border-pos-line bg-pos-card text-pos-ink hover:border-pos-slate/50",
                 )}
               >
                 {b.bank_name}
@@ -114,7 +115,7 @@ export function BankManager() {
       ) : (
         <ul className="divide-y divide-pos-line">
           {banks.map((b) => (
-            <li key={b.id} className="flex items-center gap-3 px-5 py-3">
+            <li key={b.id} className="flex items-center gap-3 px-5 py-3.5">
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-sm font-semibold">
                   {b.bank_name} {!b.is_active && <Badge muted>Inactivo</Badge>}
@@ -122,7 +123,7 @@ export function BankManager() {
                 <p className="text-xs break-words text-pos-slate">{bankDetails(b) || "Sin datos de cuenta todavía."}</p>
               </div>
               <Button size="sm" variant="outline" disabled={!editable} onClick={() => setEditing(b)}>
-                Editar
+                <Pencil aria-hidden /> Editar
               </Button>
             </li>
           ))}
@@ -212,7 +213,7 @@ function BankDialog({ bank, onClose, onSaved }: { bank: BankAccount | null; onCl
           {(id) => <Input id={id} value={holderId} onChange={(e) => setHolderId(e.target.value)} maxLength={30} />}
         </Field>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="h-4 w-4 accent-pos-header" />
+          <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="h-4 w-4 accent-pos-ink" />
           Mostrar este banco al cobrar por transferencia
         </label>
         {error && <Alert tone="error">{error}</Alert>}

@@ -22,7 +22,7 @@ type Payment = "cash" | "transfer" | "mixed" | "none";
  * - from es el estado que ve la pantalla: si otro equipo ya lo cambió, se rechaza (409).
  * - Avanza un paso: pending → preparing → ready → delivered.
  * - Al entregar con payment cash/transfer/mixed se crea UNA venta pagada en el turno abierto
- *   (sales + sale_items) y queda en orders.sale_id. Con payment 'none' (ya cobrado en VENTA)
+ *   (sales + sale_items) y queda en orders.sale_id. Con payment 'none' (ya cobrado en Venta)
  *   no se crea venta, para no contar el ingreso dos veces.
  * - Cancelar solo se puede antes de entregar; un pedido entregado con venta se corrige anulando la venta.
  */
@@ -44,10 +44,10 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     const reason = to === "cancelled" ? text(body.reason, "el motivo", { max: 500, required: false }) : null;
 
     const result = await withTransaction(async (conn) => {
-      // Igual que en VENTA: primero el turno (si se va a cobrar), luego el pedido.
+      // Igual que en Venta: primero el turno (si se va a cobrar), luego el pedido.
       const charging = to === "delivered" && payment !== "none";
       const shift = charging ? await getOpenShift(conn, { forUpdate: true }) : null;
-      if (charging && !shift) throw new HttpError(409, "No hay turno abierto para registrar el cobro. Abre uno en AJUSTES.");
+      if (charging && !shift) throw new HttpError(409, "No hay turno abierto para registrar el cobro. Abre uno en Ajustes.");
 
       const [rows] = await conn.query<RowDataPacket[]>(
         `SELECT id, channel, customer_name, status, total_cents, sale_id FROM orders WHERE id = ? FOR UPDATE`,
@@ -61,7 +61,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
         if (!["pending", "preparing", "ready"].includes(order.status)) {
           throw new HttpError(409, "Solo se pueden cancelar pedidos que no se han entregado.");
         }
-        if (order.sale_id) throw new HttpError(409, "Este pedido tiene una venta registrada: anúlala en VENTA.");
+        if (order.sale_id) throw new HttpError(409, "Este pedido tiene una venta registrada: anúlala en Venta.");
         await conn.query(
           `UPDATE orders SET status = 'cancelled', notes = CONCAT_WS('\n', NULLIF(notes, ''), ?) WHERE id = ?`,
           [reason ? `Cancelado: ${reason}` : null, id],

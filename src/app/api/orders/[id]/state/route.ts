@@ -11,7 +11,7 @@ import { schemaFeatures } from "@/lib/schema";
  * Cuerpo: { from, to: 'pending' | 'delivered' | 'cancelled', reason? }
  * - from es el estado que ve la pantalla: si otro equipo ya lo cambió, se rechaza (409).
  * - Entregar no cobra: el cobro va aparte, en la columna Pago (no necesita turno abierto).
- * - Un pedido pagado con venta no se puede cancelar: primero se anula la venta en VENTA.
+ * - Un pedido pagado con venta no se puede cancelar: primero se anula la venta en Venta.
  */
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
   const denied = requireAdmin(request);
@@ -31,7 +31,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       const deliveredAt = schemaFeatures().ordersDeliveredAt;
       if (to === "cancelled") {
         if (order.sale_id && order.sale_status === "paid") {
-          throw new HttpError(409, "Este pedido tiene una venta registrada: anúlala en VENTA antes de cancelarlo.");
+          throw new HttpError(409, "Este pedido tiene una venta registrada: anúlala en Venta antes de cancelarlo.");
         }
         await conn.query(
           `UPDATE orders SET status = 'cancelled', notes = CONCAT_WS('\n', NULLIF(notes, ''), ?) WHERE id = ?`,

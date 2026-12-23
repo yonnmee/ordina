@@ -1,5 +1,6 @@
 "use client";
 
+import { Minus, Plus, Search, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 export function cx(...classes: (string | false | null | undefined)[]) {
@@ -8,7 +9,7 @@ export function cx(...classes: (string | false | null | undefined)[]) {
 
 export function Card({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cx("rounded-2xl border border-pos-line bg-pos-card shadow-[0_1px_3px_rgba(15,23,42,0.03)]", className)} {...rest}>
+    <div className={cx("rounded-card border border-pos-line bg-pos-card shadow-card", className)} {...rest}>
       {children}
     </div>
   );
@@ -16,15 +17,15 @@ export function Card({ className, children, ...rest }: React.HTMLAttributes<HTML
 
 export function CardTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-pos-line px-5 py-3.5">
-      <h2 className="text-xs font-semibold tracking-[0.08em] text-pos-ink uppercase">{children}</h2>
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 pt-5 pb-1">
+      <h2 className="text-[17px] font-semibold tracking-tight text-pos-ink">{children}</h2>
       {action}
     </div>
   );
 }
 
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "dark" | "ghost" | "outline";
+  variant?: "primary" | "soft" | "danger" | "ghost" | "outline";
   size?: "sm" | "md" | "lg";
 };
 
@@ -32,14 +33,15 @@ export function Button({ variant = "outline", size = "md", className, ...rest }:
   return (
     <button
       className={cx(
-        "inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-        size === "sm" && "h-8 px-3 text-xs",
-        size === "md" && "h-10 px-4 text-sm",
-        size === "lg" && "h-12 px-5 text-base",
-        variant === "primary" && "bg-linear-to-r from-[#0A78D1] to-pos-blue font-semibold text-white shadow-sm shadow-pos-blue/30 hover:brightness-110",
-        variant === "dark" && "bg-pos-header text-white hover:bg-pos-slate",
-        variant === "outline" && "border border-pos-line-inner bg-pos-soft text-pos-ink hover:border-pos-blue hover:bg-pos-bg",
-        variant === "ghost" && "text-pos-slate hover:bg-pos-bg hover:text-pos-ink",
+        "inline-flex items-center justify-center gap-1.5 rounded-xl font-medium whitespace-nowrap transition-colors [&_svg]:h-[1.15em] [&_svg]:w-[1.15em] [&_svg]:shrink-0 disabled:cursor-not-allowed disabled:opacity-50",
+        size === "sm" && "h-9 px-3 text-[13px]",
+        size === "md" && "h-11 px-4 text-sm",
+        size === "lg" && "h-13 rounded-2xl px-5 text-base",
+        variant === "primary" && "bg-pos-ink font-semibold text-white hover:bg-pos-ink-hover",
+        variant === "soft" && "bg-pos-fill text-pos-ink hover:bg-pos-line",
+        variant === "danger" && "bg-pos-rose font-semibold text-white hover:bg-pos-rose-ink",
+        variant === "outline" && "border border-pos-line bg-pos-card text-pos-ink hover:border-pos-slate/50",
+        variant === "ghost" && "text-pos-slate hover:bg-pos-fill hover:text-pos-ink",
         className,
       )}
       {...rest}
@@ -60,18 +62,28 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
   );
 }
 
+// 16 px en móvil: con letra más pequeña, el iPhone acerca la página al escribir.
 export const inputClass =
-  "h-10 w-full rounded-xl border border-pos-line-inner bg-pos-soft px-3 text-sm text-pos-ink placeholder:text-pos-slate/75 focus:border-pos-blue focus:outline-none focus:ring-2 focus:ring-pos-blue/20 shadow-[0_1px_2px_rgba(15,23,42,0.04)]";
+  "h-11 w-full rounded-xl border border-pos-line bg-pos-card px-3.5 text-base text-pos-ink placeholder:text-pos-slate/80 focus:border-pos-ink focus:outline-none focus:ring-3 focus:ring-pos-ink/10 disabled:bg-pos-fill sm:text-sm";
 
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(inputClass, props.className)} />;
+}
+
+export function SearchInput({ label, className, ...rest }: React.InputHTMLAttributes<HTMLInputElement> & { label: string }) {
+  return (
+    <div className={cx("relative flex-1", className)}>
+      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 h-[18px] w-[18px] -translate-y-1/2 text-pos-slate" strokeWidth={1.8} />
+      <Input aria-label={label} placeholder={label} {...rest} className="pl-10" />
+    </div>
+  );
 }
 
 /** Campo de dinero en RD$: se escribe como texto y se convierte a centavos con parseRdToCents. */
 export function MoneyInput(props: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type">) {
   return (
     <div className="relative">
-      <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs font-medium text-pos-slate">
+      <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sm font-medium text-pos-slate">
         RD$
       </span>
       <input
@@ -79,14 +91,14 @@ export function MoneyInput(props: Omit<React.InputHTMLAttributes<HTMLInputElemen
         autoComplete="off"
         placeholder="0.00"
         {...props}
-        className={cx(inputClass, "pl-11 tabular-nums", props.className)}
+        className={cx(inputClass, "pl-13 tabular-nums", props.className)}
       />
     </div>
   );
 }
 
 export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...props} className={cx(inputClass, "pr-8", props.className)} />;
+  return <select {...props} className={cx(inputClass, "select-field", props.className)} />;
 }
 
 export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
@@ -119,7 +131,7 @@ export function QtyInput({
   size?: "sm" | "md";
 }) {
   const [draft, setDraft] = useState<string | null>(null);
-  const box = size === "sm" ? "h-8 w-8" : "h-9 w-9";
+  const box = size === "sm" ? "h-9 w-9" : "h-10 w-10";
   const clamp = (n: number) => Math.max(min, Math.min(max, n));
   return (
     <div className="flex items-center gap-1">
@@ -128,9 +140,9 @@ export function QtyInput({
         aria-label={`Restar uno: ${label}`}
         disabled={value <= min}
         onClick={() => onChange(clamp(value - 1))}
-        className={cx(box, "shrink-0 rounded-lg border border-pos-line text-base leading-none text-pos-ink transition-colors hover:border-pos-blue disabled:opacity-40")}
+        className={cx(box, "flex shrink-0 items-center justify-center rounded-full bg-pos-fill text-pos-ink transition-colors hover:bg-pos-line disabled:opacity-40")}
       >
-        −
+        <Minus aria-hidden className="h-4 w-4" />
       </button>
       <input
         type="text"
@@ -153,8 +165,8 @@ export function QtyInput({
           }
         }}
         className={cx(
-          size === "sm" ? "h-8 w-12" : "h-9 w-14",
-          "rounded-lg border border-pos-line-inner bg-pos-soft text-center text-sm font-semibold text-pos-ink tabular-nums focus:border-pos-blue focus:ring-2 focus:ring-pos-blue/20 focus:outline-none shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
+          size === "sm" ? "h-9 w-12" : "h-10 w-14",
+          "rounded-lg border border-transparent bg-transparent text-center text-base font-semibold text-pos-ink tabular-nums focus:border-pos-ink focus:ring-2 focus:ring-pos-ink/10 focus:outline-none",
         )}
       />
       <button
@@ -162,9 +174,9 @@ export function QtyInput({
         aria-label={`Sumar uno: ${label}`}
         disabled={value >= max}
         onClick={() => onChange(clamp(value + 1))}
-        className={cx(box, "shrink-0 rounded-lg border border-pos-header bg-pos-ice text-base leading-none font-semibold text-pos-ink transition-colors hover:bg-pos-ice/80 disabled:opacity-40")}
+        className={cx(box, "flex shrink-0 items-center justify-center rounded-full bg-pos-ink text-white transition-colors hover:bg-pos-ink-hover disabled:opacity-40")}
       >
-        +
+        <Plus aria-hidden className="h-4 w-4" />
       </button>
     </div>
   );
@@ -185,7 +197,7 @@ export function Segmented<T extends string>({
   size?: "sm" | "md";
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex rounded-xl border border-pos-line-inner bg-pos-soft p-1">
+    <div role="radiogroup" aria-label={label} className="flex rounded-xl bg-pos-fill p-1">
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -196,9 +208,9 @@ export function Segmented<T extends string>({
             aria-checked={active}
             onClick={() => onChange(o.value)}
             className={cx(
-              "flex-1 rounded-lg px-2 font-medium whitespace-nowrap transition-colors sm:px-3",
-              size === "md" ? "h-8 text-sm" : "h-7 text-xs",
-              active ? "bg-pos-header text-white" : "text-pos-slate hover:text-pos-ink",
+              "flex-1 rounded-[9px] px-1.5 font-medium whitespace-nowrap transition-colors sm:px-3",
+              size === "md" ? "h-9 text-[13px] sm:text-sm" : "h-8 text-xs",
+              active ? "bg-pos-card font-semibold text-pos-ink shadow-[0_1px_3px_rgb(17_24_39/0.12)]" : "text-pos-ink/70 hover:text-pos-ink",
             )}
           >
             {o.label}
@@ -209,29 +221,45 @@ export function Segmented<T extends string>({
   );
 }
 
-export type KpiTone = "blue" | "cyan" | "green" | "amber" | "rose";
-const KPI_TONE: Record<KpiTone, { card: string; icon: string }> = {
-  blue: { card: "border-l-4 border-l-pos-blue", icon: "bg-pos-blue-soft text-pos-blue" },
-  cyan: { card: "border-l-4 border-l-pos-cyan", icon: "bg-pos-cyan-soft text-pos-cyan-ink" },
-  green: { card: "border-l-4 border-l-pos-green", icon: "bg-pos-green-soft text-pos-green-ink" },
-  amber: { card: "border-l-4 border-l-pos-amber", icon: "bg-pos-amber-soft text-pos-amber-ink" },
-  rose: { card: "border-l-4 border-l-pos-rose", icon: "bg-pos-rose-soft text-pos-rose" },
+/** Monto grande: el "RD$" va más pequeño para que destaque la cifra. */
+export function Amount({ value, className }: { value: string; className?: string }) {
+  const match = /^(−?)RD\$ (.+)$/.exec(value);
+  return (
+    <span className={cx("whitespace-nowrap tabular-nums", className)}>
+      {match ? (
+        <>
+          {match[1]}
+          <span className="text-[0.62em] font-medium tracking-normal text-pos-slate">RD$ </span>
+          {match[2]}
+        </>
+      ) : (
+        value
+      )}
+    </span>
+  );
+}
+
+/** green = ingresos, rose = gastos, amber = dinero que queda; lo demás, neutral. */
+export type KpiTone = "neutral" | "green" | "rose" | "amber";
+const KPI_TONE: Record<KpiTone, { icon: string; value: string }> = {
+  neutral: { icon: "bg-pos-fill text-pos-ink", value: "text-pos-ink" },
+  green: { icon: "bg-pos-green-soft text-pos-green", value: "text-pos-green" },
+  rose: { icon: "bg-pos-rose-soft text-pos-rose", value: "text-pos-rose" },
+  amber: { icon: "bg-pos-amber-soft text-pos-amber-ink", value: "text-pos-ink" },
 };
 
-/** `icon` es el trazo (path) de un icono de 24×24. */
-export function Kpi({ label, value, sub, tone, icon }: { label: string; value: string; sub?: string; tone?: KpiTone; icon?: string }) {
+export function Kpi({ label, value, sub, tone = "neutral", icon: Icon }: { label: string; value: string; sub?: string; tone?: KpiTone; icon: LucideIcon }) {
   return (
-    <Card className={cx("print-card relative px-5 py-4", tone && KPI_TONE[tone].card)}>
-      {tone && icon && (
-        <span aria-hidden className={cx("absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-full", KPI_TONE[tone].icon)}>
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d={icon} />
-          </svg>
-        </span>
-      )}
-      <p className={cx("text-xs font-medium text-pos-slate", icon && "pr-10")}>{label}</p>
-      <p className="mt-1.5 text-2xl font-semibold tracking-tight text-pos-ink tabular-nums">{value}</p>
-      {sub && <p className="mt-1 text-xs text-pos-slate">{sub}</p>}
+    <Card className="print-card grid min-w-0 grid-cols-[auto_minmax(0,1fr)] content-start items-center gap-x-3.5 p-4 sm:gap-x-2.5 sm:p-5">
+      {/* En móvil el icono va al lado del monto, para que la tarjeta sea más baja. */}
+      <span aria-hidden className={cx("row-span-3 flex h-11 w-11 items-center justify-center rounded-full sm:row-span-1 sm:h-9 sm:w-9", KPI_TONE[tone].icon)}>
+        <Icon className="h-5 w-5 sm:h-[18px] sm:w-[18px]" strokeWidth={1.9} />
+      </span>
+      <p className="text-sm font-medium text-pos-slate">{label}</p>
+      <p className={cx("col-start-2 text-[26px] leading-tight sm:col-span-2 sm:col-start-1 sm:mt-3 sm:text-[28px] font-bold tracking-tight", KPI_TONE[tone].value)}>
+        <Amount value={value} />
+      </p>
+      {sub && <p className="col-start-2 text-[13px] text-pos-slate sm:col-span-2 sm:col-start-1 sm:mt-1">{sub}</p>}
     </Card>
   );
 }
@@ -241,7 +269,7 @@ export function Badge({ children, muted }: { children: ReactNode; muted?: boolea
     <span
       className={cx(
         "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium",
-        muted ? "border border-pos-line text-pos-slate line-through decoration-pos-slate/60" : "bg-pos-bg text-pos-slate",
+        muted ? "border border-pos-line text-pos-slate line-through decoration-pos-slate/60" : "bg-pos-fill text-pos-ink/75",
       )}
     >
       {children}
@@ -254,12 +282,12 @@ export function Alert({ children, tone = "info" }: { children: ReactNode; tone?:
     <div
       role={tone === "error" ? "alert" : "status"}
       className={cx(
-        "rounded-xl px-3 py-2 text-sm",
-        tone === "error" ? "border border-pos-rose/40 bg-pos-rose-soft font-medium text-pos-rose-ink" : "bg-pos-soft text-pos-slate",
+        "flex items-start gap-2 rounded-2xl px-4 py-3 text-sm",
+        tone === "error" ? "bg-pos-rose-soft font-medium text-pos-rose-ink" : "border border-pos-line bg-pos-card text-pos-slate",
       )}
     >
-      {tone === "error" && <span aria-hidden>⚠ </span>}
-      {children}
+      {tone === "error" && <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />}
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }
@@ -299,11 +327,20 @@ export function Modal({
       onCancel={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className={cx("m-auto max-h-[92dvh] rounded-2xl border border-pos-line bg-pos-card p-0 text-pos-ink backdrop:bg-pos-header/50 overflow-y-auto", size === "lg" ? "w-[min(94vw,720px)]" : "w-[min(92vw,420px)]")}
+      className={cx(
+        // En móvil sube desde abajo, como una hoja de iPhone; en pantallas grandes va al centro.
+        "m-auto mb-0 max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-[24px] bg-pos-card p-0 text-pos-ink shadow-float backdrop:bg-pos-ink/40 sm:mb-auto sm:rounded-[24px]",
+        size === "lg" ? "sm:w-[min(94vw,720px)]" : "sm:w-[min(92vw,440px)]",
+      )}
     >
       {open && (
-        <div className="p-5">
-          <h3 className="mb-4 text-base font-semibold">{title}</h3>
+        <div className="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6">
+          <div className="mb-5 flex items-start justify-between gap-3">
+            <h3 className="min-w-0 pt-1 text-lg leading-snug font-semibold tracking-tight break-words">{title}</h3>
+            <button type="button" aria-label="Cerrar ventana" onClick={onClose} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-pos-fill text-pos-ink transition-colors hover:bg-pos-line">
+              <X aria-hidden className="h-[18px] w-[18px]" />
+            </button>
+          </div>
           {children}
         </div>
       )}
@@ -363,7 +400,7 @@ export function VoidDialog({
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancelar
           </Button>
-          <Button type="submit" variant="dark" disabled={busy}>
+          <Button type="submit" variant="danger" disabled={busy}>
             {busy ? "Anulando…" : "Anular"}
           </Button>
         </div>
@@ -382,7 +419,7 @@ export function useToast() {
   const node = message ? (
     <div
       role="status"
-      className="no-print fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-pos-header px-4 py-2.5 text-sm text-white shadow-lg"
+      className="no-print fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-pos-ink px-5 py-3 text-center text-sm font-medium text-white shadow-float lg:bottom-8"
     >
       {message}
     </div>

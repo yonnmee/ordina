@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLeftRight, Banknote, Download, Lock, Printer, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import { CHANNEL_LABEL, PAYMENT_SOURCE_LABEL, type Channel } from "@/lib/labels";
@@ -8,7 +9,7 @@ import { businessDateToday, dateRangeError, formatBusinessDate, formatDateRange,
 import type { RangeReport, Report, Shift, ShiftReport } from "@/lib/types";
 import { ChannelBars, IncomeExpenseChart, TopProductsDonut } from "./charts";
 import { useShift } from "./shift-context";
-import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, inputClass, Kpi, MoneyInput, Segmented, Textarea, useToast } from "./ui";
+import { Alert, Amount, Button, Card, CardTitle, cx, Empty, Field, Input, inputClass, Kpi, MoneyInput, Segmented, Textarea, useToast } from "./ui";
 
 type ChannelFilter = "all" | Exclude<Channel, "whatsapp">;
 type Mode = "shift" | "range";
@@ -80,7 +81,7 @@ export function ReporteView() {
   return (
     <div className="flex flex-col gap-4">
       {/* Barra de herramientas */}
-      <Card className="no-print flex flex-col gap-3 p-3">
+      <Card className="no-print flex flex-col gap-3 p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <div className="sm:w-64">
             <Segmented<Mode>
@@ -98,7 +99,7 @@ export function ReporteView() {
               aria-label="Turno a revisar"
               value={shiftId}
               onChange={(e) => setShiftId(e.target.value)}
-              className={cx(inputClass, "sm:w-80")}
+              className={cx(inputClass, "select-field sm:w-72")}
             >
               <option value="">Turno de hoy</option>
               {shifts.map((s) => (
@@ -136,14 +137,14 @@ export function ReporteView() {
           <a
             href={`/api/reports/csv${qs ? `?${qs}` : ""}`}
             className={cx(
-              "inline-flex h-10 items-center rounded-xl border border-pos-line-inner bg-pos-soft px-4 text-sm font-medium hover:border-pos-blue hover:bg-pos-bg shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
+              "inline-flex h-11 items-center gap-1.5 rounded-xl border border-pos-line bg-pos-card px-4 text-sm font-medium transition-colors hover:border-pos-slate/50",
               !report && "pointer-events-none opacity-50",
             )}
           >
-            Exportar CSV
+            <Download aria-hidden className="h-4 w-4" /> Exportar CSV
           </a>
-          <Button variant="dark" onClick={() => window.print()} disabled={!report}>
-            Imprimir cierre
+          <Button variant="soft" onClick={() => window.print()} disabled={!report}>
+            <Printer aria-hidden /> Imprimir cierre
           </Button>
         </div>
       </Card>
@@ -151,19 +152,19 @@ export function ReporteView() {
       {(rangeError ?? error) && <Alert tone="error">{rangeError ?? error}</Alert>}
       {!loading && !report && !error && !rangeError && (
         <Card>
-          <Empty>{mode === "range" ? "No hay turnos en esas fechas. Prueba con otro rango." : "Todavía no hay turnos. Abre el primero en AJUSTES."}</Empty>
+          <Empty>{mode === "range" ? "No hay turnos en esas fechas. Prueba con otro rango." : "Todavía no hay turnos. Abre el primero en Ajustes."}</Empty>
         </Card>
       )}
 
       {report && t && f && (
         <>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h1 className="text-lg font-semibold">
+            <h2 className="text-lg font-semibold tracking-tight">
               <span className="print-only text-sm font-normal text-pos-slate">ORDINA · Sandra Empanadas</span>
               {report.kind === "shift"
                 ? `Cierre del ${formatBusinessDate(report.shift.business_date)}`
                 : `Cierres del ${formatDateRange(report.from, report.to)}`}
-            </h1>
+            </h2>
             <p className="text-sm text-pos-slate">
               {report.kind === "shift" ? (
                 <>
@@ -182,21 +183,28 @@ export function ReporteView() {
             </p>
           </div>
 
-          <div className={cx("grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4", loading && "opacity-60")}>
-            <Kpi tone="blue" icon="M4 17l6-6 4 4 6-8M15 7h5v5" label="Ventas totales" value={formatRD(f.total_cents)} sub={`${f.count} ${f.count === 1 ? "venta pagada" : "ventas pagadas"}`} />
-            <Kpi tone="rose" icon="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" label="Gastos totales" value={formatRD(t.expenses_total_cents)} sub={`Caja ${formatRD(t.expenses_cash_cents)}`} />
+          <div className={cx("grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4", loading && "opacity-60")}>
+            <Card className="print-card p-6 sm:col-span-2 xl:col-span-4">
+              <p className="text-sm font-medium text-pos-slate">{report.kind === "shift" ? "Balance neto del día" : "Balance neto del rango"}</p>
+              <p className="mt-1 text-[clamp(2.1rem,10vw,3.25rem)] leading-tight font-bold tracking-tight">
+                <Amount value={formatRD(t.net_balance_cents)} />
+              </p>
+              <p className="mt-1 text-[13px] text-pos-slate">Ventas pagadas menos gastos{report.channel ? " · todos los canales" : ""}</p>
+            </Card>
+            <Kpi tone="green" icon={TrendingUp} label="Ventas totales" value={formatRD(f.total_cents)} sub={`${f.count} ${f.count === 1 ? "venta pagada" : "ventas pagadas"}`} />
+            <Kpi tone="rose" icon={TrendingDown} label="Gastos totales" value={formatRD(t.expenses_total_cents)} sub={`Caja ${formatRD(t.expenses_cash_cents)}`} />
             {report.kind === "shift" ? (
               <Kpi
-                tone="green"
-                icon="M3 7h18v10H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM6 10v4M18 10v4"
+                tone="amber"
+                icon={Wallet}
                 label="Efectivo esperado en caja"
                 value={formatRD(report.totals.expected_cash_cents)}
                 sub={report.channel ? "Todo el turno (sin filtro de canal)" : `Fondo inicial ${formatRD(report.totals.opening_cash_cents)}`}
               />
             ) : (
-              <Kpi tone="green" icon="M3 7h18v10H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM6 10v4M18 10v4" label="Ventas en efectivo" value={formatRD(f.cash_cents)} />
+              <Kpi icon={Banknote} label="Ventas en efectivo" value={formatRD(f.cash_cents)} />
             )}
-            <Kpi tone="cyan" icon="M4 9h15l-4-4M20 15H5l4 4" label="Ventas por transferencia" value={formatRD(f.transfer_cents)} />
+            <Kpi icon={ArrowLeftRight} label="Ventas por transferencia" value={formatRD(f.transfer_cents)} />
           </div>
 
           <Card className="print-card">
@@ -250,7 +258,7 @@ export function ReporteView() {
               </dl>
               {report.by_category.length > 0 && (
                 <div className="border-t border-pos-line px-5 py-4">
-                  <p className="mb-2 text-xs font-semibold tracking-[0.08em] text-pos-slate uppercase">Gastos por categoría</p>
+                  <p className="mb-2 text-sm font-semibold text-pos-ink">Gastos por categoría</p>
                   <ul className="flex flex-col gap-1.5 text-sm">
                     {report.by_category.map((g) => (
                       <li key={`${g.category}-${g.payment_source}`} className="flex justify-between gap-2">
@@ -300,7 +308,7 @@ function RangeShifts({ report }: { report: RangeReport }) {
               </span>
               <span className="shrink-0 font-semibold tabular-nums">{formatRD(s.totals.sales_total_cents)}</span>
             </div>
-            <div className="flex flex-wrap justify-between gap-x-3 font-sans text-xs text-pos-slate tabular-nums">
+            <div className="flex flex-wrap justify-between gap-x-3 text-xs text-pos-slate tabular-nums">
               <span>Gastos {formatRD(s.totals.expenses_total_cents)}</span>
               <span>{s.closing ? `Caja: ${describeDifference(s.closing.difference_cents)}` : s.status === "open" ? "Turno abierto" : "Sin datos de cierre"}</span>
             </div>
@@ -346,14 +354,14 @@ function CloseShiftForm({ report, onClosed }: { report: ShiftReport; onClosed: (
       >
         <Field label="Cierra">{(id) => <Input id={id} value={closedBy} onChange={(e) => setClosedBy(e.target.value)} maxLength={100} />}</Field>
         <Field label="Efectivo real contado">{(id) => <MoneyInput id={id} value={counted} onChange={(e) => setCounted(e.target.value)} />}</Field>
-        <div className="grid grid-cols-2 gap-3 rounded-xl bg-pos-soft p-3 text-sm">
+        <div className="grid grid-cols-2 gap-3 rounded-2xl bg-pos-soft p-4 text-sm">
           <div>
             <p className="text-xs text-pos-slate">Esperado en caja</p>
-            <p className="font-semibold tabular-nums">{formatRD(expected)}</p>
+            <p className="mt-0.5 text-lg font-bold tracking-tight tabular-nums">{formatRD(expected)}</p>
           </div>
           <div>
             <p className="text-xs text-pos-slate">Diferencia</p>
-            <p className="font-semibold tabular-nums" aria-live="polite">
+            <p className="mt-0.5 text-lg font-bold tracking-tight tabular-nums" aria-live="polite">
               {countedCents === null ? "—" : describeDifference(countedCents - expected)}
             </p>
           </div>
@@ -362,7 +370,7 @@ function CloseShiftForm({ report, onClosed }: { report: ShiftReport; onClosed: (
         {error && <Alert tone="error">{error}</Alert>}
         <p className="text-xs text-pos-slate">Al cerrar, el turno ya no acepta ventas, gastos ni anulaciones.</p>
         <Button type="submit" variant="primary" size="lg" disabled={busy} className="w-full">
-          {busy ? "Cerrando…" : "Confirmar cierre"}
+          <Lock aria-hidden /> {busy ? "Cerrando…" : "Confirmar cierre"}
         </Button>
       </form>
     </Card>

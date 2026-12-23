@@ -1,5 +1,6 @@
 "use client";
 
+import { Ban, Check, Plus, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
@@ -28,8 +29,7 @@ import {
   Select,
   Textarea,
   useToast,
-  VoidDialog,
-} from "./ui";
+  VoidDialog, Amount, SearchInput } from "./ui";
 
 type Line = {
   key: string;
@@ -196,29 +196,17 @@ export function VentaView() {
         </Alert>
       )}
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
         {/* Productos */}
         <Card className="flex min-w-0 flex-col">
-          <div className="flex flex-col gap-3 border-b border-pos-line p-4 sm:flex-row sm:items-center">
-            <div className="relative flex-1">
-              <svg viewBox="0 0 24 24" className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-pos-slate" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-                <circle cx="11" cy="11" r="7" />
-                <path d="m20 20-3.5-3.5" strokeLinecap="round" />
-              </svg>
-              <Input
-                aria-label="Buscar productos"
-                placeholder="Buscar productos"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-9"
-              />
-            </div>
+          <div className="flex flex-col gap-3 p-4 sm:p-5 xl:flex-row xl:items-center">
+            <SearchInput label="Buscar productos" value={search} onChange={(e) => setSearch(e.target.value)} />
             <div className="flex gap-2">
               <select
                 aria-label="Filtrar por categoría"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className={cx(inputClass, "w-auto min-w-36")}
+                className={cx(inputClass, "select-field w-auto min-w-0 flex-1")}
               >
                 <option value="all">Todas las categorías</option>
                 {categories.map(([id, name]) => (
@@ -227,13 +215,13 @@ export function VentaView() {
                   </option>
                 ))}
               </select>
-              <Button variant="dark" onClick={() => setFreeOpen(true)} className="whitespace-nowrap">
-                + Producto libre
+              <Button variant="soft" onClick={() => setFreeOpen(true)}>
+                <Plus aria-hidden /> Producto libre
               </Button>
             </div>
           </div>
 
-          <div className="flex flex-col gap-5 p-4">
+          <div className="flex flex-col gap-6 px-4 pb-5 sm:px-5">
             {catalogError && <Alert tone="error">{catalogError}</Alert>}
             {grouped.length === 0 && !catalogError && (
               <Empty>
@@ -241,7 +229,7 @@ export function VentaView() {
                   <>
                     Todavía no hay productos.{" "}
                     <Link href="/ajustes" className="font-semibold text-pos-ink underline">
-                      Créalos en AJUSTES
+                      Créalos en Ajustes
                     </Link>
                     .
                   </>
@@ -252,8 +240,8 @@ export function VentaView() {
             )}
             {grouped.map(([cat, items]) => (
               <section key={cat}>
-                <h3 className="mb-2 text-xs font-semibold tracking-[0.08em] text-pos-slate uppercase">{items[0].category_name}</h3>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <h3 className="mb-2.5 text-sm font-semibold text-pos-slate">{items[0].category_name}</h3>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-4">
                   {items.map((item) => {
                     const inCart = lines.find((l) => l.catalog_item_id === item.id)?.quantity ?? 0;
                     return (
@@ -262,17 +250,18 @@ export function VentaView() {
                         type="button"
                         onClick={() => addItem(item)}
                         className={cx(
-                          "relative flex min-h-24 flex-col justify-between rounded-2xl border bg-pos-soft p-3.5 text-left transition-colors hover:border-pos-blue",
-                          inCart ? "border-pos-blue" : "border-pos-line-inner shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
+                          "relative flex min-h-28 flex-col justify-between rounded-[20px] border bg-pos-card p-4 text-left transition-colors hover:border-pos-slate/50 active:bg-pos-fill",
+                          inCart ? "border-pos-ink ring-1 ring-pos-ink" : "border-pos-line",
                         )}
                       >
                         <span>
                           <span className="block text-sm leading-snug font-semibold text-pos-ink">{item.name}</span>
-                          <span className="mt-0.5 block text-[11px] text-pos-slate">{item.category_name}</span>
                         </span>
-                        <span className="mt-3 text-sm font-semibold whitespace-nowrap text-pos-ink tabular-nums">{formatRD(item.price_cents)}</span>
+                        <span className="mt-3 text-lg font-bold tracking-tight text-pos-ink">
+                          <Amount value={formatRD(item.price_cents)} />
+                        </span>
                         {inCart > 0 && (
-                          <span className="absolute -top-2 -right-2 flex h-6 min-w-6 items-center justify-center rounded-full border border-pos-header bg-pos-ice px-1.5 text-xs font-semibold tabular-nums">
+                          <span className="absolute -top-2 -right-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-pos-ink px-1.5 text-xs font-semibold text-white tabular-nums">
                             {inCart}
                           </span>
                         )}
@@ -291,7 +280,7 @@ export function VentaView() {
             action={
               lines.length > 0 && (
                 <Button variant="ghost" size="sm" onClick={resetCart}>
-                  Vaciar
+                  <Trash2 aria-hidden /> Vaciar
                 </Button>
               )
             }
@@ -313,7 +302,7 @@ export function VentaView() {
               )}
             </Field>
 
-            <div className="flex flex-col divide-y divide-pos-line rounded-xl border border-pos-line">
+            <div className="flex flex-col divide-y divide-pos-line rounded-2xl border border-pos-line">
               {lines.length === 0 ? (
                 <p className="px-3 py-6 text-center text-sm text-pos-slate">Toca un producto para agregarlo.</p>
               ) : (
@@ -323,8 +312,8 @@ export function VentaView() {
                       <p className="min-w-0 flex-1 text-sm leading-snug font-medium break-words">
                         {l.name} {!l.catalog_item_id && <span className="text-xs font-normal text-pos-slate">(libre)</span>}
                       </p>
-                      <button type="button" aria-label={`Quitar ${l.name}`} onClick={() => setLines((p) => p.filter((x) => x.key !== l.key))} className="-mt-1 -mr-1 h-7 w-7 shrink-0 rounded-lg text-pos-slate hover:bg-pos-bg hover:text-pos-ink">
-                        ×
+                      <button type="button" aria-label={`Quitar ${l.name}`} onClick={() => setLines((p) => p.filter((x) => x.key !== l.key))} className="-mt-1.5 -mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-pos-slate hover:bg-pos-fill hover:text-pos-ink">
+                        <X aria-hidden className="h-4 w-4" />
                       </button>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -427,7 +416,7 @@ export function VentaView() {
               </Field>
             )}
 
-            <div className="flex flex-col gap-1 border-t border-pos-line pt-4">
+            <div className="flex flex-col gap-1.5 border-t border-pos-line pt-4">
               {discount > 0 && (
                 <>
                   <div className="flex items-baseline justify-between text-sm">
@@ -442,14 +431,16 @@ export function VentaView() {
               )}
               <div className="flex items-baseline justify-between">
                 <span className="text-sm text-pos-slate">Total</span>
-                <span className="text-2xl font-semibold tabular-nums">{formatRD(total)}</span>
+                <span className="text-[32px] leading-tight font-bold tracking-tight">
+                  <Amount value={formatRD(total)} />
+                </span>
               </div>
             </div>
 
             {saleError && <Alert tone="error">{saleError}</Alert>}
 
             <Button variant="primary" size="lg" disabled={!shift || saving || lines.length === 0 || !mixedOk || (needsBank && !bank) || (needsAuth && !adminPassword)} onClick={confirmSale} className="w-full">
-              {saving ? "Guardando…" : `Confirmar venta · ${formatRD(total)}`}
+              <Check aria-hidden /> {saving ? "Guardando…" : "Confirmar venta"}
             </Button>
           </div>
         </Card>
@@ -463,7 +454,40 @@ export function VentaView() {
         {sales.length === 0 ? (
           <Empty>{shift ? "Todavía no hay ventas en este turno." : "Sin turno abierto."}</Empty>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <ul className="divide-y divide-pos-line pt-2 md:hidden">
+            {sales.map((s) => {
+              const voided = s.status === "voided";
+              return (
+                <li key={s.id} className={cx("flex items-start gap-3 px-5 py-3.5 text-sm", voided && "text-pos-slate")}>
+                  <div className="min-w-0 flex-1">
+                    <p className="leading-snug font-medium break-words">{s.items.map((i) => `${i.quantity}× ${i.item_name}`).join(", ")}</p>
+                    <p className="mt-0.5 text-[13px] text-pos-slate">
+                      {formatTime(s.created_at)} · {CHANNEL_LABEL[s.channel]} · {paymentLabel(s, bankName)}
+                    </p>
+                    {s.discount_cents > 0 && (
+                      <p className="text-[13px] text-pos-slate">
+                        Desc. {s.discount_percent} %{s.discount_authorized ? " · admin" : ""}
+                      </p>
+                    )}
+                    {s.note && <p className="text-[13px] break-words text-pos-slate">Nota: {s.note}</p>}
+                    {voided && <p className="text-[13px] break-words">Motivo: {s.void_reason}</p>}
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <p className={cx("font-semibold whitespace-nowrap tabular-nums", voided ? "line-through" : "text-pos-green-ink")}>{formatRD(s.total_cents)}</p>
+                    {voided ? (
+                      <Badge muted>Anulada</Badge>
+                    ) : (
+                      <Button size="sm" variant="ghost" className="-mr-3" onClick={() => setVoiding(s)}>
+                        <Ban aria-hidden /> Anular
+                      </Button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="text-left text-xs text-pos-slate">
@@ -486,7 +510,7 @@ export function VentaView() {
                       {s.status === "voided" && <p className="truncate text-xs">Motivo: {s.void_reason}</p>}
                     </td>
                     <td className="px-3 py-3 whitespace-nowrap">{paymentLabel(s, bankName)}</td>
-                    <td className={cx("px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums", s.status === "voided" && "line-through")}>
+                    <td className={cx("px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums", s.status === "voided" ? "line-through" : "text-pos-green-ink")}>
                       {formatRD(s.total_cents)}
                       {s.discount_cents > 0 && (
                         <span className="block text-xs font-normal text-pos-slate no-underline">
@@ -497,7 +521,7 @@ export function VentaView() {
                     <td className="px-5 py-3 text-right">
                       {s.status === "paid" ? (
                         <Button size="sm" variant="ghost" onClick={() => setVoiding(s)}>
-                          Anular
+                          <Ban aria-hidden /> Anular
                         </Button>
                       ) : (
                         <Badge muted>Anulada</Badge>
@@ -508,6 +532,7 @@ export function VentaView() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
 

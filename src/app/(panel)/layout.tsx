@@ -1,31 +1,25 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import { MobileTabBar, Sidebar } from "@/components/nav";
 import { ShiftProvider } from "@/components/shift-context";
-import { SidebarNav } from "@/components/sidebar-nav";
-import { SupportPill } from "@/components/support-pill";
-import { OrdinaLogo, OrdinaMark, TopBar } from "@/components/top-bar";
+import { TopBar } from "@/components/top-bar";
 import { hasSession } from "@/lib/session";
 
 /**
- * Distribución (según el boceto): logo arriba a la izquierda, sobre el menú lateral,
- * y a su derecha la barra con el nombre del negocio. Ocupa todo el ancho de la ventana.
+ * Distribución: en computadora, menú lateral fijo a la izquierda; en móvil y tableta,
+ * barra inferior fija con cinco secciones (Ajustes se abre desde el encabezado).
  */
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   if (!(await hasSession())) redirect("/login");
   return (
     <ShiftProvider>
-      <div className="grid min-h-dvh w-full grid-cols-[auto_minmax(0,1fr)] content-start gap-3 p-3 sm:gap-4 sm:p-4 xl:grid-cols-[13rem_minmax(0,1fr)]">
-        <Link href="/venta" aria-label="Ordina · ir a VENTA" className="no-print flex items-center xl:justify-center">
-          <OrdinaMark className="h-10 w-10 sm:hidden" />
-          <OrdinaLogo className="hidden h-10 w-auto sm:block xl:h-12" />
-        </Link>
-        <TopBar />
-        <aside className="col-span-2 xl:col-span-1">
-          <SidebarNav />
-        </aside>
-        <main className="col-span-2 min-w-0 pb-20 xl:col-span-1">{children}</main>
+      <div className="min-h-dvh lg:pl-24 xl:pl-56 print:pl-0">
+        <Sidebar />
+        <div className="mx-auto flex max-w-[1600px] flex-col gap-5 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:px-6 lg:gap-6 lg:pt-7 lg:pb-10">
+          <TopBar />
+          <main className="min-w-0">{children}</main>
+        </div>
       </div>
-      <SupportPill />
+      <MobileTabBar />
     </ShiftProvider>
   );
 }

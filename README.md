@@ -51,7 +51,8 @@ Next.js (App Router) + TypeScript + Tailwind CSS v4 + MySQL 8 (`mysql2/promise`)
 
 | Vista | Qué hace |
 |---|---|
-| Barra superior | Muestra el turno activo; al tocarlo lleva a AJUSTES. Botón para cerrar sesión. |
+| Encabezado | Nombre de la sección y turno activo; al tocarlo lleva a Ajustes. |
+| Navegación | En computadora, menú lateral con Soporte y Cerrar sesión. En móvil y tableta, barra inferior fija con Venta, Pedidos, Gastos, Inventario y Reporte; Ajustes se abre con el engranaje del encabezado, y ahí están la ayuda y Cerrar sesión. |
 | **VENTA** | Productos activos por categoría, producto libre, canal (Mostrador / WhatsApp), pago en efectivo, transferencia o mixto, nota, **descuento** (hasta 5 % libre; de 6 % a 10 % con la contraseña del admin; máximo 10 %) y lista de ventas del turno con **Anular**. |
 | **GASTOS** | Registrar gasto (descripción, categoría, Caja / Transferencia, monto) y lista del turno con **Anular**. Se puede crear una categoría nueva desde el formulario. |
 | **PEDIDOS** | Pedidos de Mostrador y de la App: filtros por estado y origen, columnas de ancho ajustable, **+ Nuevo pedido** (cliente, teléfono, entrega, productos, abono, nota) y botones para avanzar Pendiente → Preparando → Listo → Entregado o **Cancelar**. Al entregar se registra **una** venta pagada en el turno abierto (efectivo, transferencia o mixto) y queda en `orders.sale_id`; con "Ya cobrado" no se crea otra venta. El abono es informativo. |
@@ -60,6 +61,14 @@ Next.js (App Router) + TypeScript + Tailwind CSS v4 + MySQL 8 (`mysql2/promise`)
 | **AJUSTES** (antes CONFIGURACIÓN; `/configuracion` redirige a `/ajustes`) | Abrir turno y ver su cuadre en vivo; administrar productos, categorías de productos y categorías de gastos (crear, editar o renombrar, activar / desactivar). |
 
 Nada se borra: ventas y gastos se **anulan** con un motivo, y los productos se **desactivan**.
+
+## Diseño
+
+Estilo de app financiera de iPhone: lienzo `#F7F8FA`, tarjetas blancas de 22 px, texto `#111827` y `#6B7280`,
+bordes `#E5E7EB`. El color es solo para el dinero: verde `#17A34A` ingresos, rojo `#DB2625` gastos y amarillo
+`#FEF3C7` lo que queda en caja o necesita atención. Sin degradados ni cristal. Las variables están en
+`src/app/globals.css`, los componentes comunes en `src/components/ui.tsx` y los iconos son de `lucide-react`.
+La letra es SF Pro en equipos Apple e Inter en los demás.
 
 ## Reglas importantes
 

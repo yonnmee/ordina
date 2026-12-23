@@ -9,7 +9,7 @@ import { schemaFeatures } from "@/lib/schema";
 /**
  * Marca un pedido como pagado: registra UNA venta pagada en el turno abierto por el total del pedido.
  * Cuerpo: { method: 'efectivo' | 'tarjeta' | 'transferencia', transfer_bank? }
- * Necesita turno abierto. Si la venta se anula en VENTA, el pedido vuelve a "Pendiente" de pago.
+ * Necesita turno abierto. Si la venta se anula en Venta, el pedido vuelve a "Pendiente" de pago.
  */
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
   const denied = requireAdmin(request);
@@ -22,9 +22,9 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     if (!PAYMENT_METHODS.includes(method)) throw new HttpError(400, "Elige el método de pago.");
 
     const saleId = await withTransaction(async (conn) => {
-      // Igual que en VENTA: primero el turno, luego el pedido.
+      // Igual que en Venta: primero el turno, luego el pedido.
       const shift = await getOpenShift(conn, { forUpdate: true });
-      if (!shift) throw new HttpError(409, "No hay turno abierto para registrar el pago. Abre uno en AJUSTES.");
+      if (!shift) throw new HttpError(409, "No hay turno abierto para registrar el pago. Abre uno en Ajustes.");
       const order = await lockOrder(conn, id);
       if (order.status === "cancelled") throw new HttpError(409, "Este pedido está cancelado.");
       if (isPaid(order)) throw new HttpError(409, "Este pedido ya está pagado. Se actualizó la lista.");

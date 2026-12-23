@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowDown, ArrowUp, ClipboardCheck, Package, PackageX, Plus, RefreshCw, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 import { MOVEMENT_LABEL, unitLabel } from "@/lib/labels";
@@ -7,7 +8,7 @@ import { formatRD, parseRdToCents } from "@/lib/money";
 import { formatQty, parseQty } from "@/lib/quantity";
 import { formatDateTime } from "@/lib/time";
 import type { InventoryItem, InventoryMovement } from "@/lib/types";
-import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, Modal, MoneyInput, Segmented, Select, useToast } from "./ui";
+import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, Modal, MoneyInput, Segmented, Select, useToast, SearchInput } from "./ui";
 
 type Filter = "all" | "low";
 type Kind = "purchase" | "waste" | "adjustment";
@@ -40,8 +41,8 @@ function StockBar({ item }: { item: InventoryItem }) {
   if (item.min_stock_qty <= 0) return null;
   const pct = Math.max(0, Math.min(100, (item.stock_qty / (item.min_stock_qty * 2)) * 100));
   return (
-    <div className="mt-1.5 h-1 w-24 overflow-hidden rounded-full bg-pos-bg" aria-hidden>
-      <div className={cx("h-full rounded-full", isLow(item) ? "bg-pos-slate/50" : "bg-pos-header")} style={{ width: `${pct}%` }} />
+    <div className="mt-1.5 h-1 w-24 overflow-hidden rounded-full bg-pos-line" aria-hidden>
+      <div className={cx("h-full rounded-full", isLow(item) ? "bg-pos-amber-ink" : "bg-pos-ink")} style={{ width: `${pct}%` }} />
     </div>
   );
 }
@@ -88,13 +89,7 @@ export function InventarioView() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <svg viewBox="0 0 24 24" className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-pos-slate" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" strokeLinecap="round" />
-          </svg>
-          <Input aria-label="Buscar insumos" placeholder="Buscar insumos" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
-        </div>
+        <SearchInput label="Buscar insumos" value={search} onChange={(e) => setSearch(e.target.value)} />
         <div className="flex flex-col gap-3 min-[400px]:flex-row">
           <div className="min-[400px]:flex-1 sm:w-60">
             <Segmented<Filter>
@@ -107,24 +102,24 @@ export function InventarioView() {
               ]}
             />
           </div>
-          <Button variant="dark" onClick={() => setCreating(true)} className="whitespace-nowrap">
-            + Nuevo insumo
+          <Button variant="primary" onClick={() => setCreating(true)} className="whitespace-nowrap">
+            <Plus aria-hidden /> Nuevo insumo
           </Button>
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Kpi tone="blue" label="Insumos activos" value={String(activeItems.length)} />
-        <Kpi tone="amber" label="En o bajo el mínimo" value={String(low.length)} sub={low.length ? "Conviene reponer" : "Todo en orden"} />
-        <Kpi tone="rose" label="Sin existencias" value={String(empty.length)} />
+        <Kpi icon={Package} label="Insumos activos" value={String(activeItems.length)} />
+        <Kpi tone={low.length ? "amber" : "neutral"} icon={TriangleAlert} label="En o bajo el mínimo" value={String(low.length)} sub={low.length ? "Conviene reponer" : "Todo en orden"} />
+        <Kpi icon={PackageX} label="Sin existencias" value={String(empty.length)} />
       </div>
 
       {low.length > 0 && (
-        <div role="status" className="flex items-start gap-3 rounded-2xl border border-pos-line bg-pos-card px-4 py-3 text-sm">
-          <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-pos-ice ring-2 ring-pos-header" />
-          <p className="text-pos-ink">
+        <div role="status" className="flex items-start gap-3 rounded-[20px] bg-pos-amber-soft px-4 py-3.5 text-sm">
+          <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-pos-amber-ink" />
+          <p className="text-pos-amber-ink">
             <span className="font-semibold">Stock bajo:</span>{" "}
-            <span className="text-pos-slate">
+            <span>
               {low
                 .slice(0, 6)
                 .map((i) => i.name)
@@ -140,7 +135,7 @@ export function InventarioView() {
           <CardTitle
             action={
               <Button size="sm" variant="ghost" onClick={() => load()}>
-                Actualizar
+                <RefreshCw aria-hidden /> Actualizar
               </Button>
             }
           >
@@ -156,14 +151,14 @@ export function InventarioView() {
           ) : loading ? (
             <Empty>Cargando inventario…</Empty>
           ) : visible.length === 0 ? (
-            <Empty>{items.length ? "Ningún insumo coincide con el filtro." : "Todavía no hay insumos. Crea el primero con + Nuevo insumo."}</Empty>
+            <Empty>{items.length ? "Ningún insumo coincide con el filtro." : "Todavía no hay insumos. Crea el primero con Nuevo insumo."}</Empty>
           ) : (
             <>
             <ul className="divide-y divide-pos-line md:hidden">
               {visible.map((i) => {
                 const inactive = i.status !== "active";
                 return (
-                  <li key={i.id} className={cx("flex flex-col gap-3 px-4 py-3.5", inactive && "text-pos-slate")}>
+                  <li key={i.id} className={cx("flex flex-col gap-3 px-5 py-4", inactive && "text-pos-slate")}>
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
@@ -175,18 +170,18 @@ export function InventarioView() {
                         </p>
                         <StockBar item={i} />
                       </div>
-                      <p className="shrink-0 text-right text-base font-semibold whitespace-nowrap text-pos-ink tabular-nums">{qtyWithUnit(i.stock_qty, i.unit)}</p>
+                      <p className="shrink-0 text-right text-lg font-bold tracking-tight whitespace-nowrap text-pos-ink tabular-nums">{qtyWithUnit(i.stock_qty, i.unit)}</p>
                     </div>
                     {!inactive && (
                       <div className="grid grid-cols-3 gap-1.5">
-                        <Button size="sm" variant="primary" onClick={() => setMoving({ item: i, kind: "purchase" })}>
-                          + Entrada
+                        <Button size="sm" variant="soft" onClick={() => setMoving({ item: i, kind: "purchase" })}>
+                          <ArrowDown aria-hidden /> Entrada
                         </Button>
                         <Button size="sm" onClick={() => setMoving({ item: i, kind: "waste" })}>
-                          − Salida
+                          <ArrowUp aria-hidden /> Salida
                         </Button>
                         <Button size="sm" variant="ghost" onClick={() => setMoving({ item: i, kind: "adjustment" })}>
-                          Conteo
+                          <ClipboardCheck aria-hidden /> Conteo
                         </Button>
                       </div>
                     )}
@@ -223,14 +218,14 @@ export function InventarioView() {
                         <td className="px-5 py-3">
                           {!inactive && (
                             <div className="flex justify-end gap-1.5">
-                              <Button size="sm" variant="primary" onClick={() => setMoving({ item: i, kind: "purchase" })}>
-                                + Entrada
+                              <Button size="sm" variant="soft" onClick={() => setMoving({ item: i, kind: "purchase" })}>
+                                <ArrowDown aria-hidden /> Entrada
                               </Button>
                               <Button size="sm" onClick={() => setMoving({ item: i, kind: "waste" })}>
-                                − Salida
+                                <ArrowUp aria-hidden /> Salida
                               </Button>
                               <Button size="sm" variant="ghost" onClick={() => setMoving({ item: i, kind: "adjustment" })}>
-                                Conteo
+                                <ClipboardCheck aria-hidden /> Conteo
                               </Button>
                             </div>
                           )}
@@ -369,14 +364,14 @@ function MovementDialog({
           {(id) => <Input id={id} inputMode="decimal" autoComplete="off" placeholder="0" value={qty} onChange={(e) => setQty(e.target.value)} autoFocus className="tabular-nums" />}
         </Field>
         {kind === "purchase" && (
-          <Field label="Costo por unidad (opcional)" hint="Solo como referencia: no crea un gasto. Si pagaste, regístralo en GASTOS.">
+          <Field label="Costo por unidad (opcional)" hint="Solo como referencia: no crea un gasto. Si pagaste, regístralo en Gastos.">
             {(id) => <MoneyInput id={id} value={cost} onChange={(e) => setCost(e.target.value)} />}
           </Field>
         )}
         <Field label="Nota (opcional)">
           {(id) => <Input id={id} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={255} placeholder={kind === "waste" ? "Ej.: se usó en producción, se dañó" : ""} />}
         </Field>
-        <div className="flex items-center justify-between rounded-xl bg-pos-soft px-4 py-3 text-sm">
+        <div className="flex items-center justify-between rounded-2xl bg-pos-soft px-4 py-3 text-sm">
           <span className="text-pos-slate">Existencia</span>
           <span className="font-semibold tabular-nums">
             {qtyWithUnit(item.stock_qty, item.unit)}

@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowRight, Check, Pencil, Play, Plus, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
@@ -10,6 +11,7 @@ import { AlertSettings } from "./alert-settings";
 import { BankManager } from "./banks";
 import { CategoryDialog, CategoryManager, useCategories } from "./categories";
 import { useShift } from "./shift-context";
+import { MobileHelp } from "./support";
 import { Alert, Badge, Button, Card, CardTitle, cx, Empty, Field, Input, Modal, MoneyInput, Select, useToast } from "./ui";
 
 export function ConfigView() {
@@ -26,6 +28,7 @@ export function ConfigView() {
       <div className="flex min-w-0 flex-col gap-4">
         <CatalogAdmin version={version} onCategoriesChanged={bump} />
         <CategoryManager kind="product" onChanged={bump} version={version} />
+        <MobileHelp />
       </div>
     </div>
   );
@@ -79,7 +82,7 @@ export function ShiftPanel() {
           <Field label="Fondo inicial en caja">{(id) => <MoneyInput id={id} value={cash} onChange={(e) => setCash(e.target.value)} />}</Field>
           {error && <Alert tone="error">{error}</Alert>}
           <Button type="submit" variant="primary" size="lg" disabled={busy} className="w-full">
-            {busy ? "Abriendo…" : "Abrir turno"}
+            <Play aria-hidden /> {busy ? "Abriendo…" : "Abrir turno"}
           </Button>
         </form>
       </Card>
@@ -98,14 +101,14 @@ export function ShiftPanel() {
       <CardTitle
         action={
           <Button size="sm" variant="ghost" onClick={() => refresh()}>
-            Actualizar
+            <RefreshCw aria-hidden /> Actualizar
           </Button>
         }
       >
         Turno activo
       </CardTitle>
       <div className="flex items-center gap-3 border-b border-pos-line px-5 py-4">
-        <span aria-hidden className="h-2.5 w-2.5 rounded-full border border-pos-header bg-pos-ice" />
+        <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-pos-green" />
         <div>
           <p className="text-sm font-semibold">{formatBusinessDate(shift.business_date)} · Abierto</p>
           <p className="text-xs text-pos-slate">
@@ -132,9 +135,10 @@ export function ShiftPanel() {
       <div className="border-t border-pos-line p-5">
         <Link
           href="/reporte"
-          className="flex h-10 w-full items-center justify-center rounded-xl bg-pos-header text-sm font-medium text-white hover:bg-pos-slate"
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-pos-ink text-sm font-semibold text-white transition-colors hover:bg-pos-ink-hover"
         >
-          Ir a REPORTE para cerrar el turno
+          Ir a Reporte para cerrar el turno
+          <ArrowRight aria-hidden className="h-4 w-4" />
         </Link>
       </div>
     </Card>
@@ -167,6 +171,10 @@ function CatalogAdmin({ version, onCategoriesChanged }: { version: number; onCat
   }, [load, reloadCategories, version]);
   const visible = showInactive ? items : items.filter((i) => i.is_active);
 
+  function edit(item: CatalogItem) {
+    setDraft({ id: item.id, name: item.name, category: item.category, price: centsToPlain(item.price_cents), is_active: item.is_active });
+  }
+
   async function toggle(item: CatalogItem) {
     try {
       await api(`/api/catalog/${encodeURIComponent(item.id)}`, { method: "PATCH", body: { is_active: !item.is_active } });
@@ -183,11 +191,11 @@ function CatalogAdmin({ version, onCategoriesChanged }: { version: number; onCat
         action={
           <div className="flex items-center gap-2">
             <label className="flex items-center gap-1.5 text-xs text-pos-slate">
-              <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} className="accent-pos-header" />
+              <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} className="accent-pos-ink" />
               Ver inactivos
             </label>
             <Button size="sm" variant="primary" onClick={() => setDraft({ id: null, name: "", category: categories.find((c) => c.is_active)?.id ?? "", price: "", is_active: true })}>
-              + Nuevo producto
+              <Plus aria-hidden /> Nuevo producto
             </Button>
           </div>
         }
@@ -202,7 +210,30 @@ function CatalogAdmin({ version, onCategoriesChanged }: { version: number; onCat
       {visible.length === 0 ? (
         <Empty>No hay productos.</Empty>
       ) : (
-        <div className="overflow-x-auto">
+        <>
+        <ul className="divide-y divide-pos-line pt-2 md:hidden lg:block xl:hidden">
+          {visible.map((item) => (
+            <li key={item.id} className={cx("flex flex-col gap-2 px-5 py-3.5 text-sm", !item.is_active && "text-pos-slate")}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-medium break-words">{item.name}</p>
+                  <p className="text-[13px] text-pos-slate">{item.category_name}</p>
+                </div>
+                <p className="shrink-0 font-semibold whitespace-nowrap tabular-nums">{formatRD(item.price_cents)}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="flex-1">{item.is_active ? <Badge>Activo</Badge> : <Badge muted>Inactivo</Badge>}</span>
+                <Button size="sm" variant="ghost" onClick={() => edit(item)}>
+                  <Pencil aria-hidden /> Editar
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => toggle(item)}>
+                  {item.is_active ? "Desactivar" : "Activar"}
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden overflow-x-auto md:block lg:hidden xl:block">
           <table className="w-full min-w-[560px] text-sm">
             <thead>
               <tr className="text-left text-xs text-pos-slate">
@@ -222,14 +253,8 @@ function CatalogAdmin({ version, onCategoriesChanged }: { version: number; onCat
                   <td className="px-3 py-3">{item.is_active ? <Badge>Activo</Badge> : <Badge muted>Inactivo</Badge>}</td>
                   <td className="px-5 py-3">
                     <div className="flex justify-end gap-1">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() =>
-                          setDraft({ id: item.id, name: item.name, category: item.category, price: centsToPlain(item.price_cents), is_active: item.is_active })
-                        }
-                      >
-                        Editar
+                      <Button size="sm" variant="ghost" onClick={() => edit(item)}>
+                        <Pencil aria-hidden /> Editar
                       </Button>
                       <Button size="sm" variant="outline" onClick={() => toggle(item)}>
                         {item.is_active ? "Desactivar" : "Activar"}
@@ -241,6 +266,7 @@ function CatalogAdmin({ version, onCategoriesChanged }: { version: number; onCat
             </tbody>
           </table>
         </div>
+        </>
       )}
       <ProductDialog
         draft={draft}
@@ -338,8 +364,8 @@ function ProductDialog({
           </div>
           <Field label="Precio">{(id) => <MoneyInput id={id} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />}</Field>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} className="accent-pos-header" />
-            Activo (aparece en VENTA)
+            <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} className="accent-pos-ink" />
+            Activo (aparece en Venta)
           </label>
           {error && <Alert tone="error">{error}</Alert>}
           <div className="flex justify-end gap-2">
