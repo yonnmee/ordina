@@ -7,9 +7,9 @@ import { Card, CardTitle } from "./ui";
 
 const TIPS = [
   ["Abrir turno", "Ajustes → escribe quién abre y el fondo inicial."],
-  ["Registrar venta", "Venta → toca los productos, elige canal y pago, y confirma."],
+  ["Registrar venta", "Ventas → toca los productos, elige canal y pago, y confirma."],
   ["Anular", "Ventas y gastos no se borran: se anulan con un motivo."],
-  ["Cerrar el día", "Reporte → cuenta el efectivo, escríbelo y confirma el cierre."],
+  ["Cerrar el día", "Reportes → cuenta el efectivo, escríbelo y confirma el cierre."],
 ];
 
 function Tips() {
@@ -35,7 +35,7 @@ export function SupportButton({ className }: { className?: string }) {
         Soporte
       </button>
       {open && (
-        <div id="soporte" className="fixed bottom-6 left-28 z-40 w-80 rounded-card border border-pos-line bg-pos-card p-5 shadow-float xl:left-60">
+        <div id="soporte" className="fixed bottom-6 left-56 z-50 w-80 rounded-card border border-pos-edge bg-pos-card p-5 text-pos-ink shadow-float">
           <p className="mb-3 font-semibold">Ayuda rápida</p>
           <Tips />
         </div>

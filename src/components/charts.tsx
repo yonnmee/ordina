@@ -6,21 +6,21 @@ import { formatRD } from "@/lib/money";
 import { datesInRange, formatBusinessDate, formatHour, formatShortDate } from "@/lib/time";
 import type { Report } from "@/lib/types";
 
-// Variables de globals.css: los gráficos siguen la paleta. Verde y rojo solo para ingresos y gastos.
+// Variables de globals.css: los gráficos siguen la paleta. Verde = ingresos y azul = gastos.
 const INK = "var(--pos-ink)";
 const SLATE = "var(--pos-slate)";
 const INCOME = "var(--pos-green)";
-const EXPENSE = "var(--pos-rose)";
-const NEUTRALS = ["var(--pos-chart-1)", "var(--pos-chart-2)", "var(--pos-chart-3)", "var(--pos-chart-4)"];
-const [CASH, , TRANSFER] = NEUTRALS;
+const EXPENSE = "var(--pos-blue)";
+const CATEGORY_COLORS = ["var(--pos-chart-1)", "var(--pos-chart-2)", "var(--pos-chart-3)", "var(--pos-chart-4)"];
+const [CASH, TRANSFER] = CATEGORY_COLORS;
 
-function compactRD(cents: number): string {
+export function compactRD(cents: number): string {
   const rd = cents / 100;
   if (rd >= 1000) return `RD$ ${(rd / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 })}k`;
   return `RD$ ${Math.round(rd)}`;
 }
 
-function niceMax(value: number): number {
+export function niceMax(value: number): number {
   if (value <= 0) return 100_00;
   const exp = Math.pow(10, Math.floor(Math.log10(value)));
   const f = value / exp;
@@ -28,10 +28,24 @@ function niceMax(value: number): number {
   return nice * exp;
 }
 
-type ChartPoint = { key: string; tick: string; title: string; sales: number; expenses: number };
+/** Ancho real de la caja del gráfico, para que el texto no crezca con la tarjeta. */
+export function useChartWidth(initial = 640) {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(initial);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => setWidth(Math.max(220, Math.round(entry.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [box, width] as const;
+}
+
+export type ChartPoint = { key: string; tick: string; title: string; sales: number; expenses: number };
 
 /** Un punto por hora (hora de Santo Domingo), siempre al menos de 8 a. m. a 6 p. m. */
-function hourlyPoints(hourly: Report["hourly"]): ChartPoint[] {
+export function hourlyPoints(hourly: Report["hourly"]): ChartPoint[] {
   const hoursWithData = hourly.map((h) => h.hour);
   const start = Math.min(8, ...hoursWithData);
   const end = Math.max(18, ...hoursWithData);
@@ -46,7 +60,7 @@ function hourlyPoints(hourly: Report["hourly"]): ChartPoint[] {
 }
 
 /** Un punto por día del rango; los días sin turnos quedan en cero. */
-function dailyPoints(from: string, to: string, daily: { date: string; sales_cents: number; expenses_cents: number }[]): ChartPoint[] {
+export function dailyPoints(from: string, to: string, daily: { date: string; sales_cents: number; expenses_cents: number }[]): ChartPoint[] {
   const byDate = new Map(daily.map((d) => [d.date, d]));
   return datesInRange(from, to).map((date) => ({
     key: date,
@@ -63,16 +77,7 @@ export function IncomeExpenseChart({ report }: { report: Report }) {
   const series = byDay ? dailyPoints(report.from, report.to, report.daily) : hourlyPoints(report.hourly);
   const max = niceMax(Math.max(...series.map((s) => Math.max(s.sales, s.expenses))));
 
-  // Se dibuja al ancho real para que el texto no crezca con la tarjeta.
-  const box = useRef<HTMLDivElement>(null);
-  const [W, setW] = useState(640);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([entry]) => setW(Math.max(220, Math.round(entry.contentRect.width))));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const [box, W] = useChartWidth();
   const H = 260;
   const pad = { l: 64, r: 16, t: 16, b: 30 };
   const iw = W - pad.l - pad.r;
@@ -146,7 +151,7 @@ export function IncomeExpenseChart({ report }: { report: Report }) {
       </svg>
       {!empty && active !== null && point && (
         <div
-          className="pointer-events-none absolute top-8 z-10 w-44 rounded-xl border border-pos-line bg-pos-card p-3 text-xs shadow-float"
+          className="pointer-events-none absolute top-8 z-10 w-44 rounded-xl border border-pos-edge bg-pos-card p-3 text-xs shadow-float"
           style={{ left: Math.max(0, Math.min(W - 176, x(active) > W / 2 ? x(active) - 188 : x(active) + 12)) }}
         >
           <p className="mb-1.5 font-semibold text-pos-ink">{point.title}</p>
@@ -207,25 +212,37 @@ export function ChannelBars({ byChannel, channel }: { byChannel: Report["by_chan
   );
 }
 
-/** PRODUCTOS MÁS VENDIDOS: top 3 + Otros. */
-export function TopProductsDonut({ products }: { products: Report["top_products"] }) {
-  const top = products.slice(0, 3).map((p) => ({ label: p.item_name, units: p.units }));
-  const rest = products.slice(3).reduce((s, p) => s + p.units, 0);
-  if (rest > 0) top.push({ label: "Otros", units: rest });
-  const total = top.reduce((s, p) => s + p.units, 0);
+/** Dona con leyenda: los tres primeros y "Otros". `format` es el texto de cada valor en la leyenda. */
+export function Ring({
+  items,
+  label,
+  empty,
+  center,
+  centerLabel,
+  format = String,
+}: {
+  items: { label: string; value: number }[];
+  label: string;
+  empty: string;
+  center: string;
+  centerLabel: string;
+  format?: (value: number) => string;
+}) {
+  const top = items.slice(0, 3);
+  const rest = items.slice(3).reduce((s, p) => s + p.value, 0);
+  if (rest > 0) top.push({ label: "Otros", value: rest });
+  const total = top.reduce((s, p) => s + p.value, 0);
+  if (total <= 0) return <p className="py-10 text-center text-sm text-pos-slate">{empty}</p>;
 
-  if (total === 0) return <p className="py-10 text-center text-sm text-pos-slate">Sin productos vendidos.</p>;
-
-  const R = 52;
+  const R = 56;
   const C = 2 * Math.PI * R;
   let offset = 0;
   return (
-    <div className="flex flex-col items-center gap-5 sm:flex-row">
-      <svg viewBox="0 0 140 140" className="h-40 w-40 shrink-0" role="img" aria-label="Productos más vendidos">
-        <circle cx="70" cy="70" r={R} fill="none" stroke="var(--pos-fill)" strokeWidth="16" />
+    <div className="flex items-center gap-4 sm:gap-5">
+      <svg viewBox="0 0 140 140" className="h-24 w-24 min-[360px]:h-32 min-[360px]:w-32 shrink-0 sm:h-36 sm:w-36" role="img" aria-label={label}>
         {top.map((p, i) => {
-          const len = (p.units / total) * C;
-          const gap = top.length > 1 ? Math.min(1.5, len / 2) : 0; // separación blanca entre segmentos
+          const len = (p.value / total) * C;
+          const gap = top.length > 1 ? Math.min(2, len / 2) : 0; // separación blanca entre segmentos
           const seg = (
             <circle
               key={p.label}
@@ -233,35 +250,55 @@ export function TopProductsDonut({ products }: { products: Report["top_products"
               cy="70"
               r={R}
               fill="none"
-              stroke={NEUTRALS[i]}
-              strokeWidth="16"
+              stroke={CATEGORY_COLORS[i]}
+              strokeWidth="18"
               strokeDasharray={`${len - gap} ${C - len + gap}`}
               strokeDashoffset={-offset}
               transform="rotate(-90 70 70)"
             >
-              <title>{`${p.label}: ${p.units}`}</title>
+              <title>{`${p.label}: ${format(p.value)}`}</title>
             </circle>
           );
           offset += len;
           return seg;
         })}
-        <text x="70" y="73" textAnchor="middle" fontSize="26" fontWeight="700" fill={INK} className="tabular-nums">
-          {total}
+        <text x="70" y="73" textAnchor="middle" fontSize="22" fontWeight="700" fill={INK} className="tabular-nums">
+          {center}
         </text>
         <text x="70" y="89" textAnchor="middle" fontSize="10" fill={SLATE}>
-          unidades
+          {centerLabel}
         </text>
       </svg>
-      <ul className="flex w-full min-w-0 flex-1 flex-col gap-2">
+      <ul className="flex min-w-0 flex-1 flex-col gap-2.5">
         {top.map((p, i) => (
-          <li key={p.label} className="flex items-center gap-2 text-sm">
-            <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: NEUTRALS[i] }} />
-            <span className="min-w-0 flex-1 truncate">{p.label}</span>
-            <span className="font-semibold tabular-nums">{p.units}</span>
-            <span className="w-10 text-right text-xs text-pos-slate tabular-nums">{Math.round((p.units / total) * 100)}%</span>
+          <li key={p.label} className="flex items-start gap-2 text-[13px] leading-tight">
+            <span className="mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: CATEGORY_COLORS[i] }} />
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold whitespace-nowrap tabular-nums">{format(p.value)}</span>
+              <span className="flex gap-1 text-pos-slate">
+                <span className="truncate" title={p.label}>
+                  {p.label}
+                </span>
+                <span className="shrink-0 whitespace-nowrap">· {Math.round((p.value / total) * 100)}%</span>
+              </span>
+            </span>
           </li>
         ))}
       </ul>
     </div>
+  );
+}
+
+/** PRODUCTOS MÁS VENDIDOS: top 3 + Otros. */
+export function TopProductsDonut({ products }: { products: Report["top_products"] }) {
+  const units = products.reduce((s, p) => s + p.units, 0);
+  return (
+    <Ring
+      label="Productos más vendidos"
+      empty="Sin productos vendidos."
+      items={products.map((p) => ({ label: p.item_name, value: p.units }))}
+      center={String(units)}
+      centerLabel="unidades"
+    />
   );
 }

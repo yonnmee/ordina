@@ -135,9 +135,9 @@ export function ShiftPanel() {
       <div className="border-t border-pos-line p-5">
         <Link
           href="/reporte"
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-pos-ink text-sm font-semibold text-white transition-colors hover:bg-pos-ink-hover"
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-pos-green text-sm font-semibold text-white transition-colors hover:bg-pos-green-hover"
         >
-          Ir a Reporte para cerrar el turno
+          Ir a Reportes para cerrar el turno
           <ArrowRight aria-hidden className="h-4 w-4" />
         </Link>
       </div>
@@ -365,7 +365,7 @@ function ProductDialog({
           <Field label="Precio">{(id) => <MoneyInput id={id} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />}</Field>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} className="accent-pos-ink" />
-            Activo (aparece en Venta)
+            Activo (aparece en Ventas)
           </label>
           {error && <Alert tone="error">{error}</Alert>}
           <div className="flex justify-end gap-2">

@@ -250,18 +250,18 @@ export function VentaView() {
                         type="button"
                         onClick={() => addItem(item)}
                         className={cx(
-                          "relative flex min-h-28 flex-col justify-between rounded-[20px] border bg-pos-card p-4 text-left transition-colors hover:border-pos-slate/50 active:bg-pos-fill",
-                          inCart ? "border-pos-ink ring-1 ring-pos-ink" : "border-pos-line",
+                          "relative flex min-h-28 flex-col justify-between rounded-card border bg-pos-card p-4 text-left transition-colors hover:border-pos-slate/50 active:bg-pos-green-soft",
+                          inCart ? "border-pos-green ring-1 ring-pos-green" : "border-pos-line",
                         )}
                       >
                         <span>
                           <span className="block text-sm leading-snug font-semibold text-pos-ink">{item.name}</span>
                         </span>
-                        <span className="mt-3 text-lg font-bold tracking-tight text-pos-ink">
+                        <span className="mt-3 text-lg font-bold text-pos-ink">
                           <Amount value={formatRD(item.price_cents)} />
                         </span>
                         {inCart > 0 && (
-                          <span className="absolute -top-2 -right-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-pos-ink px-1.5 text-xs font-semibold text-white tabular-nums">
+                          <span className="absolute -top-2 -right-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-pos-green px-1.5 text-xs font-semibold text-white tabular-nums">
                             {inCart}
                           </span>
                         )}
@@ -275,7 +275,7 @@ export function VentaView() {
         </Card>
 
         {/* Detalle de venta */}
-        <Card className="flex flex-col self-start lg:sticky lg:top-4">
+        <Card className="flex flex-col self-start lg:sticky lg:top-[72px]">
           <CardTitle
             action={
               lines.length > 0 && (
@@ -302,7 +302,7 @@ export function VentaView() {
               )}
             </Field>
 
-            <div className="flex flex-col divide-y divide-pos-line rounded-2xl border border-pos-line">
+            <div className="flex flex-col divide-y divide-pos-line rounded-2xl border border-pos-edge">
               {lines.length === 0 ? (
                 <p className="px-3 py-6 text-center text-sm text-pos-slate">Toca un producto para agregarlo.</p>
               ) : (
@@ -431,7 +431,7 @@ export function VentaView() {
               )}
               <div className="flex items-baseline justify-between">
                 <span className="text-sm text-pos-slate">Total</span>
-                <span className="text-[32px] leading-tight font-bold tracking-tight">
+                <span className="text-[28px] leading-tight font-bold">
                   <Amount value={formatRD(total)} />
                 </span>
               </div>
@@ -455,7 +455,7 @@ export function VentaView() {
           <Empty>{shift ? "Todavía no hay ventas en este turno." : "Sin turno abierto."}</Empty>
         ) : (
           <>
-          <ul className="divide-y divide-pos-line pt-2 md:hidden">
+          <ul className="divide-y divide-pos-line pt-2 md:hidden lg:block xl:hidden">
             {sales.map((s) => {
               const voided = s.status === "voided";
               return (
@@ -487,7 +487,7 @@ export function VentaView() {
               );
             })}
           </ul>
-          <div className="hidden overflow-x-auto md:block">
+          <div className="hidden overflow-x-auto md:block lg:hidden xl:block">
             <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="text-left text-xs text-pos-slate">

@@ -9,7 +9,7 @@ export function cx(...classes: (string | false | null | undefined)[]) {
 
 export function Card({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cx("rounded-card border border-pos-line bg-pos-card shadow-card", className)} {...rest}>
+    <div className={cx("rounded-card border border-pos-edge bg-pos-card shadow-card", className)} {...rest}>
       {children}
     </div>
   );
@@ -18,7 +18,7 @@ export function Card({ className, children, ...rest }: React.HTMLAttributes<HTML
 export function CardTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 pt-5 pb-1">
-      <h2 className="text-[17px] font-semibold tracking-tight text-pos-ink">{children}</h2>
+      <h2 className="text-xs font-semibold tracking-[0.08em] text-pos-slate uppercase">{children}</h2>
       {action}
     </div>
   );
@@ -35,12 +35,12 @@ export function Button({ variant = "outline", size = "md", className, ...rest }:
       className={cx(
         "inline-flex items-center justify-center gap-1.5 rounded-xl font-medium whitespace-nowrap transition-colors [&_svg]:h-[1.15em] [&_svg]:w-[1.15em] [&_svg]:shrink-0 disabled:cursor-not-allowed disabled:opacity-50",
         size === "sm" && "h-9 px-3 text-[13px]",
-        size === "md" && "h-11 px-4 text-sm",
-        size === "lg" && "h-13 rounded-2xl px-5 text-base",
-        variant === "primary" && "bg-pos-ink font-semibold text-white hover:bg-pos-ink-hover",
+        size === "md" && "h-11 px-4 text-sm sm:h-10",
+        size === "lg" && "h-12 px-5 text-base",
+        variant === "primary" && "bg-pos-green font-semibold text-white hover:bg-pos-green-hover",
         variant === "soft" && "bg-pos-fill text-pos-ink hover:bg-pos-line",
         variant === "danger" && "bg-pos-rose font-semibold text-white hover:bg-pos-rose-ink",
-        variant === "outline" && "border border-pos-line bg-pos-card text-pos-ink hover:border-pos-slate/50",
+        variant === "outline" && "border border-pos-edge bg-pos-card text-pos-ink hover:border-pos-muted",
         variant === "ghost" && "text-pos-slate hover:bg-pos-fill hover:text-pos-ink",
         className,
       )}
@@ -64,7 +64,7 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
 
 // 16 px en móvil: con letra más pequeña, el iPhone acerca la página al escribir.
 export const inputClass =
-  "h-11 w-full rounded-xl border border-pos-line bg-pos-card px-3.5 text-base text-pos-ink placeholder:text-pos-slate/80 focus:border-pos-ink focus:outline-none focus:ring-3 focus:ring-pos-ink/10 disabled:bg-pos-fill sm:text-sm";
+  "h-11 w-full rounded-xl border border-pos-edge bg-pos-card px-3.5 text-base text-pos-ink placeholder:text-pos-muted focus:border-pos-green focus:outline-none focus:ring-3 focus:ring-pos-green/15 disabled:bg-pos-soft sm:h-10 sm:text-sm";
 
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(inputClass, props.className)} />;
@@ -166,7 +166,7 @@ export function QtyInput({
         }}
         className={cx(
           size === "sm" ? "h-9 w-12" : "h-10 w-14",
-          "rounded-lg border border-transparent bg-transparent text-center text-base font-semibold text-pos-ink tabular-nums focus:border-pos-ink focus:ring-2 focus:ring-pos-ink/10 focus:outline-none",
+          "rounded-lg border border-transparent bg-transparent text-center text-base font-semibold text-pos-ink tabular-nums focus:border-pos-green focus:ring-2 focus:ring-pos-green/15 focus:outline-none",
         )}
       />
       <button
@@ -174,7 +174,7 @@ export function QtyInput({
         aria-label={`Sumar uno: ${label}`}
         disabled={value >= max}
         onClick={() => onChange(clamp(value + 1))}
-        className={cx(box, "flex shrink-0 items-center justify-center rounded-full bg-pos-ink text-white transition-colors hover:bg-pos-ink-hover disabled:opacity-40")}
+        className={cx(box, "flex shrink-0 items-center justify-center rounded-full bg-pos-green text-white transition-colors hover:bg-pos-green-hover disabled:opacity-40")}
       >
         <Plus aria-hidden className="h-4 w-4" />
       </button>
@@ -197,7 +197,7 @@ export function Segmented<T extends string>({
   size?: "sm" | "md";
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex rounded-xl bg-pos-fill p-1">
+    <div role="radiogroup" aria-label={label} className="flex rounded-xl bg-pos-fill p-0.5">
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -208,8 +208,8 @@ export function Segmented<T extends string>({
             aria-checked={active}
             onClick={() => onChange(o.value)}
             className={cx(
-              "flex-1 rounded-[9px] px-1.5 font-medium whitespace-nowrap transition-colors sm:px-3",
-              size === "md" ? "h-9 text-[13px] sm:text-sm" : "h-8 text-xs",
+              "flex-1 rounded-[5px] px-1.5 font-medium whitespace-nowrap transition-colors sm:px-3",
+              size === "md" ? "h-10 text-[13px] sm:h-9 sm:text-sm" : "h-8 text-xs",
               active ? "bg-pos-card font-semibold text-pos-ink shadow-[0_1px_3px_rgb(17_24_39/0.12)]" : "text-pos-ink/70 hover:text-pos-ink",
             )}
           >
@@ -239,24 +239,24 @@ export function Amount({ value, className }: { value: string; className?: string
   );
 }
 
-/** green = ingresos, rose = gastos, amber = dinero que queda; lo demás, neutral. */
-export type KpiTone = "neutral" | "green" | "rose" | "amber";
-const KPI_TONE: Record<KpiTone, { icon: string; value: string }> = {
-  neutral: { icon: "bg-pos-fill text-pos-ink", value: "text-pos-ink" },
-  green: { icon: "bg-pos-green-soft text-pos-green", value: "text-pos-green" },
-  rose: { icon: "bg-pos-rose-soft text-pos-rose", value: "text-pos-rose" },
-  amber: { icon: "bg-pos-amber-soft text-pos-amber-ink", value: "text-pos-ink" },
+/** green = ingresos, blue = gastos, amber = necesita atención; lo demás, neutral. */
+export type KpiTone = "neutral" | "green" | "blue" | "amber";
+const KPI_TONE: Record<KpiTone, string> = {
+  neutral: "bg-pos-fill text-pos-ink",
+  green: "bg-pos-green-soft text-pos-green-ink",
+  blue: "bg-pos-blue-soft text-pos-blue-link",
+  amber: "bg-pos-amber-soft text-pos-amber-ink",
 };
 
 export function Kpi({ label, value, sub, tone = "neutral", icon: Icon }: { label: string; value: string; sub?: string; tone?: KpiTone; icon: LucideIcon }) {
   return (
     <Card className="print-card grid min-w-0 grid-cols-[auto_minmax(0,1fr)] content-start items-center gap-x-3.5 p-4 sm:gap-x-2.5 sm:p-5">
       {/* En móvil el icono va al lado del monto, para que la tarjeta sea más baja. */}
-      <span aria-hidden className={cx("row-span-3 flex h-11 w-11 items-center justify-center rounded-full sm:row-span-1 sm:h-9 sm:w-9", KPI_TONE[tone].icon)}>
+      <span aria-hidden className={cx("row-span-3 flex h-11 w-11 items-center justify-center rounded-full sm:row-span-1 sm:h-9 sm:w-9", KPI_TONE[tone])}>
         <Icon className="h-5 w-5 sm:h-[18px] sm:w-[18px]" strokeWidth={1.9} />
       </span>
       <p className="text-sm font-medium text-pos-slate">{label}</p>
-      <p className={cx("col-start-2 text-[26px] leading-tight sm:col-span-2 sm:col-start-1 sm:mt-3 sm:text-[28px] font-bold tracking-tight", KPI_TONE[tone].value)}>
+      <p className="col-start-2 text-[26px] leading-tight font-bold text-pos-ink sm:col-span-2 sm:col-start-1 sm:mt-3">
         <Amount value={value} />
       </p>
       {sub && <p className="col-start-2 text-[13px] text-pos-slate sm:col-span-2 sm:col-start-1 sm:mt-1">{sub}</p>}
@@ -269,7 +269,7 @@ export function Badge({ children, muted }: { children: ReactNode; muted?: boolea
     <span
       className={cx(
         "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium",
-        muted ? "border border-pos-line text-pos-slate line-through decoration-pos-slate/60" : "bg-pos-fill text-pos-ink/75",
+        muted ? "border border-pos-edge text-pos-slate line-through decoration-pos-slate/60" : "bg-pos-fill text-pos-slate",
       )}
     >
       {children}
@@ -283,7 +283,7 @@ export function Alert({ children, tone = "info" }: { children: ReactNode; tone?:
       role={tone === "error" ? "alert" : "status"}
       className={cx(
         "flex items-start gap-2 rounded-2xl px-4 py-3 text-sm",
-        tone === "error" ? "bg-pos-rose-soft font-medium text-pos-rose-ink" : "border border-pos-line bg-pos-card text-pos-slate",
+        tone === "error" ? "bg-pos-rose-soft font-medium text-pos-rose-ink" : "border border-pos-edge bg-pos-card text-pos-slate",
       )}
     >
       {tone === "error" && <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />}
@@ -329,7 +329,7 @@ export function Modal({
       }}
       className={cx(
         // En móvil sube desde abajo, como una hoja de iPhone; en pantallas grandes va al centro.
-        "m-auto mb-0 max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-[24px] bg-pos-card p-0 text-pos-ink shadow-float backdrop:bg-pos-ink/40 sm:mb-auto sm:rounded-[24px]",
+        "m-auto mb-0 max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-[12px] bg-pos-card p-0 text-pos-ink shadow-float backdrop:bg-pos-ink/40 sm:mb-auto sm:rounded-card",
         size === "lg" ? "sm:w-[min(94vw,720px)]" : "sm:w-[min(92vw,440px)]",
       )}
     >

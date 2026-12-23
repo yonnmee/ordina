@@ -2,6 +2,8 @@
 
 import { ArrowDown, ArrowUp, ClipboardCheck, Package, PackageX, Plus, RefreshCw, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNewParam } from "./new-menu";
+import { isLow } from "@/lib/business";
 import { api } from "@/lib/client";
 import { MOVEMENT_LABEL, unitLabel } from "@/lib/labels";
 import { formatRD, parseRdToCents } from "@/lib/money";
@@ -28,10 +30,6 @@ const UNITS = [
   { value: "g", label: "Gramos (g)" },
 ];
 
-function isLow(item: InventoryItem) {
-  return item.status === "active" && item.min_stock_qty > 0 && item.stock_qty <= item.min_stock_qty;
-}
-
 function qtyWithUnit(value: number, unit: string) {
   return `${formatQty(value)} ${unitLabel(unit)}`;
 }
@@ -42,7 +40,7 @@ function StockBar({ item }: { item: InventoryItem }) {
   const pct = Math.max(0, Math.min(100, (item.stock_qty / (item.min_stock_qty * 2)) * 100));
   return (
     <div className="mt-1.5 h-1 w-24 overflow-hidden rounded-full bg-pos-line" aria-hidden>
-      <div className={cx("h-full rounded-full", isLow(item) ? "bg-pos-amber-ink" : "bg-pos-ink")} style={{ width: `${pct}%` }} />
+      <div className={cx("h-full rounded-full", isLow(item) ? "bg-pos-orange" : "bg-pos-green")} style={{ width: `${pct}%` }} />
     </div>
   );
 }
@@ -57,6 +55,7 @@ export function InventarioView() {
   const [filter, setFilter] = useState<Filter>("all");
   const [moving, setMoving] = useState<{ item: InventoryItem; kind: Kind } | null>(null);
   const [creating, setCreating] = useState(false);
+  useNewParam(() => setCreating(true));
 
   const load = useCallback(async () => {
     try {
@@ -115,7 +114,7 @@ export function InventarioView() {
       </div>
 
       {low.length > 0 && (
-        <div role="status" className="flex items-start gap-3 rounded-[20px] bg-pos-amber-soft px-4 py-3.5 text-sm">
+        <div role="status" className="flex items-start gap-3 rounded-card bg-pos-amber-soft px-4 py-3.5 text-sm">
           <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-pos-amber-ink" />
           <p className="text-pos-amber-ink">
             <span className="font-semibold">Stock bajo:</span>{" "}
@@ -163,14 +162,14 @@ export function InventarioView() {
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="font-semibold text-pos-ink">{i.name}</p>
-                          {inactive && <span className="rounded-full border border-pos-line px-2 py-0.5 text-[11px]">Inactivo</span>}
+                          {inactive && <span className="rounded-full border border-pos-edge px-2 py-0.5 text-[11px]">Inactivo</span>}
                         </div>
                         <p className="mt-0.5 text-xs text-pos-slate tabular-nums">
                           Mínimo {i.min_stock_qty > 0 ? qtyWithUnit(i.min_stock_qty, i.unit) : "—"}
                         </p>
                         <StockBar item={i} />
                       </div>
-                      <p className="shrink-0 text-right text-lg font-bold tracking-tight whitespace-nowrap text-pos-ink tabular-nums">{qtyWithUnit(i.stock_qty, i.unit)}</p>
+                      <p className="shrink-0 text-right text-lg font-bold whitespace-nowrap text-pos-ink tabular-nums">{qtyWithUnit(i.stock_qty, i.unit)}</p>
                     </div>
                     {!inactive && (
                       <div className="grid grid-cols-3 gap-1.5">
@@ -208,7 +207,7 @@ export function InventarioView() {
                         <td className="max-w-[240px] px-5 py-3">
                           <div className="flex items-center gap-2">
                             <p className="truncate font-semibold text-pos-ink">{i.name}</p>
-                            {inactive && <span className="shrink-0 rounded-full border border-pos-line px-2 py-0.5 text-[11px]">Inactivo</span>}
+                            {inactive && <span className="shrink-0 rounded-full border border-pos-edge px-2 py-0.5 text-[11px]">Inactivo</span>}
                           </div>
                           <StockBar item={i} />
                         </td>

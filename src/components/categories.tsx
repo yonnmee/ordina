@@ -164,7 +164,7 @@ export function CategoryManager({ kind, onChanged, version = 0 }: { kind: Catego
       )}
       <p className="border-t border-pos-line px-5 py-3 text-xs text-pos-slate">
         {kind === "product"
-          ? "Al desactivar una categoría, sus productos dejan de salir en Venta."
+          ? "Al desactivar una categoría, sus productos dejan de salir en Ventas."
           : "Al desactivar una categoría, ya no se puede elegir en Gastos. Los gastos guardados no cambian."}
       </p>
       <CategoryDialog

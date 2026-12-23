@@ -138,7 +138,7 @@ export function ReporteView() {
           <a
             href={`/api/reports/csv${qs ? `?${qs}` : ""}`}
             className={cx(
-              "inline-flex h-11 items-center gap-1.5 rounded-xl border border-pos-line bg-pos-card px-4 text-sm font-medium transition-colors hover:border-pos-slate/50",
+              "inline-flex h-11 items-center gap-1.5 rounded-xl border border-pos-edge bg-pos-card px-4 text-sm font-medium transition-colors hover:border-pos-slate/50",
               !report && "pointer-events-none opacity-50",
             )}
           >
@@ -160,7 +160,7 @@ export function ReporteView() {
       {report && t && f && (
         <>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-lg font-semibold tracking-tight">
+            <h2 className="text-lg font-semibold">
               <span className="print-only text-sm font-normal text-pos-slate">ORDINA · Sandra Empanadas</span>
               {report.kind === "shift"
                 ? `Cierre del ${formatBusinessDate(report.shift.business_date)}`
@@ -185,18 +185,17 @@ export function ReporteView() {
           </div>
 
           <div className={cx("grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4", loading && "opacity-60")}>
-            <Card className="print-card p-6 sm:col-span-2 xl:col-span-4">
+            <Card className="print-card p-5 sm:col-span-2 xl:col-span-4">
               <p className="text-sm font-medium text-pos-slate">{report.kind === "shift" ? "Balance neto del día" : "Balance neto del rango"}</p>
-              <p className="mt-1 text-[clamp(2.1rem,10vw,3.25rem)] leading-tight font-bold tracking-tight">
+              <p className="mt-1 text-[28px] leading-tight font-bold">
                 <Amount value={formatRD(t.net_balance_cents)} />
               </p>
               <p className="mt-1 text-[13px] text-pos-slate">Ventas pagadas menos gastos{report.channel ? " · todos los canales" : ""}</p>
             </Card>
             <Kpi tone="green" icon={TrendingUp} label="Ventas totales" value={formatRD(f.total_cents)} sub={`${f.count} ${f.count === 1 ? "venta pagada" : "ventas pagadas"}`} />
-            <Kpi tone="rose" icon={TrendingDown} label="Gastos totales" value={formatRD(t.expenses_total_cents)} sub={`Caja ${formatRD(t.expenses_cash_cents)}`} />
+            <Kpi tone="blue" icon={TrendingDown} label="Gastos totales" value={formatRD(t.expenses_total_cents)} sub={`Caja ${formatRD(t.expenses_cash_cents)}`} />
             {report.kind === "shift" ? (
               <Kpi
-                tone="amber"
                 icon={Wallet}
                 label="Efectivo esperado en caja"
                 value={formatRD(report.totals.expected_cash_cents)}
@@ -375,11 +374,11 @@ function CloseShiftForm({ report, onClosed }: { report: ShiftReport; onClosed: (
         <div className="grid grid-cols-2 gap-3 rounded-2xl bg-pos-soft p-4 text-sm">
           <div>
             <p className="text-xs text-pos-slate">Esperado en caja</p>
-            <p className="mt-0.5 text-lg font-bold tracking-tight tabular-nums">{formatRD(expected)}</p>
+            <p className="mt-0.5 text-lg font-bold tabular-nums">{formatRD(expected)}</p>
           </div>
           <div>
             <p className="text-xs text-pos-slate">Diferencia</p>
-            <p className="mt-0.5 text-lg font-bold tracking-tight tabular-nums" aria-live="polite">
+            <p className="mt-0.5 text-lg font-bold tabular-nums" aria-live="polite">
               {countedCents === null ? "—" : describeDifference(countedCents - expected)}
             </p>
           </div>

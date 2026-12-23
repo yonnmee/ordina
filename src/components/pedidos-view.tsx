@@ -3,6 +3,7 @@
 import { Check, Clock, HandCoins, Plus, RefreshCw, Truck } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNewParam } from "./new-menu";
 import { api } from "@/lib/client";
 import {
   appOrderReference,
@@ -165,6 +166,7 @@ export function PedidosView() {
   const [rowError, setRowError] = useState<string | null>(null);
 
   const [creating, setCreating] = useState(false);
+  useNewParam(() => setCreating(true));
   const [paying, setPaying] = useState<Order | null>(null);
   const [cancelling, setCancelling] = useState<Order | null>(null);
   const [detail, setDetail] = useState<Order | null>(null);
@@ -351,11 +353,11 @@ export function PedidosView() {
               onClick={() => setStatus(f.value)}
               className={cx(
                 "inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors",
-                on ? "border-pos-ink bg-pos-ink text-white" : "border-pos-line bg-pos-card text-pos-ink hover:border-pos-slate/50",
+                on ? "border-pos-green bg-pos-green font-semibold text-white" : "border-pos-line bg-pos-card text-pos-ink hover:border-pos-slate/50",
               )}
             >
               {f.label}
-              <span className={cx("text-[13px] tabular-nums", on ? "text-white/75" : "text-pos-slate")}>
+              <span className={cx("text-[13px] tabular-nums", on ? "text-white" : "text-pos-slate")}>
                 {counts.get(f.value) ?? 0}
               </span>
             </button>
@@ -366,7 +368,7 @@ export function PedidosView() {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Kpi icon={Clock} label="Pedidos pendientes" value={String(pending.length)} sub="Por entregar" />
         <Kpi icon={Truck} label="Entregados sin cobrar" value={String(deliveredUnpaid.length)} />
-        <Kpi icon={HandCoins} label="Por cobrar" value={formatRD(unpaidCents)} sub="Pedidos sin pagar, menos abonos" />
+        <Kpi tone="amber" icon={HandCoins} label="Por cobrar" value={formatRD(unpaidCents)} sub="Pedidos sin pagar, menos abonos" />
       </div>
 
       <Card className="min-w-0">
@@ -418,7 +420,7 @@ export function PedidosView() {
                       <p className="mt-0.5 text-[13px] text-pos-slate">{[label, CHANNEL_LABEL[o.channel], o.taken_by].filter(Boolean).join(" · ")}</p>
                     </div>
                     <div className="shrink-0 text-right">
-                      <p className={cx("text-lg font-bold tracking-tight", cancelled ? "line-through" : "text-pos-ink")}>
+                      <p className={cx("text-lg font-bold", cancelled ? "line-through" : "text-pos-ink")}>
                         <Amount value={formatRD(o.total_cents)} />
                       </p>
                       {o.deposit_cents > 0 && <p className="text-xs text-pos-slate">Abono {formatRD(o.deposit_cents)}</p>}
@@ -776,7 +778,7 @@ function NewOrderDialog({
             </p>
           </div>
           <Input aria-label="Buscar productos" placeholder="Buscar productos" value={search} onChange={(e) => setSearch(e.target.value)} />
-          <div className="max-h-60 overflow-y-auto rounded-xl border border-pos-line">
+          <div className="max-h-60 overflow-y-auto rounded-xl border border-pos-edge">
             {catalogError ? (
               <div className="p-3">
                 <Alert tone="error">{catalogError}</Alert>
@@ -817,7 +819,7 @@ function NewOrderDialog({
 
         <div className="flex items-center justify-between rounded-2xl bg-pos-soft px-4 py-3">
           <span className="text-sm font-medium text-pos-slate">Total</span>
-          <span className="text-2xl font-bold tracking-tight">
+          <span className="text-2xl font-bold">
             <Amount value={formatRD(total)} />
           </span>
         </div>
@@ -890,7 +892,7 @@ function PayDialog({
       <form className="flex flex-col gap-4" onSubmit={submit}>
         <div className="flex items-center justify-between rounded-2xl bg-pos-soft px-4 py-3">
           <span className="text-sm font-medium text-pos-slate">Total del pedido</span>
-          <span className="text-2xl font-bold tracking-tight">
+          <span className="text-2xl font-bold">
             <Amount value={formatRD(order.total_cents)} />
           </span>
         </div>
@@ -910,7 +912,7 @@ function PayDialog({
         </Field>
         {method === "transferencia" && <BankPicker banks={banks} value={bank} onChange={setBank} error={banksError} />}
         <p className="text-xs text-pos-slate">
-          Se registra una venta pagada en el turno abierto y aparece en Reporte y en el cierre de caja.
+          Se registra una venta pagada en el turno abierto y aparece en Reportes y en el cierre de caja.
           {method === "tarjeta" ? " Tarjeta no entra a la caja de efectivo: se cuenta con las transferencias." : ""}
         </p>
         {!hasShift && (

@@ -120,7 +120,7 @@ export function GastosView() {
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
-            <Kpi tone="rose" icon={Receipt} label="Total gastos del turno" value={formatRD(kpiTotal)} sub={`${active.length} ${active.length === 1 ? "gasto activo" : "gastos activos"}`} />
+            <Kpi tone="blue" icon={Receipt} label="Total gastos del turno" value={formatRD(kpiTotal)} sub={`${active.length} ${active.length === 1 ? "gasto activo" : "gastos activos"}`} />
             <Kpi icon={Wallet} label="Desde caja" value={formatRD(kpiCash)} />
             <Kpi icon={ArrowLeftRight} label="Por transferencia" value={formatRD(kpiTransfer)} />
           </div>
@@ -144,7 +144,7 @@ export function GastosView() {
                         {voided && <p className="text-[13px] break-words">Motivo: {e.void_reason}</p>}
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1">
-                        <p className={cx("font-semibold whitespace-nowrap tabular-nums", voided ? "line-through" : "text-pos-rose")}>{formatRD(e.amount_cents)}</p>
+                        <p className={cx("font-semibold whitespace-nowrap tabular-nums", voided ? "line-through" : "text-pos-ink")}>{formatRD(e.amount_cents)}</p>
                         {voided ? (
                           <Badge muted>Anulado</Badge>
                         ) : (
@@ -179,7 +179,7 @@ export function GastosView() {
                         </td>
                         <td className="px-3 py-3">{e.category_name}</td>
                         <td className="px-3 py-3">{PAYMENT_SOURCE_LABEL[e.payment_source]}</td>
-                        <td className={cx("px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums", e.status === "voided" ? "line-through" : "text-pos-rose")}>
+                        <td className={cx("px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums", e.status === "voided" ? "line-through" : "text-pos-ink")}>
                           {formatRD(e.amount_cents)}
                         </td>
                         <td className="px-5 py-3 text-right">
@@ -201,7 +201,7 @@ export function GastosView() {
           </Card>
         </div>
 
-        <Card className="self-start lg:sticky lg:top-4">
+        <Card className="self-start lg:sticky lg:top-[72px]">
           <CardTitle>Registrar gasto</CardTitle>
           <form className="flex flex-col gap-4 p-5" onSubmit={save}>
             <Field label="Descripción">
@@ -253,7 +253,7 @@ export function GastosView() {
             {qty > 1 && (
               <div className="flex items-center justify-between rounded-2xl bg-pos-soft px-4 py-3">
                 <span className="text-sm text-pos-slate">Total del gasto</span>
-                <span className="text-xl font-bold tracking-tight">
+                <span className="text-xl font-bold">
                   <Amount value={totalCents !== null ? formatRD(totalCents) : "—"} />
                 </span>
               </div>

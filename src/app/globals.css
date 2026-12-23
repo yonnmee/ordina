@@ -1,54 +1,81 @@
 @import "tailwindcss";
 
-/* Paleta Ordina: lienzo gris claro, tarjetas blancas y azul marino.
-   El color se reserva para el dinero: verde = ingresos, rojo = gastos, amarillo = lo que queda en caja.
+/* Paleta Ordina: lienzo gris frío, tarjetas blancas, menú carbón y verde para actuar.
+   Verde = ingresos y acciones; azul = gastos; naranja y rojo = alertas.
    Los tonos -soft son fondos y los -ink, texto sobre ellos. */
 :root {
-  --pos-ink: #111827; /* texto principal y botones */
-  --pos-ink-hover: #1F2937;
-  --pos-slate: #6B7280; /* texto secundario */
-  --pos-bg: #F7F8FA; /* lienzo */
-  --pos-card: #FFFFFF; /* tarjetas, menú e inputs */
-  --pos-soft: #F7F8FA; /* filas internas y resúmenes */
-  --pos-fill: #F3F4F6; /* controles segmentados y botones secundarios */
-  --pos-line: #E5E7EB; /* bordes y divisores */
-  --pos-green: #17A34A;
-  --pos-green-soft: #E9F7EE;
-  --pos-green-ink: #166534;
-  --pos-rose: #DB2625;
+  --pos-ink: #393A3D; /* texto principal y cifras */
+  --pos-ink-hover: #262729;
+  --pos-slate: #6B6C72; /* texto secundario */
+  --pos-muted: #8D9096; /* deshabilitado y metadatos */
+  --pos-bg: #F4F5F8; /* lienzo */
+  --pos-card: #FFFFFF;
+  --pos-soft: #F4F5F8; /* filas internas y resúmenes */
+  --pos-fill: #ECEEF1; /* controles segmentados y botones secundarios */
+  --pos-edge: #D4D7DC; /* borde de tarjetas y campos */
+  --pos-line: #E8EAEF; /* divisores y líneas de tablas */
+  --pos-green: #2CA01C;
+  --pos-green-hover: #228B15;
+  --pos-green-light: #53B700;
+  --pos-green-soft: #E4F5E2;
+  --pos-green-ink: #1B6E10;
+  --pos-blue: #0097E6; /* gastos */
+  --pos-blue-link: #0077C5; /* enlaces */
+  --pos-blue-soft: #E3F3FC;
+  --pos-rose: #E03E3E;
   --pos-rose-soft: #FDECEC;
-  --pos-rose-ink: #991B1B;
-  --pos-amber-soft: #FEF3C7;
-  --pos-amber-ink: #92400E;
-  /* Gráficos sin significado de ingreso o gasto: del más fuerte al más suave. */
-  --pos-chart-1: #111827;
-  --pos-chart-2: #6B7280;
-  --pos-chart-3: #A3AAB6;
-  --pos-chart-4: #D1D5DB;
+  --pos-rose-ink: #A82424;
+  --pos-orange: #FF6A00; /* vencido */
+  --pos-amber-soft: #FFF0E5;
+  --pos-amber-ink: #A34400;
+  --pos-side: #393A3D; /* menú lateral */
+  --pos-side-active: #262729;
+  --pos-side-text: #ECEEF1;
+  /* Categorías en gráficos, siempre en este orden. */
+  --pos-chart-1: #00A6A6;
+  --pos-chart-2: #0077C5;
+  --pos-chart-3: #53B700;
+  --pos-chart-4: #8D9096;
+  --pos-chart-out: #93D500; /* salidas en Flujo de caja */
 }
 
 @theme inline {
   --color-pos-ink: var(--pos-ink);
   --color-pos-ink-hover: var(--pos-ink-hover);
   --color-pos-slate: var(--pos-slate);
+  --color-pos-muted: var(--pos-muted);
   --color-pos-bg: var(--pos-bg);
   --color-pos-card: var(--pos-card);
   --color-pos-soft: var(--pos-soft);
   --color-pos-fill: var(--pos-fill);
+  --color-pos-edge: var(--pos-edge);
   --color-pos-line: var(--pos-line);
   --color-pos-green: var(--pos-green);
+  --color-pos-green-hover: var(--pos-green-hover);
+  --color-pos-green-light: var(--pos-green-light);
   --color-pos-green-soft: var(--pos-green-soft);
   --color-pos-green-ink: var(--pos-green-ink);
+  --color-pos-blue: var(--pos-blue);
+  --color-pos-blue-link: var(--pos-blue-link);
+  --color-pos-blue-soft: var(--pos-blue-soft);
   --color-pos-rose: var(--pos-rose);
   --color-pos-rose-soft: var(--pos-rose-soft);
   --color-pos-rose-ink: var(--pos-rose-ink);
+  --color-pos-orange: var(--pos-orange);
   --color-pos-amber-soft: var(--pos-amber-soft);
   --color-pos-amber-ink: var(--pos-amber-ink);
-  --radius-card: 22px;
-  --shadow-card: 0 1px 2px rgb(17 24 39 / 0.03), 0 6px 20px rgb(17 24 39 / 0.04);
-  --shadow-float: 0 4px 12px rgb(17 24 39 / 0.06), 0 16px 40px rgb(17 24 39 / 0.12);
-  /* SF Pro en iPhone y Mac; Inter en los demás equipos. */
-  --font-sans: -apple-system, BlinkMacSystemFont, var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --color-pos-side: var(--pos-side);
+  --color-pos-side-active: var(--pos-side-active);
+  --color-pos-side-text: var(--pos-side-text);
+  /* Esquinas de 6 px en toda la app: tarjetas, campos y botones usan estos tamaños. */
+  --radius-card: 6px;
+  --radius-2xl: 6px;
+  --radius-xl: 6px;
+  --radius-lg: 4px;
+  --shadow-card: 0 1px 3px rgb(0 0 0 / 0.06);
+  --shadow-float: 0 2px 6px rgb(0 0 0 / 0.08), 0 10px 28px rgb(0 0 0 / 0.16);
+  /* Inter: sus cifras tabulares alinean los montos en columnas. */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
 html,
@@ -66,7 +93,6 @@ body {
 @layer base {
   .tabular-nums {
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.01em;
   }
 }
 
@@ -76,7 +102,7 @@ body {
     appearance: none;
     padding-right: 2.25rem !important; /* gana al px de inputClass */
     text-overflow: ellipsis;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236B6C72' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 0.75rem center;
     background-size: 1.1rem;
@@ -85,7 +111,7 @@ body {
 
 /* Foco visible y consistente */
 :focus-visible {
-  outline: 2px solid var(--pos-ink);
+  outline: 2px solid var(--pos-blue-link);
   outline-offset: 2px;
 }
 

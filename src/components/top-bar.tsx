@@ -1,55 +1,110 @@
 "use client";
 
-import { Settings } from "lucide-react";
+import { Search, Settings } from "lucide-react";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
 import { formatBusinessDate } from "@/lib/time";
+import { BUSINESS_TABS } from "./business-tabs";
+import { LogoutButton } from "./logout-button";
 import { useSectionTitle } from "./nav";
+import { Notifications } from "./notifications";
+import { Popover } from "./popover";
 import { useShift } from "./shift-context";
 import { cx } from "./ui";
 
+const BUSINESS = "Sandra Empanadas";
+
+/** Móvil: título de la sección. Computadora: negocio, buscador, avisos y usuario. */
 export function TopBar() {
   const title = useSectionTitle();
-  const { shift, loading, error } = useShift();
-
+  const pathname = usePathname();
+  // En móvil, los totales y las pestañas de estas vistas siguen dentro del mismo encabezado blanco.
+  const continues = BUSINESS_TABS.some((t) => t.href === pathname);
   return (
-    <header className="no-print flex min-w-0 items-center gap-2.5">
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-xs font-medium text-pos-slate sm:text-sm">Sandra Empanadas</p>
-        <h1 className="truncate text-[26px] leading-tight font-bold tracking-tight text-pos-ink sm:text-3xl">{title}</h1>
+    <header className={cx("no-print sticky top-0 z-30 border-[#E3E5E8] bg-pos-card pt-[env(safe-area-inset-top)] lg:border-b", !continues && "border-b")}>
+      <div className="flex h-14 items-center gap-1.5 px-4 sm:px-6">
+        <h1 className="min-w-0 flex-1 truncate text-[22px] font-bold text-pos-ink lg:hidden">{title}</h1>
+        <p className="hidden min-w-0 truncate text-[15px] font-semibold text-pos-ink lg:block">{BUSINESS}</p>
+        <QuickSearch />
+        <ShiftChip />
+        <Notifications />
+        <UserMenu />
       </div>
-
-      <Link
-        href="/ajustes"
-        title={error ?? "Turno activo"}
-        className="flex h-10 min-w-0 shrink-0 items-center gap-2 rounded-full border border-pos-line bg-pos-card px-3.5 text-xs font-semibold whitespace-nowrap text-pos-ink shadow-card transition-colors hover:border-pos-slate/50 sm:text-sm"
-      >
-        <span aria-hidden className={cx("h-2 w-2 rounded-full", shift && !error ? "bg-pos-green" : "bg-pos-slate/50")} />
-        {loading ? (
-          "Cargando…"
-        ) : error ? (
-          "Sin conexión"
-        ) : shift ? (
-          <span>
-            <span className="sm:hidden">Abierto</span>
-            <span className="hidden sm:inline">Turno abierto</span>
-            <span className="hidden font-normal text-pos-slate md:inline">
-              {" "}
-              · {formatBusinessDate(shift.business_date)} · {shift.opened_by}
-            </span>
-          </span>
-        ) : (
-          <span>
-            Sin turno<span className="hidden sm:inline"> abierto</span>
-          </span>
-        )}
-      </Link>
-      <Link
-        href="/ajustes"
-        aria-label="Ajustes"
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-pos-line bg-pos-card text-pos-ink shadow-card transition-colors hover:border-pos-slate/50 lg:hidden"
-      >
-        <Settings aria-hidden className="h-5 w-5" strokeWidth={1.8} />
-      </Link>
     </header>
+  );
+}
+
+function QuickSearch() {
+  const router = useRouter();
+  const [text, setText] = useState("");
+  return (
+    <form
+      role="search"
+      className="relative mx-auto hidden w-full max-w-sm px-4 lg:block"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!text.trim()) return;
+        router.push(`/transacciones?q=${encodeURIComponent(text.trim())}`);
+        setText("");
+      }}
+    >
+      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-7 h-4 w-4 -translate-y-1/2 text-pos-slate" />
+      <input
+        aria-label="Buscar en transacciones"
+        placeholder="Buscar ventas y gastos"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        className="h-9 w-full rounded-full border border-pos-edge bg-pos-soft pr-3 pl-9 text-sm placeholder:text-pos-slate focus:border-pos-green focus:bg-pos-card focus:ring-3 focus:ring-pos-green/15 focus:outline-none"
+      />
+    </form>
+  );
+}
+
+function ShiftChip() {
+  const { shift, loading, error } = useShift();
+  return (
+    <Link
+      href="/ajustes"
+      title={error ?? (shift ? `Turno del ${formatBusinessDate(shift.business_date)}, abrió ${shift.opened_by}` : "Turno")}
+      className={cx("flex h-8 shrink-0 items-center gap-2 rounded-full px-3 text-xs font-semibold whitespace-nowrap", shift && !error ? "bg-pos-green-soft text-pos-green-ink" : "bg-pos-fill text-pos-slate")}
+    >
+      <span aria-hidden className={cx("h-2 w-2 rounded-full", shift && !error ? "bg-pos-green" : "bg-pos-muted")} />
+      {loading ? (
+        "Cargando…"
+      ) : error ? (
+        "Sin conexión"
+      ) : shift ? (
+        <>
+          <span className="sr-only min-[360px]:not-sr-only sm:hidden">Abierto</span>
+          <span className="hidden sm:inline">Turno abierto</span>
+        </>
+      ) : (
+        "Sin turno"
+      )}
+    </Link>
+  );
+}
+
+function UserMenu() {
+  const { shift } = useShift();
+  const initial = (shift?.opened_by ?? BUSINESS).trim().charAt(0).toUpperCase();
+  return (
+    <Popover
+      label="Cuenta"
+      buttonClassName="flex h-9 w-9 items-center justify-center rounded-full bg-pos-blue-link text-sm font-semibold text-white"
+      button={initial}
+      panelClassName="top-full right-0 mt-1.5 w-56"
+    >
+      <div className="border-b border-pos-line px-4 py-3">
+        <p className="text-sm font-semibold">{BUSINESS}</p>
+        <p className="text-xs text-pos-slate">{shift ? `Turno de ${shift.opened_by}` : "Sin turno abierto"}</p>
+      </div>
+      <Link href="/ajustes" className="flex h-11 items-center gap-3 px-4 text-sm font-medium hover:bg-pos-soft">
+        <Settings aria-hidden className="h-[18px] w-[18px] text-pos-slate" strokeWidth={1.8} />
+        Ajustes
+      </Link>
+      <LogoutButton className="flex h-11 w-full items-center gap-3 px-4 text-sm font-medium hover:bg-pos-soft" />
+    </Popover>
   );
 }
