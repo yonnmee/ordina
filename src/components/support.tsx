@@ -1,9 +1,9 @@
 "use client";
 
-import { CircleQuestionMark, X } from "lucide-react";
+import { CircleQuestionMark } from "lucide-react";
 import { useState } from "react";
 import { LogoutButton } from "./logout-button";
-import { Card, CardTitle } from "./ui";
+import { Card, CardTitle, Modal } from "./ui";
 
 const TIPS = [
   ["Abrir turno", "Ajustes → escribe quién abre y el fondo inicial."],
@@ -24,33 +24,29 @@ function Tips() {
   );
 }
 
-/** Computadora: botón de ayuda del menú lateral. */
+/** Botón de ayuda del menú de la cuenta. */
 export function SupportButton({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
-  const Icon = open ? X : CircleQuestionMark;
   return (
     <>
-      <button type="button" aria-expanded={open} aria-controls="soporte" onClick={() => setOpen((v) => !v)} className={className}>
-        <Icon aria-hidden className="h-5 w-5 shrink-0" strokeWidth={1.8} />
+      <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} className={className}>
+        <CircleQuestionMark aria-hidden className="h-[18px] w-[18px] shrink-0 text-pos-slate" strokeWidth={1.8} />
         Soporte
       </button>
-      {open && (
-        <div id="soporte" className="fixed bottom-6 left-56 z-50 w-80 rounded-card border border-pos-edge bg-pos-card p-5 text-pos-ink shadow-float">
-          <p className="mb-3 font-semibold">Ayuda rápida</p>
-          <Tips />
-        </div>
-      )}
+      <Modal open={open} title="Ayuda rápida" onClose={() => setOpen(false)}>
+        <Tips />
+      </Modal>
     </>
   );
 }
 
-/** Móvil y tableta: la ayuda y el cierre de sesión van al final de Ajustes, para no tapar la barra inferior. */
+/** Móvil: la ayuda y el cierre de sesión van al final de Ajustes, para no tapar la barra inferior. */
 export function MobileHelp() {
   return (
-    <div className="flex flex-col gap-4 lg:hidden">
+    <div className="flex flex-col gap-4 md:hidden">
       <Card>
         <CardTitle>Ayuda rápida</CardTitle>
-        <div className="px-5 pt-2 pb-5">
+        <div className="p-5">
           <Tips />
         </div>
       </Card>

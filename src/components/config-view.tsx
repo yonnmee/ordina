@@ -19,7 +19,7 @@ import { Alert, Button, Card, CardTitle, Empty, Field, Input, MoneyInput } from 
 export function ConfigView() {
   const { canManage } = useBusiness();
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-4">
         <ShiftPanel />
         {canManage && <AlertSettings />}
@@ -142,7 +142,7 @@ export function ShiftPanel() {
       <div className="border-t border-pos-line p-5">
         <Link
           href="/reporte"
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-pos-brand text-sm font-semibold text-white transition-colors hover:bg-pos-brand-hover"
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-pos-brand text-sm font-semibold text-white transition-colors hover:bg-pos-brand-hover"
         >
           Ir a Reportes para cerrar el turno
           <ArrowRight aria-hidden className="h-4 w-4" />

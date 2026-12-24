@@ -1,12 +1,10 @@
 "use client";
 
-import { ArrowLeftRight, ChartColumn, ClipboardList, LayoutDashboard, Menu, Package, Receipt, Settings, ShoppingBag, Tag, Waves, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, ChartColumn, ChartLine, ClipboardList, LayoutDashboard, Menu, Package, Receipt, Settings, ShoppingBag, Tag, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LogoutButton } from "./logout-button";
-import { OrdinaLogo } from "./logo";
-import { SupportButton } from "./support";
+import { OrdinaLogo, OrdinaMark } from "./logo";
 import { cx, Modal } from "./ui";
 
 type Section = { href: string; label: string; icon: LucideIcon };
@@ -15,7 +13,7 @@ const DASHBOARD: Section = { href: "/dashboard", label: "Dashboard", icon: Layou
 const TRANSACTIONS: Section = { href: "/transacciones", label: "Transacciones", icon: ArrowLeftRight };
 const EXPENSES: Section = { href: "/gastos", label: "Gastos", icon: Receipt };
 const SALES: Section = { href: "/venta", label: "Ventas", icon: ShoppingBag };
-const CASH_FLOW: Section = { href: "/flujo-de-caja", label: "Flujo de caja", icon: Waves };
+const CASH_FLOW: Section = { href: "/flujo-de-caja", label: "Flujo de caja", icon: ChartLine };
 const REPORTS: Section = { href: "/reporte", label: "Reportes", icon: ChartColumn };
 const ORDERS: Section = { href: "/pedidos", label: "Pedidos", icon: ClipboardList };
 const CATALOG: Section = { href: "/catalogo", label: "Catálogo", icon: Tag };
@@ -37,20 +35,20 @@ export function useSectionTitle(): string {
 }
 
 export function PageTitle() {
-  return <h1 className="no-print hidden text-[22px] leading-tight font-bold text-pos-ink lg:block">{useSectionTitle()}</h1>;
+  return <h1 className="no-print hidden text-[2rem] leading-tight font-bold tracking-tight text-pos-ink md:block">{useSectionTitle()}</h1>;
 }
 
-/** Móvil y tableta: barra inferior fija. */
+/** Móvil: barra inferior fija; el resto de las secciones se abre con "Más". */
 export function MobileTabBar() {
   const pathname = usePathname();
   const [more, setMore] = useState(false);
   useEffect(() => setMore(false), [pathname]);
   const inMore = MORE.some((s) => s !== TRANSACTIONS && isActive(pathname, s.href));
   const item = (active: boolean) =>
-    cx("flex h-15 w-full flex-col items-center justify-center gap-1 text-[11px] transition-colors", active ? "font-semibold text-pos-brand-ink" : "font-medium text-pos-slate");
+    cx("flex h-15 w-full flex-col items-center justify-center gap-1 text-[11px] transition-colors", active ? "font-semibold text-white [&_svg]:text-pos-cyan" : "font-medium text-white/70");
   return (
     <>
-      <nav aria-label="Secciones" className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-pos-edge bg-pos-card pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav aria-label="Secciones" className="no-print navy-panel fixed inset-x-0 bottom-0 z-40 pb-[env(safe-area-inset-bottom)] shadow-float md:hidden">
         <ul className="mx-auto grid max-w-xl grid-cols-5 px-1">
           {TABS.map(({ href, label, icon: Icon }) => {
             // Transacciones es la segunda pestaña de Dashboard en móvil.
@@ -96,36 +94,38 @@ export function MobileTabBar() {
   );
 }
 
-const SIDE_ITEM = "relative flex h-10 shrink-0 items-center gap-3 rounded-lg px-3 text-sm transition-colors";
-const SIDE_IDLE = "font-medium text-pos-slate hover:bg-pos-fill hover:text-pos-ink";
+const SIDE_ITEM = "flex h-12 shrink-0 items-center gap-4 rounded-xl px-3.5 text-base transition-colors max-lg:justify-center max-lg:px-0";
 
-/** Computadora: menú lateral fijo de 220 px. */
+/** Menú lateral fijo: completo en computadora y solo con iconos en tableta. */
 export function Sidebar() {
   const pathname = usePathname();
   const link = ({ href, label, icon: Icon }: Section) => {
     const active = isActive(pathname, href);
     return (
-      <Link key={href} href={href} aria-current={active ? "page" : undefined} className={cx(SIDE_ITEM, active ? "bg-pos-brand-soft font-semibold text-pos-brand-ink" : SIDE_IDLE)}>
-        {active && <span aria-hidden className="absolute inset-y-2 -left-3 w-[3px] rounded-r-full bg-pos-accent" />}
-        <Icon aria-hidden className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8} />
-        {label}
+      <Link
+        key={href}
+        href={href}
+        title={label}
+        aria-current={active ? "page" : undefined}
+        className={cx(SIDE_ITEM, "focus-visible:outline-pos-cyan", active ? "brand-gloss bg-pos-brand font-semibold text-white" : "font-medium text-white/85 hover:bg-white/8 hover:text-white")}
+      >
+        <Icon aria-hidden className="h-5 w-5 shrink-0" strokeWidth={1.9} />
+        <span className="max-lg:sr-only">{label}</span>
       </Link>
     );
   };
   return (
-    <aside className="no-print fixed inset-y-0 left-0 z-40 hidden w-[220px] flex-col border-r border-pos-edge bg-pos-soft lg:flex">
-      <Link href="/dashboard" aria-label="Ordina · ir a Dashboard" className="flex h-16 shrink-0 items-center px-5">
-        <OrdinaLogo className="h-8 w-auto" />
+    <aside className="no-print navy-curves fixed inset-y-0 left-0 z-40 hidden w-rail flex-col md:flex lg:w-sidebar">
+      <Link href="/dashboard" aria-label="Ordina · ir a Dashboard" className="flex h-24 shrink-0 items-center justify-center rounded-xl focus-visible:outline-pos-cyan lg:justify-start lg:px-9">
+        <OrdinaLogo className="hidden h-11 w-auto lg:block" />
+        <OrdinaMark className="h-10 w-10 lg:hidden" />
       </Link>
-      <nav aria-label="Secciones" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pt-2">
+      <nav aria-label="Secciones" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pt-2 pb-6 [scrollbar-width:none] lg:px-5">
         {MAIN.map(link)}
-        <p className="shrink-0 px-3 pt-5 pb-2 text-xs font-semibold text-pos-slate">Operación</p>
+        <hr className="mx-2 mt-4 mb-3 shrink-0 border-white/15" />
+        <p className="shrink-0 px-3.5 pb-1.5 text-sm font-medium text-white/60 max-lg:sr-only">Operación</p>
         {OPERATION.map(link)}
       </nav>
-      <div className="shrink-0 border-t border-pos-edge px-3 py-2">
-        <SupportButton className={cx(SIDE_ITEM, SIDE_IDLE, "w-full")} />
-        <LogoutButton className={cx(SIDE_ITEM, SIDE_IDLE, "w-full")} />
-      </div>
     </aside>
   );
 }

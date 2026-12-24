@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, Banknote, Download, Lock, Printer, TrendingDown, TrendingUp, Wallet } from "lucide-react";
+import { ArrowLeftRight, Banknote, Download, Lock, Printer, Scale, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import { CHANNEL_LABEL, PAYMENT_SOURCE_LABEL, type Channel } from "@/lib/labels";
@@ -11,7 +11,7 @@ import type { RangeReport, Report, Shift, ShiftReport } from "@/lib/types";
 import { useBusiness } from "./business-context";
 import { ChannelBars, IncomeExpenseChart, TopProductsDonut } from "./charts";
 import { useShift } from "./shift-context";
-import { Alert, Amount, Button, Card, CardTitle, cx, Empty, Field, Input, inputClass, Kpi, MoneyInput, Segmented, Textarea, useToast } from "./ui";
+import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, inputClass, Kpi, MoneyInput, Segmented, Textarea, useToast } from "./ui";
 
 type ChannelFilter = "all" | Exclude<Channel, "whatsapp">;
 type Mode = "shift" | "range";
@@ -140,7 +140,7 @@ export function ReporteView() {
           <a
             href={`/api/reports/csv${qs ? `?${qs}` : ""}`}
             className={cx(
-              "inline-flex h-11 items-center gap-1.5 rounded-xl border border-pos-edge bg-pos-card px-4 text-sm font-medium transition-colors hover:border-pos-slate/50",
+              "inline-flex h-11 items-center gap-1.5 rounded-xl border border-pos-edge bg-pos-card px-4 text-sm font-medium transition-colors hover:border-pos-brand",
               !report && "pointer-events-none opacity-50",
             )}
           >
@@ -191,13 +191,15 @@ export function ReporteView() {
           {receiptFooter && <p className="print-only text-xs text-pos-slate">{receiptFooter}</p>}
 
           <div className={cx("grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4", loading && "opacity-60")}>
-            <Card className="print-card p-5 sm:col-span-2 xl:col-span-4">
-              <p className="text-sm font-medium text-pos-slate">{report.kind === "shift" ? "Balance neto del día" : "Balance neto del rango"}</p>
-              <p className="mt-1 text-[28px] leading-tight font-bold">
-                <Amount value={formatRD(t.net_balance_cents)} />
-              </p>
-              <p className="mt-1 text-[13px] text-pos-slate">Ventas pagadas menos gastos{report.channel ? " · todos los canales" : ""}</p>
-            </Card>
+            <div className="sm:col-span-2 xl:col-span-4">
+              <Kpi
+                icon={Scale}
+                label={report.kind === "shift" ? "Balance neto del día" : "Balance neto del rango"}
+                value={formatRD(t.net_balance_cents)}
+                sub={`Ventas pagadas menos gastos${report.channel ? " · todos los canales" : ""}`}
+                accent
+              />
+            </div>
             <Kpi tone="income" icon={TrendingUp} label="Ventas totales" value={formatRD(f.total_cents)} sub={`${f.count} ${f.count === 1 ? "venta pagada" : "ventas pagadas"}`} />
             <Kpi tone="expense" icon={TrendingDown} label="Gastos totales" value={formatRD(t.expenses_total_cents)} sub={`Caja ${formatRD(t.expenses_cash_cents)}`} />
             {report.kind === "shift" ? (

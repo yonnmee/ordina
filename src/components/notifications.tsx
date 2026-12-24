@@ -38,10 +38,10 @@ export function Notifications() {
   return (
     <Popover
       label={items.length ? `Notificaciones: ${items.length}` : "Notificaciones"}
-      buttonClassName="relative flex h-10 w-10 items-center justify-center rounded-full text-pos-slate transition-colors hover:bg-pos-soft hover:text-pos-ink"
+      buttonClassName="relative flex h-10 w-10 items-center justify-center rounded-full text-pos-ink transition-colors hover:bg-pos-fill hover:text-pos-brand md:h-11 md:w-11"
       button={
         <>
-          <Bell aria-hidden className="h-5 w-5" strokeWidth={1.8} />
+          <Bell aria-hidden className="h-[22px] w-[22px]" strokeWidth={1.8} />
           {items.length > 0 && <span aria-hidden className="absolute top-2 right-2 h-2.5 w-2.5 rounded-full border-2 border-pos-card bg-pos-expense" />}
         </>
       }

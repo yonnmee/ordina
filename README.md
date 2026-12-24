@@ -104,11 +104,17 @@ Nada se borra: ventas y gastos se **anulan** con un motivo, y los productos se *
 
 ## Diseño
 
-Fintech claro con los colores del logo: lienzo `#F4F8FD`, tarjetas blancas de 12 px con borde `#E1ECF8`, campos de 8 px y
-controles de elegir en píldora. Azul `#0077FF` para acciones e ingresos, cian `#00C2FF` para acentos, coral `#F43F5E` para
-gastos y vencido, verde `#10B981` para lo cobrado y ámbar para stock bajo. Letra Plus Jakarta Sans; los montos usan
-JetBrains Mono con la clase `tabular-nums`. Las variables están en `src/app/globals.css`, los componentes comunes en
-`src/components/ui.tsx` y los iconos son de `lucide-react`.
+Fintech claro: menú lateral azul marino (`#031B3A` a `#08264A`), lienzo azul hielo (`#EAF4FF`) y tarjetas blancas de
+16 px con borde `#D4E3F3` y sombra suave; campos y botones de 12 px y controles de elegir en píldora. Azul `#0866E8`
+para acciones e ingresos, cian `#16BCEB` para acentos, rojo `#E74450` para gastos y vencido, verde `#08B88A` para lo
+cobrado y ámbar `#E6A23C` para stock bajo. Letra Segoe UI (Arial donde no exista); los montos llevan la clase
+`tabular-nums` para que las cifras queden alineadas.
+
+- Variables: `src/app/globals.css`. Los colores de marca (`--ordina-*`, `--surface`, `--text-*`…) se definen una vez;
+  los componentes usan las clases `pos-*`, que salen de ellos.
+- Componentes comunes: `src/components/ui.tsx` (`Card`, `Kpi`, `Badge`, `Button`, `Segmented`, `SearchInput`, `Modal`,
+  `EmptyState`, `PageAction`…). Iconos: `lucide-react`.
+- Menú: completo desde 1024 px, solo iconos desde 768 px y barra inferior en móvil (`src/components/nav.tsx`).
 
 ## Reglas importantes
 

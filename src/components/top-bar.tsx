@@ -3,37 +3,45 @@
 import { Search, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { formatBusinessDate } from "@/lib/time";
 import { useBusiness } from "./business-context";
+import { OrdinaMark } from "./logo";
 import { LogoutButton } from "./logout-button";
 import { useSectionTitle } from "./nav";
 import { NewMenu } from "./new-menu";
 import { Notifications } from "./notifications";
 import { Popover } from "./popover";
 import { useShift } from "./shift-context";
+import { SupportButton } from "./support";
 import { cx } from "./ui";
 
 /** Vistas que en móvil siguen con sus totales dentro del mismo encabezado blanco. */
 const WITH_TOTALS = ["/dashboard", "/transacciones", "/flujo-de-caja"];
 
-/** Móvil: título de la sección. Computadora: crear, buscador, turno, avisos, negocio y usuario. */
+/** Móvil: título de la sección. Tableta y computadora: buscador, crear, conexión y turno, avisos, negocio y usuario. */
 export function TopBar() {
   const { business } = useBusiness();
   const title = useSectionTitle();
   const pathname = usePathname();
   const continues = WITH_TOTALS.includes(pathname);
   return (
-    <header className={cx("no-print sticky top-0 z-30 border-pos-edge bg-pos-card pt-[env(safe-area-inset-top)] lg:border-b", !continues && "border-b")}>
-      <div className="flex h-14 items-center gap-1.5 px-4 sm:px-6 lg:h-16 lg:gap-2">
-        <h1 className="min-w-0 flex-1 truncate text-[22px] font-bold text-pos-ink lg:hidden">{title}</h1>
-        <div className="hidden flex-1 items-center gap-2.5 lg:flex">
-          <NewMenu />
+    <header
+      className={cx(
+        "no-print sticky top-0 z-30 border-pos-edge bg-pos-card pt-[env(safe-area-inset-top)] md:border-b-0 md:bg-pos-bg/75 md:backdrop-blur-[16px]",
+        !continues && "border-b",
+      )}
+    >
+      <div className="mx-auto flex h-15 max-w-[1600px] items-center gap-2 px-4 sm:px-6 md:h-topbar md:gap-3 lg:px-8 xl:px-10">
+        <OrdinaMark className="hidden h-7 w-7 shrink-0 sm:block md:hidden" />
+        <h1 className="min-w-0 flex-1 truncate text-xl font-bold tracking-tight text-pos-ink md:hidden">{title}</h1>
+        <div className="hidden min-w-0 flex-1 items-center gap-3 md:flex">
           <QuickSearch />
+          <NewMenu />
         </div>
-        <ShiftChip />
+        <StatusChip />
         <Notifications />
-        <p className="hidden border-l border-pos-line pl-4 text-sm font-semibold whitespace-nowrap text-pos-ink lg:block">{business.name}</p>
+        <p className="hidden max-w-56 truncate border-l border-pos-field pl-5 text-base font-semibold text-pos-ink lg:block">{business.name}</p>
         <UserMenu />
       </div>
     </header>
@@ -46,7 +54,7 @@ function QuickSearch() {
   return (
     <form
       role="search"
-      className="relative w-full max-w-xs"
+      className="relative w-full max-w-[30rem]"
       onSubmit={(e) => {
         e.preventDefault();
         if (!text.trim()) return;
@@ -54,38 +62,59 @@ function QuickSearch() {
         setText("");
       }}
     >
-      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-pos-slate" />
+      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-pos-brand" strokeWidth={2.2} />
       <input
         aria-label="Buscar en transacciones"
-        placeholder="Buscar ventas y gastos"
+        placeholder="Buscar ventas y gastos…"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        className="h-10 w-full rounded-lg border border-pos-field bg-pos-card pr-3 pl-9 text-sm placeholder:text-pos-slate focus:border-pos-brand focus:ring-3 focus:ring-pos-brand/15 focus:outline-none"
+        className="h-12 w-full rounded-2xl border border-pos-edge bg-pos-card pr-4 pl-12 text-[0.9375rem] shadow-card transition-[border-color,box-shadow] placeholder:text-pos-slate hover:border-pos-field focus:border-pos-brand focus:ring-3 focus:ring-pos-brand/15 focus:outline-none"
       />
     </form>
   );
 }
 
-function ShiftChip() {
+function watchConnection(notify: () => void) {
+  window.addEventListener("online", notify);
+  window.addEventListener("offline", notify);
+  return () => {
+    window.removeEventListener("online", notify);
+    window.removeEventListener("offline", notify);
+  };
+}
+
+/** Conexión real del navegador: cambia sola al perder o recuperar internet. */
+function useOnline(): boolean {
+  return useSyncExternalStore(
+    watchConnection,
+    () => navigator.onLine,
+    () => true,
+  );
+}
+
+/** Conexión y turno en una sola píldora. En móvil solo cabe el turno. */
+function StatusChip() {
   const { shift, loading, error } = useShift();
+  const online = useOnline() && !error;
+  const label = loading ? "Cargando…" : shift ? "Turno abierto" : "Sin turno";
   return (
     <Link
       href="/ajustes"
       title={error ?? (shift ? `Turno del ${formatBusinessDate(shift.business_date)}, abrió ${shift.opened_by}` : "Turno")}
-      className={cx("flex h-8 shrink-0 items-center gap-2 rounded-full px-3 text-xs font-semibold whitespace-nowrap", shift && !error ? "bg-pos-ok-soft text-pos-ok-ink" : "bg-pos-fill text-pos-slate")}
+      className="flex h-9 shrink-0 items-center gap-2 rounded-full border border-pos-edge bg-pos-fill px-3 text-[0.8125rem] font-medium whitespace-nowrap text-pos-ink transition-colors hover:border-pos-field md:h-11 md:px-4 md:text-sm"
     >
-      <span aria-hidden className={cx("h-2 w-2 rounded-full", shift && !error ? "bg-pos-ok" : "bg-pos-muted")} />
-      {loading ? (
-        "Cargando…"
-      ) : error ? (
+      <span aria-hidden className={cx("h-2.5 w-2.5 rounded-full", online ? "bg-pos-ok" : "bg-pos-expense")} />
+      {!online ? (
         "Sin conexión"
-      ) : shift ? (
-        <>
-          <span className="sr-only min-[360px]:not-sr-only sm:hidden">Abierto</span>
-          <span className="hidden sm:inline">Turno abierto</span>
-        </>
       ) : (
-        "Sin turno"
+        <>
+          <span className="hidden xl:inline">En línea</span>
+          <span aria-hidden className="hidden h-4 w-px bg-pos-field xl:block" />
+          <span className={cx("max-sm:sr-only", !shift && "text-pos-slate")}>{label}</span>
+          <span aria-hidden className="hidden min-[360px]:inline sm:hidden">
+            {loading ? "…" : shift ? "Abierto" : "Sin turno"}
+          </span>
+        </>
       )}
     </Link>
   );
@@ -98,7 +127,7 @@ function UserMenu() {
   return (
     <Popover
       label="Cuenta"
-      buttonClassName="flex h-9 w-9 items-center justify-center rounded-full bg-pos-deep text-sm font-semibold text-white"
+      buttonClassName="flex h-10 w-10 items-center justify-center rounded-full bg-pos-navy text-base font-semibold text-white transition-colors hover:bg-pos-navy-2 md:h-12 md:w-12"
       button={initial}
       panelClassName="top-full right-0 mt-1.5 w-56"
     >
@@ -110,6 +139,7 @@ function UserMenu() {
         <Settings aria-hidden className="h-[18px] w-[18px] text-pos-slate" strokeWidth={1.8} />
         Ajustes
       </Link>
+      <SupportButton className="flex h-11 w-full items-center gap-3 px-4 text-sm font-medium hover:bg-pos-soft" />
       <LogoutButton className="flex h-11 w-full items-center gap-3 px-4 text-sm font-medium hover:bg-pos-soft" />
     </Popover>
   );

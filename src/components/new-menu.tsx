@@ -13,12 +13,12 @@ const OPTIONS = [
   { href: "/inventario?nuevo=1", label: "Insumo", icon: Package },
 ];
 
-/** Botón "+" del encabezado: crear venta, pedido, gasto o insumo. */
+/** Botón "+" de la barra superior: crear venta, pedido, gasto o insumo. */
 export function NewMenu() {
   return (
     <Popover
       label="Nuevo"
-      buttonClassName="brand-gradient flex h-10 w-10 items-center justify-center rounded-lg text-white transition-opacity hover:opacity-90"
+      buttonClassName="brand-gloss flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-pos-brand text-white transition-colors hover:bg-pos-brand-hover"
       button={<Plus aria-hidden className="h-5 w-5" strokeWidth={2.4} />}
       panelClassName="top-full left-0 mt-2 w-48"
     >

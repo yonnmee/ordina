@@ -149,7 +149,7 @@ export function CategoryManager({ kind, onChanged, version = 0 }: { kind: Catego
                 <p className="text-sm font-medium break-words">{c.name}</p>
                 <p className="text-xs text-pos-slate">{KIND_TEXT[kind].usage(c.usage_count)}</p>
               </div>
-              {!c.is_active && <Badge muted>Inactiva</Badge>}
+              {!c.is_active && <Badge>Inactiva</Badge>}
               <div className="flex gap-1">
                 <Button size="sm" variant="ghost" onClick={() => setDialog({ open: true, editing: c })}>
                   <Pencil aria-hidden /> Renombrar

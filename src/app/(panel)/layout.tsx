@@ -26,8 +26,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Distribución: en computadora, menú lateral de 220 px y encabezado de 64 px;
- * en móvil y tableta, encabezado con el título y barra inferior fija.
+ * Distribución: menú lateral azul marino (246 px en computadora, solo iconos en tableta) y barra superior;
+ * en móvil, encabezado con el título y barra inferior fija.
  */
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const ctx = await loadPanelContext();
@@ -36,10 +36,10 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   return (
     <BusinessProvider business={business} role={session.role} channels={settings.active_channels} receiptFooter={settings.receipt_footer}>
     <ShiftProvider>
-      <div className="min-h-dvh lg:pl-[220px] print:pl-0">
+      <div className="min-h-dvh md:pl-rail lg:pl-sidebar print:pl-0">
         <Sidebar />
         <TopBar />
-        <div className="mx-auto flex max-w-[1600px] flex-col gap-4 px-4 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 lg:pt-6 lg:pb-10">
+        <div className="mx-auto flex max-w-[1600px] flex-col gap-4 px-4 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 md:pb-10 lg:px-8 xl:px-10">
           <PageTitle />
           <main className="min-w-0">{children}</main>
         </div>

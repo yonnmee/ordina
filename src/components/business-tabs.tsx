@@ -11,15 +11,15 @@ const TABS = [
 ];
 
 /**
- * Móvil y tableta: totales en una línea y pestañas de Dashboard y Transacciones.
- * En computadora no hacen falta: esas vistas están en el menú lateral.
+ * Móvil: totales en una línea y pestañas de Dashboard y Transacciones.
+ * En pantallas más grandes no hacen falta: esas vistas están en el menú lateral.
  */
 export function BusinessTabs({ income, expenses }: { income: number | null; expenses: number | null }) {
   const pathname = usePathname();
   const inTabs = TABS.some((t) => t.href === pathname);
   const show = (cents: number | null) => (cents === null ? "—" : formatRD(cents));
   return (
-    <div className="no-print -mx-4 -mt-4 border-b border-pos-edge bg-pos-card sm:-mx-6 lg:hidden">
+    <div className="no-print -mx-4 -mt-4 border-b border-pos-edge bg-pos-card sm:-mx-6 md:hidden">
       <p className="flex flex-wrap gap-x-1.5 px-4 sm:gap-x-2 pt-1 pb-3 text-[11px] font-semibold min-[360px]:text-xs sm:text-[13px] sm:px-6">
         <span className="whitespace-nowrap text-pos-ok-ink">Ingresos <span className="tabular-nums">{show(income)}</span></span>
         <span aria-hidden className="text-pos-muted">•</span>

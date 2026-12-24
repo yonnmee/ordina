@@ -1,5 +1,6 @@
 "use client";
 
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { centsToPlain, formatRD, getCurrencySymbol, parseRdToCents } from "@/lib/money";
@@ -70,18 +71,18 @@ export function CatalogoView() {
           action={
             canManage && (
               <div className="flex items-center gap-2">
-                <label className="flex items-center gap-1.5 text-xs text-pos-slate">
+                <label className="flex items-center gap-2 text-[0.8125rem] text-pos-slate">
                   <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} className="accent-pos-brand" />
                   Ver inactivos
                 </label>
                 <Button size="sm" variant="primary" onClick={newProduct}>
-                  + Nuevo producto
+                  <Plus aria-hidden /> Nuevo producto
                 </Button>
               </div>
             )
           }
         >
-          Catálogo
+          Productos
         </CardTitle>
         {error && (
           <div className="p-4">
@@ -98,7 +99,7 @@ export function CatalogoView() {
               action={
                 canManage ? (
                   <Button variant="primary" onClick={newProduct}>
-                    + Crear mi primer producto
+                    <Plus aria-hidden /> Crear mi primer producto
                   </Button>
                 ) : (
                   <p className="text-xs text-pos-slate">Pídele al dueño o a un administrador que cree los productos.</p>
@@ -122,12 +123,14 @@ export function CatalogoView() {
                 {visible.map((item) => (
                   <tr key={item.id} className={cx(!item.is_active && "text-pos-slate")}>
                     <td className="px-5 py-3">
-                      <span className="font-medium">{item.name}</span>
+                      <span className="font-semibold">{item.name}</span>
                       {item.sku && <span className="ml-2 font-mono text-xs text-pos-slate">{item.sku}</span>}
                     </td>
-                    <td className="px-3 py-3">{item.category_name}</td>
+                    <td className="px-3 py-3">
+                      <Badge tone="brand">{item.category_name}</Badge>
+                    </td>
                     <td className="px-3 py-3 text-right font-semibold tabular-nums">{formatRD(item.price_cents)}</td>
-                    <td className="px-3 py-3">{item.is_active ? <Badge>Activo</Badge> : <Badge muted>Inactivo</Badge>}</td>
+                    <td className="px-3 py-3">{item.is_active ? <Badge tone="ok">Activo</Badge> : <Badge>Inactivo</Badge>}</td>
                     {canManage && (
                       <td className="px-5 py-3">
                         <div className="flex justify-end gap-1">
@@ -145,13 +148,13 @@ export function CatalogoView() {
                               })
                             }
                           >
-                            Editar
+                            <Pencil aria-hidden /> Editar
                           </Button>
                           <Button size="sm" variant="outline" onClick={() => toggle(item)}>
                             {item.is_active ? "Desactivar" : "Activar"}
                           </Button>
                           <Button size="sm" variant="ghost" onClick={() => remove(item)}>
-                            Borrar
+                            <Trash2 aria-hidden /> Borrar
                           </Button>
                         </div>
                       </td>

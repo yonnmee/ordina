@@ -1,5 +1,6 @@
 "use client";
 
+import { CalendarDays } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PERIODS, periodRange, previousRange, type Period } from "@/lib/business";
 import { api } from "@/lib/client";
@@ -67,12 +68,20 @@ export function reportPoints(report: RangeReport | null): ChartPoint[] {
 
 export function PeriodSelect({ value, onChange, className }: { value: Period; onChange: (p: Period) => void; className?: string }) {
   return (
-    <select aria-label="Período" value={value} onChange={(e) => onChange(e.target.value as Period)} className={cx(inputClass, "select-field", className)}>
-      {PERIODS.map((p) => (
-        <option key={p.value} value={p.value}>
-          {p.label}
-        </option>
-      ))}
-    </select>
+    <div className={cx("relative", className)}>
+      <CalendarDays aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-pos-slate" strokeWidth={1.9} />
+      <select
+        aria-label="Período"
+        value={value}
+        onChange={(e) => onChange(e.target.value as Period)}
+        className={cx(inputClass, "select-field cursor-pointer rounded-2xl border-pos-edge pl-11 font-medium shadow-card sm:h-11 sm:text-[0.9375rem]")}
+      >
+        {PERIODS.map((p) => (
+          <option key={p.value} value={p.value}>
+            {p.label}
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }

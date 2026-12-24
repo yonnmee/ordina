@@ -1,6 +1,7 @@
 "use client";
 
-import { Minus, Plus, Search, TriangleAlert, X, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, Minus, Plus, Search, TriangleAlert, X, type LucideIcon } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { getCurrencySymbol } from "@/lib/money";
 
@@ -18,8 +19,8 @@ export function Card({ className, children, ...rest }: React.HTMLAttributes<HTML
 
 export function CardTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 pt-5 pb-1">
-      <h2 className="text-xs font-semibold tracking-[0.08em] text-pos-slate uppercase">{children}</h2>
+    <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-pos-line px-5 py-3">
+      <h2 className="text-[1.0625rem] leading-snug font-semibold text-pos-ink">{children}</h2>
       {action}
     </div>
   );
@@ -34,15 +35,15 @@ export function Button({ variant = "outline", size = "md", className, ...rest }:
   return (
     <button
       className={cx(
-        "inline-flex items-center justify-center gap-1.5 rounded-xl font-medium whitespace-nowrap transition-colors [&_svg]:h-[1.15em] [&_svg]:w-[1.15em] [&_svg]:shrink-0 disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex items-center justify-center gap-1.5 rounded-xl font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow] [&_svg]:h-[1.15em] [&_svg]:w-[1.15em] [&_svg]:shrink-0 disabled:cursor-not-allowed disabled:opacity-50",
         size === "sm" && "h-9 px-3 text-[13px]",
         size === "md" && "h-11 px-4 text-sm sm:h-10",
         size === "lg" && "h-12 px-5 text-base",
-        variant === "primary" && "bg-pos-brand font-semibold text-white hover:bg-pos-brand-hover",
-        variant === "soft" && "bg-pos-fill text-pos-ink hover:bg-pos-line",
+        variant === "primary" && "bg-pos-brand font-semibold text-white shadow-[0_2px_6px_rgb(8_102_232/0.24)] hover:bg-pos-brand-hover active:shadow-none disabled:shadow-none",
+        variant === "soft" && "bg-pos-fill text-pos-brand-ink hover:bg-pos-edge",
         variant === "danger" && "bg-pos-rose font-semibold text-white hover:bg-pos-rose-ink",
-        variant === "outline" && "border border-pos-field bg-pos-card text-pos-ink hover:border-pos-accent hover:text-pos-link",
-        variant === "ghost" && "text-pos-slate hover:bg-pos-fill hover:text-pos-ink",
+        variant === "outline" && "border border-pos-field bg-pos-card text-pos-ink hover:border-pos-brand hover:text-pos-brand-ink",
+        variant === "ghost" && "text-pos-slate hover:bg-pos-fill hover:text-pos-brand-ink",
         className,
       )}
       {...rest}
@@ -54,7 +55,7 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-xs font-medium text-pos-slate">
+      <label htmlFor={id} className="text-[0.8125rem] font-medium text-pos-slate">
         {label}
       </label>
       {children(id)}
@@ -65,7 +66,7 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
 
 // 16 px en móvil: con letra más pequeña, el iPhone acerca la página al escribir.
 export const inputClass =
-  "h-11 w-full rounded-xl border border-pos-field bg-pos-card px-3.5 text-base text-pos-ink placeholder:text-pos-muted focus:border-pos-brand focus:outline-none focus:ring-3 focus:ring-pos-brand/15 disabled:bg-pos-soft sm:h-10 sm:text-sm";
+  "h-11 w-full rounded-xl border border-pos-field bg-pos-card px-3.5 text-base text-pos-ink placeholder:text-pos-muted transition-[border-color,box-shadow] hover:border-pos-brand/50 focus:border-pos-brand focus:outline-none focus:ring-3 focus:ring-pos-brand/15 disabled:bg-pos-soft sm:h-10 sm:text-sm";
 
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(inputClass, props.className)} />;
@@ -198,7 +199,7 @@ export function Segmented<T extends string>({
   size?: "sm" | "md";
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex rounded-full bg-pos-fill p-0.5">
+    <div role="radiogroup" aria-label={label} className="flex rounded-full border border-pos-edge bg-pos-soft p-0.5">
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -209,9 +210,10 @@ export function Segmented<T extends string>({
             aria-checked={active}
             onClick={() => onChange(o.value)}
             className={cx(
-              "flex-1 rounded-full px-1.5 font-medium whitespace-nowrap transition-colors sm:px-3",
+              // El ancho sigue al texto: con tres opciones en una columna angosta, la más larga toma más espacio.
+              "min-w-0 flex-auto truncate rounded-full px-1.5 font-medium transition-colors sm:px-2.5",
               size === "md" ? "h-10 text-[13px] sm:h-9 sm:text-sm" : "h-8 text-xs",
-              active ? "bg-pos-brand font-semibold text-white" : "text-pos-slate hover:text-pos-ink",
+              active ? "bg-pos-brand font-semibold text-white shadow-[0_1px_4px_rgb(8_102_232/0.3)]" : "text-pos-slate hover:text-pos-brand-ink",
             )}
           >
             {o.label}
@@ -222,16 +224,19 @@ export function Segmented<T extends string>({
   );
 }
 
-/** Monto grande: el "RD$" va más pequeño para que destaque la cifra. */
+/** Monto grande: el símbolo de la moneda va más pequeño para que destaque la cifra. */
 export function Amount({ value, className }: { value: string; className?: string }) {
-  const match = /^(−?)RD\$ (.+)$/.exec(value);
+  const symbol = getCurrencySymbol();
+  const negative = value.startsWith("−");
+  const rest = negative ? value.slice(1) : value;
+  const match = rest.startsWith(`${symbol} `);
   return (
     <span className={cx("whitespace-nowrap tabular-nums", className)}>
       {match ? (
         <>
-          {match[1]}
-          <span className="text-[0.62em] font-medium tracking-normal text-pos-slate">RD$ </span>
-          {match[2]}
+          {negative && "−"}
+          <span className="text-[0.8em] font-semibold">{symbol} </span>
+          {rest.slice(symbol.length + 1)}
         </>
       ) : (
         value
@@ -243,40 +248,98 @@ export function Amount({ value, className }: { value: string; className?: string
 /** income = ingresos, expense = gastos, amber = necesita atención; lo demás, neutral. */
 export type KpiTone = "neutral" | "income" | "expense" | "amber";
 const KPI_TONE: Record<KpiTone, string> = {
-  neutral: "bg-pos-fill text-pos-ink",
-  income: "bg-pos-brand-soft text-pos-brand-ink",
-  expense: "bg-pos-expense-soft text-pos-rose-ink",
+  neutral: "bg-pos-fill text-pos-brand",
+  income: "bg-pos-brand-soft text-pos-brand",
+  expense: "bg-pos-expense-soft text-pos-expense",
   amber: "bg-pos-amber-soft text-pos-amber-ink",
 };
 
-export function Kpi({ label, value, sub, tone = "neutral", icon: Icon }: { label: string; value: string; sub?: string; tone?: KpiTone; icon: LucideIcon }) {
-  return (
-    <Card className="print-card grid min-w-0 grid-cols-[auto_minmax(0,1fr)] content-start items-center gap-x-3.5 p-4 sm:gap-x-2.5 sm:p-5">
-      {/* En móvil el icono va al lado del monto, para que la tarjeta sea más baja. */}
-      <span aria-hidden className={cx("row-span-3 flex h-11 w-11 items-center justify-center rounded-full sm:row-span-1 sm:h-9 sm:w-9", KPI_TONE[tone])}>
-        <Icon className="h-5 w-5 sm:h-[18px] sm:w-[18px]" strokeWidth={1.9} />
+/** Tarjeta de métrica: icono, nombre, cifra y contexto. Con `href` toda la tarjeta es un enlace; `trend` es el cambio en % y `accent` pinta la cifra de azul. */
+export function Kpi({
+  label,
+  value,
+  sub,
+  tone = "neutral",
+  icon: Icon,
+  href,
+  trend,
+  accent,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  tone?: KpiTone;
+  icon: LucideIcon;
+  href?: string;
+  trend?: number | null;
+  accent?: boolean;
+}) {
+  const body = (
+    <span className="flex items-start gap-3 @min-[17rem]:gap-4">
+      <span aria-hidden className={cx("flex h-11 w-11 shrink-0 items-center justify-center rounded-full @min-[17rem]:h-15 @min-[17rem]:w-15", KPI_TONE[tone])}>
+        <Icon className="h-5 w-5 @min-[17rem]:h-7 @min-[17rem]:w-7" strokeWidth={2} fill="currentColor" fillOpacity={0.2} />
       </span>
-      <p className="text-sm font-medium text-pos-slate">{label}</p>
-      <p className="col-start-2 text-[26px] leading-tight font-bold text-pos-ink sm:col-span-2 sm:col-start-1 sm:mt-3">
-        <Amount value={value} />
-      </p>
-      {sub && <p className="col-start-2 text-[13px] text-pos-slate sm:col-span-2 sm:col-start-1 sm:mt-1">{sub}</p>}
-    </Card>
+      <span className="min-w-0 flex-1">
+        <span className="block text-base leading-snug font-medium text-pos-ink">{label}</span>
+        {/* La cifra se ajusta al ancho de la tarjeta, para que un monto de millones no se salga. */}
+        <span className={cx("mt-1 block text-[clamp(1.125rem,8cqi,1.75rem)] leading-tight font-bold", accent ? "text-pos-brand" : "text-pos-ink")}>
+          <Amount value={value} />
+        </span>
+        {(sub || (trend !== null && trend !== undefined)) && (
+          <span className="mt-1.5 flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-pos-slate">
+            {sub}
+            {trend !== null && trend !== undefined && <Trend value={trend} />}
+          </span>
+        )}
+      </span>
+    </span>
+  );
+  const box = "print-card @container block h-full min-w-0 rounded-card border border-pos-edge bg-pos-card p-4 sm:p-5 shadow-card";
+  return href ? (
+    <Link href={href} className={cx(box, "transition-[border-color,box-shadow] hover:border-pos-field hover:shadow-hover")}>
+      {body}
+    </Link>
+  ) : (
+    <div className={box}>{body}</div>
   );
 }
 
-export function Badge({ children, muted }: { children: ReactNode; muted?: boolean }) {
+/** Cambio en % frente al período anterior. */
+export function Trend({ value }: { value: number }) {
+  const Icon = !value ? Minus : value > 0 ? ArrowUp : ArrowDown;
   return (
     <span
-      className={cx(
-        "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium",
-        muted ? "border border-pos-edge text-pos-slate line-through decoration-pos-slate/60" : "bg-pos-fill text-pos-slate",
-      )}
+      title="Frente al período anterior"
+      className={cx("flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold", !value ? "bg-pos-fill text-pos-slate" : value > 0 ? "bg-pos-ok-soft text-pos-ok-ink" : "bg-pos-rose-soft text-pos-rose-ink")}
     >
-      {children}
+      <Icon aria-hidden className="h-3 w-3" strokeWidth={2.6} />
+      <span className="tabular-nums">{Math.abs(value)}%</span>
+      <span className="sr-only">{value > 0 ? "más" : value < 0 ? "menos" : ""} frente al período anterior</span>
     </span>
   );
 }
+
+const BADGE_TONE = {
+  neutral: "bg-pos-fill text-pos-slate",
+  brand: "bg-pos-brand-soft text-pos-brand-ink",
+  ok: "bg-pos-ok-soft text-pos-ok-ink",
+  danger: "bg-pos-rose-soft text-pos-rose-ink",
+  warn: "bg-pos-amber-soft text-pos-amber-ink",
+};
+
+/** Etiqueta de estado o categoría. */
+export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: keyof typeof BADGE_TONE }) {
+  return <span className={cx("inline-flex max-w-full items-center rounded-full px-2.5 py-0.5 text-xs font-semibold", BADGE_TONE[tone])}>{children}</span>;
+}
+
+/** Control de la vista (período, fechas) que en pantallas grandes queda a la derecha del título de la página. */
+export function PageAction({ children }: { children: ReactNode }) {
+  return <div className="sm:w-52 md:-mt-[3.625rem] md:self-end">{children}</div>;
+}
+
+/** Enlace con forma de botón principal. */
+export const linkButtonClass =
+  "inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-pos-brand px-5 text-sm font-semibold text-white shadow-[0_2px_6px_rgb(8_102_232/0.24)] transition-colors hover:bg-pos-brand-hover";
 
 export function Alert({ children, tone = "info" }: { children: ReactNode; tone?: "info" | "error" }) {
   return (
@@ -300,8 +363,8 @@ export function Empty({ children }: { children: ReactNode }) {
 /** Estado vacío con una acción clara: dice qué falta y cómo seguir. */
 export function EmptyState({ title, text, action }: { title: string; text: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-pos-line bg-pos-soft px-6 py-10 text-center">
-      <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-full bg-pos-brand-soft text-pos-brand-ink">
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-pos-field bg-pos-soft px-6 py-10 text-center">
+      <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-full bg-pos-brand-soft text-pos-brand">
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 3 4 7v10l8 4 8-4V7l-8-4ZM4 7l8 4 8-4M12 11v10" />
         </svg>
@@ -348,7 +411,7 @@ export function Modal({
       }}
       className={cx(
         // En móvil sube desde abajo, como una hoja de iPhone; en pantallas grandes va al centro.
-        "m-auto mb-0 max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-[12px] bg-pos-card p-0 text-pos-ink shadow-float backdrop:bg-pos-ink/40 sm:mb-auto sm:rounded-card",
+        "m-auto mb-0 max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-panel bg-pos-card p-0 text-pos-ink shadow-float backdrop:bg-pos-navy/45 backdrop:backdrop-blur-[3px] sm:mb-auto sm:rounded-panel",
         size === "lg" ? "sm:w-[min(94vw,720px)]" : "sm:w-[min(92vw,440px)]",
       )}
     >
@@ -438,7 +501,7 @@ export function useToast() {
   const node = message ? (
     <div
       role="status"
-      className="no-print fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-pos-ink px-5 py-3 text-center text-sm font-medium text-white shadow-float lg:bottom-8"
+      className="no-print fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-pos-navy px-5 py-3 text-center text-sm font-medium text-white shadow-float md:bottom-8"
     >
       {message}
     </div>

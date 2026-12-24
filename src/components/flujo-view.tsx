@@ -9,7 +9,7 @@ import { BusinessTabs } from "./business-tabs";
 import { Legend } from "./charts";
 import { PointsChart } from "./dashboard-charts";
 import { PeriodSelect, reportPoints, usePeriodReport } from "./period-report";
-import { Alert, Card, CardTitle, cx, Empty, Kpi } from "./ui";
+import { Alert, Card, CardTitle, cx, Empty, Kpi, PageAction } from "./ui";
 
 export function FlujoView() {
   const { period, setPeriod, report, loading, error } = usePeriodReport();
@@ -17,9 +17,9 @@ export function FlujoView() {
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
       <BusinessTabs income={t?.sales_total_cents ?? (loading || error ? null : 0)} expenses={t?.expenses_total_cents ?? (loading || error ? null : 0)} />
-      <div className="sm:w-52 lg:-mt-[50px] lg:self-end">
+      <PageAction>
         <PeriodSelect value={period} onChange={setPeriod} />
-      </div>
+      </PageAction>
       {error && <Alert tone="error">{error}</Alert>}
       {!report || !t ? (
         !error && (
@@ -52,7 +52,7 @@ function CashByShift({ report }: { report: RangeReport }) {
   return (
     <Card className="min-w-0">
       <CardTitle>Efectivo por turno</CardTitle>
-      <ul className="mt-2 divide-y divide-pos-line border-t border-pos-line">
+      <ul className="divide-y divide-pos-line">
         {[...report.shifts].reverse().map((s) => (
           <li key={s.id} className="grid grid-cols-2 gap-x-4 gap-y-2 px-5 py-4 text-sm md:grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))] md:items-center">
             <div className="col-span-2 md:col-span-1">

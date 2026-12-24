@@ -6,13 +6,13 @@ import { formatRD, getCurrencySymbol } from "@/lib/money";
 import { datesInRange, formatBusinessDate, formatHour, formatShortDate } from "@/lib/time";
 import type { Report } from "@/lib/types";
 
-// Variables de globals.css: los gráficos siguen la paleta. Azul = ingresos y coral = gastos.
+// Variables de globals.css: los gráficos siguen la paleta. Azul = ingresos y rojo = gastos.
 const INK = "var(--pos-ink)";
 const SLATE = "var(--pos-slate)";
 const INCOME = "var(--pos-brand)";
 const EXPENSE = "var(--pos-expense)";
 const CATEGORY_COLORS = ["var(--pos-chart-1)", "var(--pos-chart-2)", "var(--pos-chart-3)", "var(--pos-chart-4)", "var(--pos-chart-5)"];
-const [CASH, , TRANSFER] = CATEGORY_COLORS;
+const [CASH, TRANSFER] = CATEGORY_COLORS;
 
 export function compactRD(cents: number): string {
   const rd = cents / 100;
@@ -96,15 +96,15 @@ export function smoothPath(points: { x: number; y: number }[]): string {
   }, "");
 }
 
-/** Ingresos (línea azul con relleno degradado) y gastos (línea coral), con detalle al pasar el dedo o el mouse. */
+/** Ingresos (línea azul con relleno degradado) y gastos (línea roja), con detalle al pasar el dedo o el mouse. */
 export function AreaChart({ series, label, empty }: { series: ChartPoint[]; label: string; empty: string }) {
   const [box, W] = useChartWidth();
   const gradient = useId();
   const [active, setActive] = useState<number | null>(null);
   const hasData = series.some((s) => s.sales > 0 || s.expenses > 0);
   const max = niceMax(Math.max(0, ...series.map((s) => Math.max(s.sales, s.expenses))));
-  const H = 260;
-  const pad = { l: 50, r: 14, t: 12, b: 28 };
+  const H = 300;
+  const pad = { l: 50, r: 24, t: 12, b: 28 };
   const iw = W - pad.l - pad.r;
   const ih = H - pad.t - pad.b;
   const step = iw / Math.max(1, series.length - 1);
@@ -124,21 +124,22 @@ export function AreaChart({ series, label, empty }: { series: ChartPoint[]; labe
       <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block touch-pan-y print:h-auto print:w-full" onPointerMove={pick} onPointerDown={pick} onPointerLeave={() => setActive(null)} role="img" aria-label={label}>
         <defs>
           <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="rgb(0 194 255)" stopOpacity="0.18" />
-            <stop offset="1" stopColor="rgb(255 255 255)" stopOpacity="0" />
+            <stop offset="0" stopColor={INCOME} stopOpacity="0.28" />
+            <stop offset="1" stopColor={INCOME} stopOpacity="0.02" />
           </linearGradient>
         </defs>
         {[0, 0.25, 0.5, 0.75, 1].map((f) => (
           <g key={f}>
             <line x1={pad.l} x2={W - pad.r} y1={y(f * max)} y2={y(f * max)} stroke="var(--pos-line)" />
-            <text x={pad.l - 8} y={y(f * max) + 4} textAnchor="end" fontSize="11" fill={SLATE} className="tabular-nums">
+            <text x={pad.l - 8} y={y(f * max) + 4} textAnchor="end" fontSize="12" fill={SLATE} className="tabular-nums">
               {axisRD(f * max)}
             </text>
           </g>
         ))}
+        <line x1={pad.l} x2={pad.l} y1={pad.t} y2={y(0)} stroke="var(--pos-line)" />
         {series.map((s, i) =>
           i % labelEvery === 0 ? (
-            <text key={s.key} x={x(i)} y={H - 6} textAnchor="middle" fontSize="11" fill={SLATE}>
+            <text key={s.key} x={x(i)} y={H - 6} textAnchor="middle" fontSize="12" fill={SLATE}>
               {s.tick}
             </text>
           ) : null,
@@ -199,7 +200,7 @@ export function IncomeExpenseChart({ report }: { report: Report }) {
 
 export function Legend({ items }: { items: { color: string; label: string }[] }) {
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-pos-slate">
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem] text-pos-ink">
       {items.map((i) => (
         <li key={i.label} className="flex items-center gap-1.5">
           <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: i.color }} />

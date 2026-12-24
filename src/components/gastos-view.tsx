@@ -98,10 +98,10 @@ export function GastosView() {
     <div className="flex flex-col gap-4">
       {!shift && (
         <Alert>
-          No hay turno abierto. <Link href="/ajustes" className="font-semibold text-pos-ink underline">Abre un turno</Link> para registrar gastos.
+          No hay turno abierto. <Link href="/ajustes" className="font-semibold text-pos-link underline underline-offset-2">Abre un turno</Link> para registrar gastos.
         </Alert>
       )}
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_21.25rem] xl:grid-cols-[minmax(0,1fr)_23.75rem]">
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <SearchInput label="Buscar gastos" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -131,7 +131,7 @@ export function GastosView() {
               <Empty>{shift ? (expenses.length ? "Ningún gasto coincide con el filtro." : "Todavía no hay gastos en este turno.") : "Sin turno abierto."}</Empty>
             ) : (
               <>
-              <ul className="divide-y divide-pos-line pt-2 md:hidden lg:block xl:hidden">
+              <ul className="divide-y divide-pos-line md:hidden lg:block xl:hidden">
                 {visible.map((e) => {
                   const voided = e.status === "voided";
                   return (
@@ -146,7 +146,7 @@ export function GastosView() {
                       <div className="flex shrink-0 flex-col items-end gap-1">
                         <p className={cx("font-semibold whitespace-nowrap tabular-nums", voided ? "line-through" : "text-pos-ink")}>{formatRD(e.amount_cents)}</p>
                         {voided ? (
-                          <Badge muted>Anulado</Badge>
+                          <Badge tone="danger">Anulado</Badge>
                         ) : (
                           <Button size="sm" variant="ghost" className="-mr-3" onClick={() => setVoiding(e)}>
                             <Ban aria-hidden /> Anular
@@ -177,7 +177,9 @@ export function GastosView() {
                           <p className="truncate">{e.description}</p>
                           {e.status === "voided" && <p className="truncate text-xs">Motivo: {e.void_reason}</p>}
                         </td>
-                        <td className="px-3 py-3">{e.category_name}</td>
+                        <td className="px-3 py-3">
+                          <Badge tone="brand">{e.category_name}</Badge>
+                        </td>
                         <td className="px-3 py-3">{PAYMENT_SOURCE_LABEL[e.payment_source]}</td>
                         <td className={cx("px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums", e.status === "voided" ? "line-through" : "text-pos-ink")}>
                           {formatRD(e.amount_cents)}
@@ -188,7 +190,7 @@ export function GastosView() {
                               <Ban aria-hidden /> Anular
                             </Button>
                           ) : (
-                            <Badge muted>Anulado</Badge>
+                            <Badge tone="danger">Anulado</Badge>
                           )}
                         </td>
                       </tr>
@@ -201,7 +203,7 @@ export function GastosView() {
           </Card>
         </div>
 
-        <Card className="self-start lg:sticky lg:top-[80px]">
+        <Card className="self-start lg:sticky lg:top-24">
           <CardTitle>Registrar gasto</CardTitle>
           <form className="flex flex-col gap-4 p-5" onSubmit={save}>
             <Field label="Descripción">
@@ -209,13 +211,13 @@ export function GastosView() {
             </Field>
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
-                <label htmlFor="gasto-categoria" className="text-xs font-medium text-pos-slate">
+                <label htmlFor="gasto-categoria" className="text-[0.8125rem] font-medium text-pos-slate">
                   Categoría
                 </label>
                 <button
                   type="button"
                   onClick={() => setNewCategoryOpen(true)}
-                  className="text-xs font-semibold text-pos-ink underline decoration-pos-slate/40 underline-offset-2 hover:decoration-pos-ink"
+                  className="text-[0.8125rem] font-semibold text-pos-link underline-offset-2 hover:underline"
                 >
                   + Nueva categoría
                 </button>
@@ -245,7 +247,7 @@ export function GastosView() {
             </Field>
             <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-3">
               <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-pos-slate">Cantidad</span>
+                <span className="text-[0.8125rem] font-medium text-pos-slate">Cantidad</span>
                 <QtyInput min={1} value={qty} onChange={setQty} label="unidades del gasto" />
               </div>
               <Field label={qty > 1 ? "Monto por unidad" : `Monto (${getCurrencySymbol()})`}>{(id) => <MoneyInput id={id} value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>

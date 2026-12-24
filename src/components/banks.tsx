@@ -77,7 +77,7 @@ export function BankPicker({
                 onClick={() => onChange(b.id)}
                 className={cx(
                   "h-11 rounded-xl border px-3 text-sm font-medium transition-colors",
-                  on ? "border-pos-brand bg-pos-brand-soft font-semibold text-pos-brand-ink" : "border-pos-line bg-pos-card text-pos-ink hover:border-pos-slate/50",
+                  on ? "border-pos-brand bg-pos-brand-soft font-semibold text-pos-brand-ink" : "border-pos-line bg-pos-card text-pos-ink hover:border-pos-brand",
                 )}
               >
                 {b.bank_name}
@@ -142,7 +142,7 @@ export function BankManager() {
             <li key={b.id} className="flex items-center gap-3 px-5 py-3.5">
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-sm font-semibold">
-                  {b.bank_name} {!b.is_active && <Badge muted>Inactivo</Badge>}
+                  {b.bank_name} {!b.is_active && <Badge>Inactivo</Badge>}
                 </p>
                 <p className="text-xs break-words text-pos-slate">{bankDetails(b) || "Sin datos de cuenta todavía."}</p>
               </div>

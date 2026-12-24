@@ -118,11 +118,11 @@ function CellSelect<T extends string>({
         onChange={(e) => onChange(e.target.value as T)}
         className={cx(
           "h-10 w-full cursor-pointer md:h-9 appearance-none rounded-full border py-0 pr-7 pl-3 text-base text-ellipsis md:pr-6 md:pl-2.5 md:text-xs font-semibold transition-colors",
-          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pos-ink disabled:cursor-not-allowed disabled:opacity-70",
+          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pos-brand disabled:cursor-not-allowed disabled:opacity-70",
           tone === "amber" && "border-pos-amber-ink/20 bg-pos-amber-soft text-pos-amber-ink hover:border-pos-amber-ink/60",
           tone === "green" && "border-pos-ok/40 bg-pos-ok-soft text-pos-ok-ink hover:border-pos-ok",
           tone === "rose" && "border-pos-rose/30 bg-pos-rose-soft text-pos-rose-ink hover:border-pos-rose",
-          tone === "neutral" && "border-pos-line bg-pos-soft text-pos-ink hover:border-pos-slate/50",
+          tone === "neutral" && "border-pos-edge bg-pos-soft text-pos-ink hover:border-pos-brand",
         )}
       >
         {placeholder !== undefined && value === "" && (
@@ -313,7 +313,7 @@ export function PedidosView() {
       {!shift && (
         <Alert>
           Sin turno abierto puedes crear, entregar y cancelar pedidos, pero para marcarlos como pagados{" "}
-          <Link href="/ajustes" className="font-semibold text-pos-ink underline">
+          <Link href="/ajustes" className="font-semibold text-pos-link underline underline-offset-2">
             abre un turno
           </Link>
           .
@@ -353,7 +353,7 @@ export function PedidosView() {
               onClick={() => setStatus(f.value)}
               className={cx(
                 "inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors",
-                on ? "border-pos-brand bg-pos-brand font-semibold text-white" : "border-pos-line bg-pos-card text-pos-ink hover:border-pos-slate/50",
+                on ? "border-pos-brand bg-pos-brand font-semibold text-white shadow-[0_1px_4px_rgb(8_102_232/0.3)]" : "border-pos-edge bg-pos-card text-pos-ink hover:border-pos-brand",
               )}
             >
               {f.label}
@@ -406,7 +406,7 @@ export function PedidosView() {
           <Empty>{orders.length ? "Ningún pedido coincide con los filtros." : "Todavía no hay pedidos. Crea el primero con Nuevo pedido."}</Empty>
         ) : (
           <>
-          <ul className="divide-y divide-pos-line pt-2 md:hidden">
+          <ul className="divide-y divide-pos-line md:hidden">
             {visible.map((o) => {
               const label = orderLabel(o);
               const cancelled = o.status === "cancelled";
@@ -414,7 +414,7 @@ export function PedidosView() {
                 <li key={o.id} className={cx("flex flex-col gap-3 px-5 py-4 text-sm", cancelled && "text-pos-slate")}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <button type="button" onClick={() => setDetail(o)} className="text-left text-base leading-snug font-semibold break-words text-pos-ink underline decoration-pos-slate/40 underline-offset-2">
+                      <button type="button" onClick={() => setDetail(o)} className="text-left text-base leading-snug font-semibold break-words text-pos-link underline-offset-2">
                         {o.customer_name}
                       </button>
                       <p className="mt-0.5 text-[13px] text-pos-slate">{[label, CHANNEL_LABEL[o.channel], o.taken_by].filter(Boolean).join(" · ")}</p>
@@ -506,7 +506,7 @@ export function PedidosView() {
                               <button
                                 type="button"
                                 onClick={() => setDetail(o)}
-                                className="max-w-full text-left font-semibold break-words text-pos-ink underline decoration-pos-slate/40 underline-offset-2 hover:decoration-pos-ink"
+                                className="max-w-full text-left font-semibold break-words text-pos-link underline-offset-2 hover:underline"
                                 title="Ver datos del pedido"
                               >
                                 {o.customer_name}
@@ -526,7 +526,7 @@ export function PedidosView() {
                         {i === 0 && (
                           <>
                             <td rowSpan={span} className="px-2 py-3">
-                              <span className={cx("inline-block max-w-full truncate rounded-full px-2 py-0.5 align-top text-[11px] font-semibold", "bg-pos-fill text-pos-ink/75")}>{CHANNEL_LABEL[o.channel]}</span>
+                              <span className={cx("inline-block max-w-full truncate rounded-full px-2 py-0.5 align-top text-[11px] font-semibold", "bg-pos-brand-soft text-pos-brand-ink")}>{CHANNEL_LABEL[o.channel]}</span>
                               {o.taken_by && <p className="text-xs break-words text-pos-slate">{o.taken_by}</p>}
                             </td>
                             <td rowSpan={span} className="px-2 py-3 text-right tabular-nums">

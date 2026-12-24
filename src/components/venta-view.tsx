@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Check, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeftRight, Ban, Banknote, Check, Plus, Trash2, TrendingUp, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
@@ -24,6 +24,8 @@ import {
   Field,
   Input,
   inputClass,
+  Kpi,
+  linkButtonClass,
   Modal,
   MoneyInput,
   QtyInput,
@@ -50,7 +52,7 @@ function paymentLabel(s: Pick<Sale, "cash_cents" | "transfer_cents" | "transfer_
 }
 
 export function VentaView() {
-  const { shift, refresh: refreshShift } = useShift();
+  const { shift, totals, refresh: refreshShift } = useShift();
   const { channels, canManage } = useBusiness();
   const toast = useToast();
 
@@ -200,7 +202,7 @@ export function VentaView() {
           action={
             <Link
               href="/ajustes"
-              className="inline-flex h-10 items-center justify-center rounded-xl bg-pos-brand px-4 text-sm font-semibold text-white hover:bg-pos-brand-hover"
+              className={linkButtonClass}
             >
               Abrir turno
             </Link>
@@ -208,10 +210,10 @@ export function VentaView() {
         />
       )}
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_21.25rem] xl:grid-cols-[minmax(0,1fr)_23.75rem]">
         {/* Productos */}
         <Card className="flex min-w-0 flex-col">
-          <div className="flex flex-col gap-3 p-4 sm:p-5 xl:flex-row xl:items-center">
+          <div className="flex flex-col gap-3 p-4 sm:p-5 2xl:flex-row 2xl:items-center">
             <SearchInput label="Buscar productos" value={search} onChange={(e) => setSearch(e.target.value)} />
             <div className="flex gap-2">
               <select
@@ -243,7 +245,7 @@ export function VentaView() {
                   canManage ? (
                     <Link
                       href="/catalogo"
-                      className="inline-flex h-10 items-center justify-center rounded-xl bg-pos-brand px-4 text-sm font-semibold text-white hover:bg-pos-brand-hover"
+                      className={linkButtonClass}
                     >
                       Crear mi primer producto
                     </Link>
@@ -266,8 +268,8 @@ export function VentaView() {
                         type="button"
                         onClick={() => addItem(item)}
                         className={cx(
-                          "relative flex min-h-28 flex-col justify-between rounded-card border bg-pos-card p-4 text-left transition-colors hover:border-pos-slate/50 active:bg-pos-brand-soft",
-                          inCart ? "border-pos-brand ring-1 ring-pos-brand" : "border-pos-line",
+                          "relative flex min-h-28 flex-col justify-between rounded-card border p-4 text-left shadow-card transition-[border-color,box-shadow,background-color] hover:border-pos-brand hover:shadow-hover active:bg-pos-brand-soft",
+                          inCart ? "border-pos-brand bg-pos-brand-soft/60 ring-1 ring-pos-brand" : "border-pos-edge bg-pos-card",
                         )}
                       >
                         <span>
@@ -291,7 +293,7 @@ export function VentaView() {
         </Card>
 
         {/* Detalle de venta */}
-        <Card className="flex flex-col self-start lg:sticky lg:top-[80px]">
+        <Card className="flex flex-col self-start lg:sticky lg:top-24">
           <CardTitle
             action={
               lines.length > 0 && (
@@ -465,15 +467,22 @@ export function VentaView() {
       </div>
 
       {/* Ventas del turno */}
+      {shift && totals && (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <Kpi icon={TrendingUp} label="Ventas del turno" value={formatRD(totals.sales_total_cents)} sub={`${totals.sales_count} ${totals.sales_count === 1 ? "venta pagada" : "ventas pagadas"}`} accent />
+          <Kpi icon={Banknote} label="En efectivo" value={formatRD(totals.sales_cash_cents)} />
+          <Kpi icon={ArrowLeftRight} label="Por transferencia" value={formatRD(totals.sales_transfer_cents)} />
+        </div>
+      )}
       <Card>
-        <CardTitle action={<span className="text-xs text-pos-slate">{sales.filter((s) => s.status === "paid").length} pagadas</span>}>
+        <CardTitle action={<span className="text-[0.8125rem] text-pos-slate">{sales.filter((s) => s.status === "paid").length} pagadas</span>}>
           Ventas del turno
         </CardTitle>
         {sales.length === 0 ? (
           <Empty>{shift ? "Todavía no hay ventas en este turno." : "Sin turno abierto."}</Empty>
         ) : (
           <>
-          <ul className="divide-y divide-pos-line pt-2 md:hidden lg:block xl:hidden">
+          <ul className="divide-y divide-pos-line md:hidden lg:block xl:hidden">
             {sales.map((s) => {
               const voided = s.status === "voided";
               return (
@@ -494,7 +503,7 @@ export function VentaView() {
                   <div className="flex shrink-0 flex-col items-end gap-1">
                     <p className={cx("font-semibold whitespace-nowrap tabular-nums", voided ? "line-through" : "text-pos-ok-ink")}>{formatRD(s.total_cents)}</p>
                     {voided ? (
-                      <Badge muted>Anulada</Badge>
+                      <Badge tone="danger">Anulada</Badge>
                     ) : (
                       <Button size="sm" variant="ghost" className="-mr-3" onClick={() => setVoiding(s)}>
                         <Ban aria-hidden /> Anular
@@ -521,7 +530,9 @@ export function VentaView() {
                 {sales.map((s) => (
                   <tr key={s.id} className={s.status === "voided" ? "text-pos-slate" : ""}>
                     <td className="px-5 py-3 whitespace-nowrap">{formatTime(s.created_at)}</td>
-                    <td className="px-3 py-3">{CHANNEL_LABEL[s.channel]}</td>
+                    <td className="px-3 py-3">
+                      <Badge tone="brand">{CHANNEL_LABEL[s.channel]}</Badge>
+                    </td>
                     <td className="max-w-[280px] px-3 py-3">
                       <p className="truncate">{s.items.map((i) => `${i.quantity}× ${i.item_name}`).join(", ")}</p>
                       {s.note && <p className="truncate text-xs text-pos-slate">Nota: {s.note}</p>}
@@ -542,7 +553,7 @@ export function VentaView() {
                           <Ban aria-hidden /> Anular
                         </Button>
                       ) : (
-                        <Badge muted>Anulada</Badge>
+                        <Badge tone="danger">Anulada</Badge>
                       )}
                     </td>
                   </tr>

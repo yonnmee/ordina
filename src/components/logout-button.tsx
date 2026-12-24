@@ -18,7 +18,7 @@ export function LogoutButton({ className }: { className?: string }) {
       }}
       className={cx("disabled:opacity-50", className)}
     >
-      <LogOut aria-hidden className="h-5 w-5 shrink-0" strokeWidth={1.8} />
+      <LogOut aria-hidden className="h-[18px] w-[18px] shrink-0 text-pos-slate" strokeWidth={1.8} />
       Cerrar sesión
     </button>
   );

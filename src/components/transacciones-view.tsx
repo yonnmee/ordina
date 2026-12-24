@@ -143,8 +143,8 @@ export function TransaccionesView() {
     <div className="flex flex-col gap-4 sm:gap-5">
       <BusinessTabs income={ready ? sum("income") : null} expenses={ready ? sum("expense") : null} />
 
-      <div className="-mx-4 -mt-4 flex flex-col gap-3 sm:-mx-6 sm:-mt-5 lg:mx-0 lg:mt-0 lg:flex-row lg:items-center">
-        <div role="radiogroup" aria-label="Filtrar transacciones" className="mx-4 mt-4 flex rounded-full border border-pos-edge bg-pos-card p-1 sm:mx-6 lg:mx-0 lg:mt-0 lg:w-80">
+      <div className="-mx-4 -mt-4 flex flex-col gap-3 sm:-mx-6 sm:-mt-5 md:mx-0 md:mt-0 md:flex-row md:items-center">
+        <div role="radiogroup" aria-label="Filtrar transacciones" className="mx-4 mt-4 flex rounded-full border border-pos-edge bg-pos-card p-1 shadow-card sm:mx-6 md:mx-0 md:mt-0 md:w-80">
           {FILTERS.map((f) => (
             <button
               key={f.value}
@@ -152,13 +152,13 @@ export function TransaccionesView() {
               role="radio"
               aria-checked={filter === f.value}
               onClick={() => setFilter(f.value)}
-              className={cx("h-10 flex-1 rounded-full text-sm font-semibold transition-colors lg:h-8", filter === f.value ? "bg-pos-brand text-white" : "text-pos-slate hover:text-pos-ink")}
+              className={cx("h-10 flex-1 rounded-full text-sm font-semibold transition-colors md:h-9", filter === f.value ? "bg-pos-brand text-white shadow-[0_1px_4px_rgb(8_102_232/0.3)]" : "text-pos-slate hover:text-pos-brand-ink")}
             >
               {f.label}
             </button>
           ))}
         </div>
-        <SearchInput label="Buscar transacciones" className="mx-4 sm:mx-6 lg:mx-0" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <SearchInput label="Buscar transacciones" className="mx-4 sm:mx-6 md:mx-0" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
 
       {error && (
@@ -173,8 +173,8 @@ export function TransaccionesView() {
       )}
 
       {days.length > 0 ? (
-        <Card className="-mx-4 min-w-0 overflow-hidden rounded-none border-x-0 sm:-mx-6 lg:mx-0 lg:rounded-card lg:border-x">
-          <div aria-hidden className="hidden grid-cols-[2.25rem_minmax(0,2fr)_minmax(0,1fr)_8rem_8rem] gap-4 px-5 py-2.5 text-xs font-medium text-pos-slate lg:grid">
+        <Card className="-mx-4 min-w-0 overflow-hidden rounded-none border-x-0 sm:-mx-6 md:mx-0 md:rounded-card md:border-x">
+          <div aria-hidden className="hidden grid-cols-[2.25rem_minmax(0,2fr)_minmax(0,1fr)_8rem_8rem] gap-4 bg-pos-soft px-5 py-3 text-xs font-semibold text-pos-slate lg:grid">
             <span />
             <span>Descripción</span>
             <span>Categoría</span>
@@ -183,7 +183,7 @@ export function TransaccionesView() {
           </div>
           {days.map(([day, list]) => (
             <section key={day} aria-label={dayLabel(day)}>
-              <h2 className="border-y border-pos-line bg-pos-bg px-4 py-2 text-xs font-semibold tracking-[0.06em] text-pos-slate sm:px-6 lg:px-5">{dayLabel(day)}</h2>
+              <h2 className="border-y border-pos-line bg-pos-fill/60 px-4 py-2 text-xs font-semibold tracking-[0.06em] text-pos-slate sm:px-6 lg:px-5">{dayLabel(day)}</h2>
               <ul className="divide-y divide-pos-line">
                 {list.map((t) => (
                   <Row key={t.id} t={t} />
@@ -220,8 +220,8 @@ function Row({ t }: { t: Transaction }) {
   const income = t.kind === "income";
   const Icon = t.icon;
   return (
-    <li className="flex items-center gap-3 px-4 py-3 text-sm sm:px-6 lg:grid lg:grid-cols-[2.25rem_minmax(0,2fr)_minmax(0,1fr)_8rem_8rem] lg:gap-4 lg:px-5">
-      <span aria-hidden className={cx("flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white", income ? "bg-pos-brand" : "bg-pos-expense", t.voided && "opacity-40")}>
+    <li className="flex items-center gap-3 px-4 py-3.5 text-sm transition-colors hover:bg-pos-soft sm:px-6 lg:grid lg:grid-cols-[2.25rem_minmax(0,2fr)_minmax(0,1fr)_8rem_8rem] lg:gap-4 lg:px-5">
+      <span aria-hidden className={cx("flex h-9 w-9 shrink-0 items-center justify-center rounded-full", income ? "bg-pos-brand-soft text-pos-brand" : "bg-pos-expense-soft text-pos-expense", t.voided && "opacity-40")}>
         <Icon className="h-[18px] w-[18px]" strokeWidth={1.9} />
       </span>
       <div className={cx("min-w-0 flex-1", t.voided && "text-pos-slate")}>
@@ -237,14 +237,18 @@ function Row({ t }: { t: Transaction }) {
           {t.note && <span className="hidden lg:inline"> · {t.note}</span>}
         </p>
       </div>
-      <span className="hidden truncate text-pos-slate lg:block">{t.category}</span>
+      <span className="hidden min-w-0 lg:block">
+        <Badge tone={income ? "brand" : "neutral"}>
+          <span className="truncate">{t.category}</span>
+        </Badge>
+      </span>
       <span className="hidden text-pos-slate lg:block">{t.method}</span>
       <span className="flex shrink-0 flex-col items-end gap-0.5">
         <span className={cx("font-semibold whitespace-nowrap tabular-nums", t.voided ? "text-pos-slate line-through" : income ? "text-pos-ok-ink" : "text-pos-rose-ink")}>
           {income ? "+" : "−"}
           {formatRD(t.cents)}
         </span>
-        {t.voided && <Badge>{income ? "Anulada" : "Anulado"}</Badge>}
+        {t.voided && <Badge tone="danger">{income ? "Anulada" : "Anulado"}</Badge>}
       </span>
     </li>
   );

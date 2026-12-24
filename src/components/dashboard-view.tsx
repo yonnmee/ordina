@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, ChevronRight, Landmark, Minus, TrendingDown, TrendingUp } from "lucide-react";
+import { Banknote, ChartColumn, ChartPie, ChevronRight, CircleDollarSign, HandCoins, Landmark, ReceiptText, ShoppingBag, TrendingUp, Users, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { accruedDaily, accruedHourly, customerTotals, orderBalance, orderDate, PERIODS, periodRange, receivablesByMonth, trendPercent } from "@/lib/business";
@@ -15,16 +15,21 @@ import { AGES, ReceivablesChart } from "./dashboard-charts";
 import { PeriodSelect, usePeriodReport, usePreviousTotals } from "./period-report";
 import { GettingStarted } from "./getting-started";
 import { useShift } from "./shift-context";
-import { Alert, Amount, Card, cx, Segmented } from "./ui";
+import { Alert, Card, cx, Kpi, PageAction, Segmented } from "./ui";
 
 /** /api/orders devuelve los pedidos activos y los más recientes, hasta este número. */
 const ORDERS_LIMIT = 300;
 
-function Panel({ title, action, link, className, children }: { title: string; action?: ReactNode; link?: { href: string; label: string }; className?: string; children: ReactNode }) {
+function Panel({ title, icon: Icon, action, link, className, children }: { title: string; icon: LucideIcon; action?: ReactNode; link?: { href: string; label: string }; className?: string; children: ReactNode }) {
   return (
     <Card className={cx("flex min-w-0 flex-col", className)}>
-      <div className="flex min-h-15 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-pos-line px-5 py-3">
-        <h2 className="text-[15px] font-semibold text-pos-ink">{title}</h2>
+      <div className="mx-5 flex min-h-18 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-pos-line py-3">
+        <h2 className="flex min-w-0 items-center gap-3 text-lg leading-snug font-semibold text-pos-ink">
+          <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-pos-brand-soft text-pos-brand">
+            <Icon className="h-5 w-5" strokeWidth={2.1} />
+          </span>
+          {title}
+        </h2>
         {action}
       </div>
       <div className="flex flex-1 flex-col gap-4 p-5">{children}</div>
@@ -69,62 +74,45 @@ export function DashboardView() {
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
-      <GettingStarted />
       <BusinessTabs income={known ? (t?.sales_total_cents ?? 0) : null} expenses={known ? (t?.expenses_total_cents ?? 0) : null} />
-      <div className="sm:w-52 lg:-mt-[50px] lg:self-end">
+      <PageAction>
         <PeriodSelect value={period} onChange={setPeriod} />
-      </div>
+      </PageAction>
+      <GettingStarted />
       {error && <Alert tone="error">{error}</Alert>}
       {ordersError && <Alert tone="error">{ordersError}</Alert>}
 
-      {/* Una sola tarjeta: las líneas divisorias son el fondo que se ve entre las celdas. */}
-      <Card className={cx("grid grid-cols-2 gap-px overflow-hidden bg-pos-line md:grid-cols-6 xl:grid-cols-5", loading && report && "opacity-60")}>
-        <Metric href="/pedidos" label="Cuentas por cobrar" value={unpaid ? formatRD(unpaid.reduce((s, o) => s + orderBalance(o), 0)) : "—"} sub={pending} brand className="col-span-2 xl:col-span-1" />
-        <Metric href="/transacciones" label="Ventas totales" value={money(t?.sales_total_cents)} sub={sub} trend={t && trendPercent(t.sales_total_cents, previous?.sales_total_cents)} brand className="col-span-2 xl:col-span-1" />
-        <Metric href="/reporte" label="Utilidades" value={money(t?.net_balance_cents)} sub={sub} trend={t && trendPercent(t.net_balance_cents, previous?.net_balance_cents)} className="col-span-2 xl:order-1 xl:col-span-1" />
-        <Metric href="/pedidos" label="Pedidos por cobrar" value={unpaid ? String(unpaid.length) : "—"} sub={pending} className="md:col-span-3 xl:col-span-1" />
-        <Metric href="/pedidos" label="Clientes" value={customers ? `${customers.length}${partial ? "+" : ""}` : "—"} sub={`Con pedidos · ${sub}`} className="md:col-span-3 xl:order-2 xl:col-span-1" />
-      </Card>
+      <div className={cx("grid grid-cols-1 gap-3 md:grid-cols-6", loading && report && "opacity-60")}>
+        <div className="md:col-span-2">
+          <Kpi href="/pedidos" icon={Wallet} label="Cuentas por cobrar" value={unpaid ? formatRD(unpaid.reduce((s, o) => s + orderBalance(o), 0)) : "—"} sub={pending} accent />
+        </div>
+        <div className="md:col-span-2">
+          <Kpi href="/transacciones" icon={TrendingUp} label="Ventas totales" value={money(t?.sales_total_cents)} sub={sub} trend={t && trendPercent(t.sales_total_cents, previous?.sales_total_cents)} />
+        </div>
+        <div className="md:col-span-2">
+          <Kpi href="/reporte" icon={CircleDollarSign} label="Utilidades" value={money(t?.net_balance_cents)} sub={sub} trend={t && trendPercent(t.net_balance_cents, previous?.net_balance_cents)} />
+        </div>
+        <div className="md:col-span-3">
+          <Kpi href="/pedidos" icon={ReceiptText} label="Pedidos por cobrar" value={unpaid ? String(unpaid.length) : "—"} sub={pending} />
+        </div>
+        <div className="md:col-span-3">
+          <Kpi href="/pedidos" icon={Users} label="Clientes" value={customers ? `${customers.length}${partial ? "+" : ""}` : "—"} sub={`Con pedidos · ${sub}`} />
+        </div>
+      </div>
 
       <IncomePanel report={report} orders={orders} from={from} to={to} loading={loading} known={known} />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:gap-5 md:grid-cols-2 xl:grid-cols-5">
-        <Panel title="Cuentas por cobrar" link={{ href: "/pedidos", label: "Ver pedidos" }} className="xl:col-span-3">
+        <Panel icon={HandCoins} title="Cuentas por cobrar" link={{ href: "/pedidos", label: "Ver pedidos" }} className="xl:col-span-3">
           {!orders ? <Nothing>{ordersError ? "No se pudo cargar." : "Cargando…"}</Nothing> : unpaid!.length === 0 ? <Nothing>No hay pedidos por cobrar.</Nothing> : <Receivables orders={orders} today={today} />}
         </Panel>
         <SalesPanel report={report} customers={customers} known={known} partial={partial} failed={!!ordersError} />
-        <Panel title="Gastos por categoría" link={{ href: "/gastos", label: "Ver gastos" }} className="xl:col-span-3">
+        <Panel icon={ChartPie} title="Gastos por categoría" link={{ href: "/gastos", label: "Ver gastos" }} className="xl:col-span-3">
           {report ? <ExpenseRing report={report} /> : <Nothing>{loading ? "Cargando…" : error ? "No se pudo cargar." : "Sin gastos en estas fechas."}</Nothing>}
         </Panel>
         <AccountsPanel />
       </div>
     </div>
-  );
-}
-
-function Metric({ href, label, value, sub, trend, brand, className }: { href: string; label: string; value: string; sub: string; trend?: number | null; brand?: boolean; className?: string }) {
-  const up = (trend ?? 0) > 0;
-  const Icon = !trend ? Minus : up ? TrendingUp : TrendingDown;
-  return (
-    <Link href={href} className={cx("flex min-w-0 flex-col gap-1 bg-pos-card px-5 py-4 transition-colors -outline-offset-2 hover:bg-pos-soft xl:px-4 2xl:px-5", className)}>
-      <span className="text-[13px] font-medium text-pos-slate">{label}</span>
-      <span className={cx("text-[22px] leading-tight font-bold xl:text-[19px] 2xl:text-[22px]", brand ? "text-pos-brand" : "text-pos-ink")}>
-        <Amount value={value} />
-      </span>
-      <span className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-pos-slate">
-        {sub}
-        {trend !== null && trend !== undefined && (
-          <span title="Frente al período anterior" className={cx("flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-semibold", !trend ? "bg-pos-fill text-pos-slate" : up ? "bg-pos-ok-soft text-pos-ok-ink" : "bg-pos-rose-soft text-pos-rose-ink")}>
-            <Icon aria-hidden className="h-3 w-3" strokeWidth={2.4} />
-            <span className="tabular-nums">
-              {!trend ? "" : up ? "+" : "−"}
-              {Math.abs(trend)}%
-            </span>
-            <span className="sr-only">frente al período anterior</span>
-          </span>
-        )}
-      </span>
-    </Link>
   );
 }
 
@@ -139,6 +127,7 @@ function IncomePanel({ report, orders, from, to, loading, known }: { report: Ran
   }, [report, orders, basis, from, to]);
   return (
     <Panel
+      icon={ChartColumn}
       title="Ingresos vs gastos"
       action={
         <Segmented
@@ -187,7 +176,7 @@ function Receivables({ orders, today }: { orders: Order[]; today: string }) {
 function SalesPanel({ report, customers, known, partial, failed }: { report: RangeReport | null; customers: ReturnType<typeof customerTotals> | null; known: boolean; partial: boolean; failed: boolean }) {
   const [by, setBy] = useState<"customers" | "products">("customers");
   return (
-    <Panel title="Ventas" link={{ href: "/reporte", label: "Ver reporte completo" }} className="xl:col-span-2">
+    <Panel icon={ShoppingBag} title="Ventas" link={{ href: "/reporte", label: "Ver reporte completo" }} className="xl:col-span-2">
       <Segmented
         label="Ventas por"
         size="sm"
@@ -260,7 +249,7 @@ function AccountsPanel() {
   const failed = error ?? banksError;
 
   return (
-    <Panel title="Cuentas y cajas" link={{ href: "/ajustes", label: shift ? "Ver turno y cuentas" : "Abrir turno" }} className="xl:col-span-2">
+    <Panel icon={Landmark} title="Cuentas y cajas" link={{ href: "/ajustes", label: shift ? "Ver turno y cuentas" : "Abrir turno" }} className="xl:col-span-2">
       <ul className="-my-3 divide-y divide-pos-line">
         <AccountRow icon="cash" name="Caja" detail={shift ? "Efectivo esperado ahora" : loading ? "Cargando…" : "Sin turno abierto"} value={totals ? formatRD(totals.expected_cash_cents) : "—"} />
         {rows.map((r) => (
@@ -276,7 +265,7 @@ function AccountRow({ icon, name, detail, value }: { icon: "cash" | "bank"; name
   const Icon = icon === "cash" ? Banknote : Landmark;
   return (
     <li className="flex items-center gap-3 py-3">
-      <span aria-hidden className={cx("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", icon === "cash" ? "bg-pos-ok-soft text-pos-ok-ink" : "bg-pos-brand-soft text-pos-brand-ink")}>
+      <span aria-hidden className={cx("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", icon === "cash" ? "bg-pos-ok-soft text-pos-ok-ink" : "bg-pos-brand-soft text-pos-brand")}>
         <Icon className="h-[18px] w-[18px]" strokeWidth={1.9} />
       </span>
       <span className="min-w-0 flex-1">

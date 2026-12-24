@@ -7,9 +7,7 @@ import { api } from "@/lib/client";
 import type { CatalogItem, Shift } from "@/lib/types";
 import { useBusiness } from "./business-context";
 import { useShift } from "./shift-context";
-import { Card, CardTitle, cx, EmptyState } from "./ui";
-
-const CTA = "inline-flex h-10 items-center justify-center rounded-xl bg-pos-brand px-4 text-sm font-semibold text-white hover:bg-pos-brand-hover";
+import { Card, CardTitle, cx, EmptyState, linkButtonClass } from "./ui";
 
 /** Primeros pasos de un negocio nuevo, con estados vacíos accionables. No se muestra cuando ya está en marcha. */
 export function GettingStarted() {
@@ -41,7 +39,7 @@ export function GettingStarted() {
     <Card>
       <CardTitle>Primeros pasos</CardTitle>
       <div className="p-5">
-        <EmptyState title={pending.title} text={pending.text} action={<Link href={pending.href} className={CTA}>{pending.cta}</Link>} />
+        <EmptyState title={pending.title} text={pending.text} action={<Link href={pending.href} className={linkButtonClass}>{pending.cta}</Link>} />
       </div>
       <ol className="divide-y divide-pos-line border-t border-pos-line">
         {steps.map((s, i) => (

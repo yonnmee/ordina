@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Alert, Button, Field, Input } from "@/components/ui";
-import { OrdinaLogo } from "@/components/logo";
+import { AuthShell } from "@/components/auth-shell";
 import { api } from "@/lib/client";
 
 export function RegisterForm() {
@@ -16,14 +16,9 @@ export function RegisterForm() {
   const [busy, setBusy] = useState(false);
 
   return (
-    <div className="w-full max-w-md overflow-hidden rounded-3xl border border-pos-line bg-pos-card">
-      <div className="flex flex-col items-center gap-3 border-b border-pos-line px-6 py-8">
-        <OrdinaLogo className="h-12 w-auto" />
-        <p className="text-base font-semibold text-pos-ink">Registra tu negocio</p>
-        <p className="text-center text-sm text-pos-slate">Crea tu cuenta y empieza a vender en minutos.</p>
-      </div>
+    <AuthShell title="Registra tu negocio" text="Crea tu cuenta y empieza a vender en minutos.">
       <form
-        className="flex flex-col gap-4 p-6"
+        className="flex flex-col gap-4 p-6 sm:px-8"
         onSubmit={async (e) => {
           e.preventDefault();
           setError(null);
@@ -61,11 +56,11 @@ export function RegisterForm() {
         </Button>
         <p className="text-center text-sm text-pos-slate">
           ¿Ya tienes cuenta?{" "}
-          <Link href="/login" className="font-semibold text-pos-ink underline underline-offset-2">
+          <Link href="/login" className="font-semibold text-pos-link underline-offset-2 hover:underline">
             Inicia sesión
           </Link>
         </p>
       </form>
-    </div>
+    </AuthShell>
   );
 }
