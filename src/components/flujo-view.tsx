@@ -9,10 +9,13 @@ import { BusinessTabs } from "./business-tabs";
 import { Legend } from "./charts";
 import { PointsChart } from "./dashboard-charts";
 import { PeriodSelect, reportPoints, usePeriodReport } from "./period-report";
+import { useShift } from "./shift-context";
+import { ShiftPanel } from "./shift-panel";
 import { Alert, Card, CardTitle, cx, Empty, Kpi, PageAction } from "./ui";
 
 export function FlujoView() {
-  const { period, setPeriod, report, loading, error } = usePeriodReport();
+  const { shift } = useShift();
+  const { period, setPeriod, report, loading, error } = usePeriodReport("month", shift?.id);
   const t = report?.totals;
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
@@ -20,29 +23,34 @@ export function FlujoView() {
       <PageAction>
         <PeriodSelect value={period} onChange={setPeriod} />
       </PageAction>
-      {error && <Alert tone="error">{error}</Alert>}
-      {!report || !t ? (
-        !error && (
-          <Card>
-            <Empty>{loading ? "Cargando…" : `No hay turnos en este período (${PERIODS.find((p) => p.value === period)!.label.toLowerCase()}).`}</Empty>
-          </Card>
-        )
-      ) : (
-        <div className={cx("flex flex-col gap-4 sm:gap-5", loading && "opacity-60")}>
-          <div className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-3">
-            <Kpi tone="income" icon={ArrowDownLeft} label="Entró" value={formatRD(t.sales_total_cents)} sub={`Efectivo ${formatRD(t.sales_cash_cents)}`} />
-            <Kpi tone="expense" icon={ArrowUpRight} label="Salió" value={formatRD(t.expenses_total_cents)} sub={`De caja ${formatRD(t.expenses_cash_cents)}`} />
-            <Kpi icon={Scale} label="Flujo neto" value={formatRD(t.net_balance_cents)} sub="Entró menos salió" />
-          </div>
-          <Card>
-            <CardTitle action={<Legend items={[{ color: "var(--pos-brand)", label: "Ingresos" }, { color: "var(--pos-expense)", label: "Egresos" }]} />}>Ingresos y egresos</CardTitle>
-            <div className="p-5">
-              <PointsChart points={reportPoints(report)} label="Ingresos y egresos del período" />
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 sm:gap-5 2xl:grid-cols-[24rem_minmax(0,1fr)]">
+        <ShiftPanel />
+        <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
+          {error && <Alert tone="error">{error}</Alert>}
+          {!report || !t ? (
+            !error && (
+              <Card>
+                <Empty>{loading ? "Cargando…" : `No hay turnos en este período (${PERIODS.find((p) => p.value === period)!.label.toLowerCase()}).`}</Empty>
+              </Card>
+            )
+          ) : (
+            <div className={cx("flex flex-col gap-4 sm:gap-5", loading && "opacity-60")}>
+              <div className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-3">
+                <Kpi tone="income" icon={ArrowDownLeft} label="Entró" value={formatRD(t.sales_total_cents)} sub={`Efectivo ${formatRD(t.sales_cash_cents)}`} />
+                <Kpi tone="expense" icon={ArrowUpRight} label="Salió" value={formatRD(t.expenses_total_cents)} sub={`De caja ${formatRD(t.expenses_cash_cents)}`} />
+                <Kpi icon={Scale} label="Flujo neto" value={formatRD(t.net_balance_cents)} sub="Entró menos salió" />
+              </div>
+              <Card>
+                <CardTitle action={<Legend items={[{ color: "var(--pos-brand)", label: "Ingresos" }, { color: "var(--pos-expense)", label: "Egresos" }]} />}>Ingresos y egresos</CardTitle>
+                <div className="p-5">
+                  <PointsChart points={reportPoints(report)} label="Ingresos y egresos del período" />
+                </div>
+              </Card>
+              <CashByShift report={report} />
             </div>
-          </Card>
-          <CashByShift report={report} />
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

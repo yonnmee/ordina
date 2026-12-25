@@ -23,7 +23,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     const saleId = await withTransaction(async (conn) => {
       // Igual que en Venta: primero el turno, luego el pedido.
       const shift = await getOpenShift(conn, businessId, { forUpdate: true });
-      if (!shift) throw new HttpError(409, "No hay turno abierto para registrar el pago. Abre uno en Ajustes.");
+      if (!shift) throw new HttpError(409, "No hay turno abierto para registrar el pago. Abre uno en Flujo de caja.");
       const order = await lockOrder(conn, businessId, id);
       if (order.status === "cancelled") throw new HttpError(409, "Este pedido está cancelado.");
       if (isPaid(order)) throw new HttpError(409, "Este pedido ya está pagado. Se actualizó la lista.");

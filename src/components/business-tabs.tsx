@@ -6,12 +6,12 @@ import { formatRD } from "@/lib/money";
 import { cx } from "./ui";
 
 const TABS = [
-  { href: "/dashboard", label: "Dashboard" },
+  { href: "/dashboard", label: "Inicio" },
   { href: "/transacciones", label: "Transacciones" },
 ];
 
 /**
- * Móvil: totales en una línea y pestañas de Dashboard y Transacciones.
+ * Móvil: totales en una línea y pestañas de Inicio y Transacciones.
  * En pantallas más grandes no hacen falta: esas vistas están en el menú lateral.
  */
 export function BusinessTabs({ income, expenses }: { income: number | null; expenses: number | null }) {

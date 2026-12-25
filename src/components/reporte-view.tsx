@@ -155,7 +155,7 @@ export function ReporteView() {
       {(rangeError ?? error) && <Alert tone="error">{rangeError ?? error}</Alert>}
       {!loading && !report && !error && !rangeError && (
         <Card>
-          <Empty>{mode === "range" ? "No hay turnos en esas fechas. Prueba con otro rango." : "Todavía no hay turnos. Abre el primero en Ajustes."}</Empty>
+          <Empty>{mode === "range" ? "No hay turnos en esas fechas. Prueba con otro rango." : "Todavía no hay turnos. Abre el primero en Flujo de caja."}</Empty>
         </Card>
       )}
 

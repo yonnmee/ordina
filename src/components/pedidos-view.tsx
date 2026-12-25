@@ -313,7 +313,7 @@ export function PedidosView() {
       {!shift && (
         <Alert>
           Sin turno abierto puedes crear, entregar y cancelar pedidos, pero para marcarlos como pagados{" "}
-          <Link href="/ajustes" className="font-semibold text-pos-link underline underline-offset-2">
+          <Link href="/flujo-de-caja" className="font-semibold text-pos-link underline underline-offset-2">
             abre un turno
           </Link>
           .
@@ -918,8 +918,8 @@ function PayDialog({
         {!hasShift && (
           <Alert tone="error">
             No hay turno abierto.{" "}
-            <Link href="/ajustes" className="underline">
-              Abre uno en Ajustes
+            <Link href="/flujo-de-caja" className="underline">
+              Abre uno en Flujo de caja
             </Link>
             .
           </Alert>

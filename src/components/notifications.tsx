@@ -30,7 +30,7 @@ export function Notifications() {
   }, [pathname]);
 
   const items = [
-    ...(!loading && !error && !shift ? [{ href: "/ajustes", title: "No hay turno abierto", detail: "Ábrelo para registrar ventas y gastos." }] : []),
+    ...(!loading && !error && !shift ? [{ href: "/flujo-de-caja", title: "No hay turno abierto", detail: "Ábrelo para registrar ventas y gastos." }] : []),
     ...(overdue > 0 ? [{ href: "/pedidos", title: plural(overdue, "pedido vencido", "pedidos vencidos"), detail: "Pasó su entrega y falta cobrar." }] : []),
     ...(low > 0 ? [{ href: "/inventario", title: plural(low, "insumo con stock bajo", "insumos con stock bajo"), detail: "Conviene reponer." }] : []),
   ];

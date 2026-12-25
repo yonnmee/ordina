@@ -201,7 +201,7 @@ export function VentaView() {
           text="Sin un turno abierto no se pueden cobrar ventas. Indica quién abre y con cuánto efectivo empieza la caja."
           action={
             <Link
-              href="/ajustes"
+              href="/flujo-de-caja"
               className={linkButtonClass}
             >
               Abrir turno

@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, ChartColumn, ChartPie, ChevronRight, CircleDollarSign, HandCoins, Landmark, ReceiptText, ShoppingBag, TrendingUp, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Banknote, ChartColumn, ChartPie, ChevronRight, CircleDollarSign, HandCoins, Landmark, Minus, Plus, ReceiptText, ShoppingBag, TrendingUp, Users, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { accruedDaily, accruedHourly, customerTotals, orderBalance, orderDate, PERIODS, periodRange, receivablesByMonth, trendPercent } from "@/lib/business";
@@ -19,6 +19,8 @@ import { Alert, Card, cx, Kpi, PageAction, Segmented } from "./ui";
 
 /** /api/orders devuelve los pedidos activos y los más recientes, hasta este número. */
 const ORDERS_LIMIT = 300;
+
+const QUICK_ACTION = "inline-flex h-12 items-center justify-center gap-2 rounded-xl text-base font-semibold text-white shadow-card transition-opacity hover:opacity-90 sm:w-40";
 
 function Panel({ title, icon: Icon, action, link, className, children }: { title: string; icon: LucideIcon; action?: ReactNode; link?: { href: string; label: string }; className?: string; children: ReactNode }) {
   return (
@@ -78,6 +80,14 @@ export function DashboardView() {
       <PageAction>
         <PeriodSelect value={period} onChange={setPeriod} />
       </PageAction>
+      <div className="grid grid-cols-2 gap-3 sm:flex">
+        <Link href="/venta" className={cx(QUICK_ACTION, "bg-pos-ok-ink")}>
+          <Plus aria-hidden className="h-5 w-5" strokeWidth={2.4} /> Venta
+        </Link>
+        <Link href="/gastos" className={cx(QUICK_ACTION, "bg-pos-rose")}>
+          <Minus aria-hidden className="h-5 w-5" strokeWidth={2.4} /> Gasto
+        </Link>
+      </div>
       <GettingStarted />
       {error && <Alert tone="error">{error}</Alert>}
       {ordersError && <Alert tone="error">{ordersError}</Alert>}
@@ -249,7 +259,7 @@ function AccountsPanel() {
   const failed = error ?? banksError;
 
   return (
-    <Panel icon={Landmark} title="Cuentas y cajas" link={{ href: "/ajustes", label: shift ? "Ver turno y cuentas" : "Abrir turno" }} className="xl:col-span-2">
+    <Panel icon={Landmark} title="Cuentas y cajas" link={{ href: "/flujo-de-caja", label: shift ? "Ver turno" : "Abrir turno" }} className="xl:col-span-2">
       <ul className="-my-3 divide-y divide-pos-line">
         <AccountRow icon="cash" name="Caja" detail={shift ? "Efectivo esperado ahora" : loading ? "Cargando…" : "Sin turno abierto"} value={totals ? formatRD(totals.expected_cash_cents) : "—"} />
         {rows.map((r) => (

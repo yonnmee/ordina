@@ -76,7 +76,7 @@ export async function POST(request: Request) {
 
     const saleId = await withTransaction(async (conn) => {
       const shift = await getOpenShift(conn, businessId, { forUpdate: true });
-      if (!shift) throw new HttpError(409, "No hay turno abierto. Abre uno en Ajustes.");
+      if (!shift) throw new HttpError(409, "No hay turno abierto. Abre uno en Flujo de caja.");
 
       // Precios vigentes del catálogo.
       const ids = [

@@ -6,8 +6,8 @@ import { LogoutButton } from "./logout-button";
 import { Card, CardTitle, Modal } from "./ui";
 
 const TIPS = [
-  ["Abrir turno", "Ajustes → escribe quién abre y el fondo inicial."],
-  ["Registrar venta", "Ventas → toca los productos, elige canal y pago, y confirma."],
+  ["Abrir turno", "Flujo de caja → escribe quién abre y el fondo inicial."],
+  ["Registrar venta", "Inicio → botón Venta → toca los productos, elige canal y pago, y confirma."],
   ["Anular", "Ventas y gastos no se borran: se anulan con un motivo."],
   ["Cerrar el día", "Reportes → cuenta el efectivo, escríbelo y confirma el cierre."],
 ];

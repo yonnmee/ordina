@@ -1,15 +1,17 @@
 "use client";
 
-import { ArrowLeftRight, ChartColumn, ChartLine, ClipboardList, LayoutDashboard, Menu, Package, Receipt, Settings, ShoppingBag, Tag, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, ChartColumn, ChartLine, ClipboardList, LayoutDashboard, Menu, Package, Percent, Receipt, Settings, ShoppingBag, Tag, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { greeting } from "@/lib/time";
 import { OrdinaLogo, OrdinaMark } from "./logo";
+import { useShift } from "./shift-context";
 import { cx, Modal } from "./ui";
 
 type Section = { href: string; label: string; icon: LucideIcon };
 
-const DASHBOARD: Section = { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard };
+const HOME: Section = { href: "/dashboard", label: "Inicio", icon: LayoutDashboard };
 const TRANSACTIONS: Section = { href: "/transacciones", label: "Transacciones", icon: ArrowLeftRight };
 const EXPENSES: Section = { href: "/gastos", label: "Gastos", icon: Receipt };
 const SALES: Section = { href: "/venta", label: "Ventas", icon: ShoppingBag };
@@ -17,25 +19,42 @@ const CASH_FLOW: Section = { href: "/flujo-de-caja", label: "Flujo de caja", ico
 const REPORTS: Section = { href: "/reporte", label: "Reportes", icon: ChartColumn };
 const ORDERS: Section = { href: "/pedidos", label: "Pedidos", icon: ClipboardList };
 const CATALOG: Section = { href: "/catalogo", label: "Catálogo", icon: Tag };
+const TAXES: Section = { href: "/impuestos", label: "Impuestos", icon: Percent };
 const INVENTORY: Section = { href: "/inventario", label: "Inventario", icon: Package };
 const SETTINGS: Section = { href: "/ajustes", label: "Ajustes", icon: Settings };
 
-const MAIN = [DASHBOARD, TRANSACTIONS, EXPENSES, SALES, CASH_FLOW, REPORTS];
-const OPERATION = [ORDERS, CATALOG, INVENTORY, SETTINGS];
+const MAIN = [HOME, ORDERS, CATALOG, TRANSACTIONS, CASH_FLOW, REPORTS];
+const OPERATION = [TAXES, INVENTORY, SETTINGS];
 const SECTIONS = [...MAIN, ...OPERATION];
+/** Fuera del menú: se abren con los botones Venta y Gasto de Inicio (o con "+"). */
+const HIDDEN = [SALES, EXPENSES];
 /** Barra inferior: lo del día a día. El resto se abre con "Más". */
-const TABS = [DASHBOARD, SALES, ORDERS, EXPENSES];
+const TABS = [HOME, ORDERS, CATALOG, REPORTS];
 const MORE = SECTIONS.filter((s) => !TABS.includes(s));
 
 const isActive = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
 export function useSectionTitle(): string {
   const pathname = usePathname();
-  return SECTIONS.find((s) => isActive(pathname, s.href))?.label ?? "Ordina";
+  const hello = useGreeting();
+  if (isActive(pathname, HOME.href)) return hello;
+  return [...SECTIONS, ...HIDDEN].find((s) => isActive(pathname, s.href))?.label ?? "Ordina";
+}
+
+/** "Buenas tardes, Ana": saluda a quien abrió el turno; sin turno abierto, solo el saludo. */
+function useGreeting(): string {
+  const { shift } = useShift();
+  const [text, setText] = useState(() => greeting());
+  // La pantalla puede quedar abierta todo el día: el saludo cambia con la hora.
+  useEffect(() => {
+    const id = setInterval(() => setText(greeting()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  return shift ? `${text}, ${shift.opened_by}` : text;
 }
 
 export function PageTitle() {
-  return <h1 className="no-print hidden text-[2rem] leading-tight font-bold tracking-tight text-pos-ink md:block">{useSectionTitle()}</h1>;
+  return <h1 className="no-print hidden text-[2rem] leading-tight font-bold tracking-tight text-pos-ink md:block md:truncate md:pr-56">{useSectionTitle()}</h1>;
 }
 
 /** Móvil: barra inferior fija; el resto de las secciones se abre con "Más". */
@@ -51,8 +70,8 @@ export function MobileTabBar() {
       <nav aria-label="Secciones" className="no-print navy-panel fixed inset-x-0 bottom-0 z-40 pb-[env(safe-area-inset-bottom)] shadow-float md:hidden">
         <ul className="mx-auto grid max-w-xl grid-cols-5 px-1">
           {TABS.map(({ href, label, icon: Icon }) => {
-            // Transacciones es la segunda pestaña de Dashboard en móvil.
-            const active = isActive(pathname, href) || (href === DASHBOARD.href && isActive(pathname, TRANSACTIONS.href));
+            // Transacciones es la segunda pestaña de Inicio en móvil.
+            const active = isActive(pathname, href) || (href === HOME.href && isActive(pathname, TRANSACTIONS.href));
             return (
               <li key={href}>
                 <Link href={href} aria-current={isActive(pathname, href) ? "page" : undefined} className={item(active)}>
@@ -116,7 +135,7 @@ export function Sidebar() {
   };
   return (
     <aside className="no-print navy-curves fixed inset-y-0 left-0 z-40 hidden w-rail flex-col md:flex lg:w-sidebar">
-      <Link href="/dashboard" aria-label="Ordina · ir a Dashboard" className="flex h-24 shrink-0 items-center justify-center rounded-xl focus-visible:outline-pos-cyan lg:justify-start lg:px-9">
+      <Link href="/dashboard" aria-label="Ordina · ir a Inicio" className="flex h-24 shrink-0 items-center justify-center rounded-xl focus-visible:outline-pos-cyan lg:justify-start lg:px-9">
         <OrdinaLogo className="hidden h-11 w-auto lg:block" />
         <OrdinaMark className="h-10 w-10 lg:hidden" />
       </Link>

@@ -17,6 +17,13 @@ export function businessHour(value: string | Date): number {
   return new Date(toDate(value).getTime() - 4 * 3_600_000).getUTCHours();
 }
 
+/** Saludo según la hora de Santo Domingo: días de 5 a 11, tardes de 12 a 18 y noches el resto. */
+export function greeting(now: Date = new Date()): string {
+  const hour = businessHour(now);
+  if (hour >= 5 && hour < 12) return "Buenos días";
+  return hour >= 12 && hour < 19 ? "Buenas tardes" : "Buenas noches";
+}
+
 function toDate(value: string | Date): Date {
   return value instanceof Date ? value : new Date(value);
 }

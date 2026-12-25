@@ -20,7 +20,7 @@ src/
   lib/schema.ts                    Crea y migra tablas al arrancar (idempotente)
   lib/{catalog,sales,orders,queries,...}.ts   Consultas: todas reciben businessId
   app/register · login             Alta de negocio e inicio de sesión
-  app/(panel)/{dashboard,venta,gastos,pedidos,inventario,reporte,catalogo,ajustes}
+  app/(panel)/{dashboard,venta,gastos,pedidos,inventario,reporte,catalogo,impuestos,ajustes}
   app/api/...                      Rutas; el business_id sale SOLO de la cookie verificada
 ```
 
@@ -89,16 +89,17 @@ src/
 | Vista | Qué hace |
 |---|---|
 | Encabezado | En computadora: botón **+** (venta, pedido, gasto o insumo), buscador (abre Transacciones con lo escrito), turno, avisos (turno sin abrir, pedidos vencidos, stock bajo), negocio y menú de usuario. En móvil: título de la sección, turno, avisos y usuario. |
-| Navegación | En computadora, menú lateral con todas las secciones. En móvil y tableta, barra inferior con Dashboard, Ventas, Pedidos, Gastos y **Más** (el resto). |
-| **DASHBOARD** (`/dashboard`) | Cinco indicadores (por cobrar, ventas, pedidos por cobrar, utilidades y clientes), ingresos vs gastos, por cobrar según antigüedad, mejores clientes o más vendidos, gastos por categoría, y cuentas y cajas. Solo lee `/api/reports`, `/api/orders`, `/api/sales` y `/api/banks`. La tendencia compara con los mismos días del período anterior ("Hoy" no la muestra). **Pagado** son las ventas cobradas; **Causado** les suma lo que falta por cobrar de los pedidos, en la fecha en que se tomaron. La antigüedad se cuenta desde la entrega. Los clientes salen de los pedidos (los 300 más recientes): las ventas de mostrador no guardan cliente. De los bancos se muestra lo recibido en el turno, no el saldo: la app no lo guarda. |
+| Navegación | En computadora, menú lateral: Inicio, Pedidos, Catálogo, Transacciones, Flujo de caja y Reportes; en Operación, Impuestos, Inventario y Ajustes. En móvil, barra inferior con Inicio, Pedidos, Catálogo, Reportes y **Más** (el resto). Venta y Gastos se abren con los botones de Inicio o con **+**. |
+| **INICIO** (`/dashboard`) | Saludo según la hora a quien abrió el turno, botones **Venta** (verde) y **Gasto** (rojo), cinco indicadores (por cobrar, ventas, pedidos por cobrar, utilidades y clientes), ingresos vs gastos, por cobrar según antigüedad, mejores clientes o más vendidos, gastos por categoría, y cuentas y cajas. Solo lee `/api/reports`, `/api/orders`, `/api/sales` y `/api/banks`. La tendencia compara con los mismos días del período anterior ("Hoy" no la muestra). **Pagado** son las ventas cobradas; **Causado** les suma lo que falta por cobrar de los pedidos, en la fecha en que se tomaron. La antigüedad se cuenta desde la entrega. Los clientes salen de los pedidos (los 300 más recientes): las ventas de mostrador no guardan cliente. De los bancos se muestra lo recibido en el turno, no el saldo: la app no lo guarda. |
 | **TRANSACCIONES** (`/transacciones`) | Ventas y gastos juntos, agrupados por día, con filtro y búsqueda. Lee los últimos 7 turnos y permite ver los anteriores. |
-| **FLUJO DE CAJA** (`/flujo-de-caja`) | Lo que entró y salió en el período, por día, y el efectivo de cada turno. |
+| **FLUJO DE CAJA** (`/flujo-de-caja`) | Abrir turno y ver su cuadre en vivo; lo que entró y salió en el período, por día, y el efectivo de cada turno. |
 | **VENTA** | Productos activos por categoría, producto libre, canal (Mostrador y los que el negocio active), pago en efectivo, transferencia o mixto, nota, **descuento** (hasta 5 % libre; de 6 % a 10 % con la contraseña del admin; máximo 10 %) y lista de ventas del turno con **Anular**. |
 | **GASTOS** | Registrar gasto (descripción, categoría, Caja / Transferencia, monto) y lista del turno con **Anular**. Se puede crear una categoría nueva desde el formulario. |
 | **PEDIDOS** | Pedidos de Mostrador y de la App: filtros por estado y origen, columnas de ancho ajustable, **+ Nuevo pedido** (cliente, teléfono, entrega, productos, abono, nota) y botones para avanzar Pendiente → Preparando → Listo → Entregado o **Cancelar**. Al entregar se registra **una** venta pagada en el turno abierto (efectivo, transferencia o mixto) y queda en `orders.sale_id`; con "Ya cobrado" no se crea otra venta. El abono es informativo. |
 | **INVENTARIO** | Existencias, mínimo y aviso de stock bajo. Registrar **Entrada** (`purchase`), **Salida** (`waste`) o **Conteo físico** (`adjustment`, guarda la diferencia); cada uno escribe en `inventory_movements` y actualiza `inventory_items.stock_qty` en una transacción, sin dejar existencias negativas. **+ Nuevo insumo**. |
 | **REPORTE** | Elegir un turno o un **rango de fechas** (Desde – Hasta, suma todos los turnos de esas fechas; máximo un año) y canal, KPIs, gráficas, CSV, imprimir y confirmar el cierre. |
-| **AJUSTES** (antes CONFIGURACIÓN; `/configuracion` redirige a `/ajustes`) | Abrir turno y ver su cuadre en vivo; datos del negocio (nombre, teléfono, moneda, canales, pie de recibo), bancos, categorías de gastos e integración de pedidos web. Los productos se administran en **CATÁLOGO**; el **DASHBOARD** muestra los primeros pasos mientras el negocio está vacío. |
+| **IMPUESTOS** (`/impuestos`) | En preparación: solo muestra un aviso. |
+| **AJUSTES** (antes CONFIGURACIÓN; `/configuracion` redirige a `/ajustes`) | Datos del negocio (nombre, teléfono, moneda, canales, pie de recibo), bancos, categorías de gastos e integración de pedidos web. Los productos se administran en **CATÁLOGO**; **INICIO** muestra los primeros pasos mientras el negocio está vacío. |
 
 Nada se borra: ventas y gastos se **anulan** con un motivo, y los productos se **desactivan**.
 

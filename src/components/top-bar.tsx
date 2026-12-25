@@ -99,7 +99,7 @@ function StatusChip() {
   const label = loading ? "Cargando…" : shift ? "Turno abierto" : "Sin turno";
   return (
     <Link
-      href="/ajustes"
+      href="/flujo-de-caja"
       title={error ?? (shift ? `Turno del ${formatBusinessDate(shift.business_date)}, abrió ${shift.opened_by}` : "Turno")}
       className="flex h-9 shrink-0 items-center gap-2 rounded-full border border-pos-edge bg-pos-fill px-3 text-[0.8125rem] font-medium whitespace-nowrap text-pos-ink transition-colors hover:border-pos-field md:h-11 md:px-4 md:text-sm"
     >

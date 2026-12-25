@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dateRangeError, datesInRange, isBusinessDate } from "../src/lib/time.ts";
+import { dateRangeError, datesInRange, greeting, isBusinessDate } from "../src/lib/time.ts";
 
 test("isBusinessDate solo acepta fechas reales", () => {
   assert.equal(isBusinessDate("2026-12-20"), true);
@@ -19,4 +19,15 @@ test("dateRangeError valida el rango Desde – Hasta", () => {
 test("datesInRange incluye los dos extremos y cruza el mes", () => {
   assert.deepEqual(datesInRange("2026-12-30", "2027-01-02"), ["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"]);
   assert.deepEqual(datesInRange("2026-12-20", "2026-12-20"), ["2026-12-20"]);
+});
+
+test("greeting sigue la hora de Santo Domingo (UTC−4)", () => {
+  const at = (time: string) => greeting(new Date(`2026-12-20T${time}-04:00`));
+  assert.equal(at("04:59:00"), "Buenas noches");
+  assert.equal(at("05:00:00"), "Buenos días");
+  assert.equal(at("11:59:00"), "Buenos días");
+  assert.equal(at("12:00:00"), "Buenas tardes");
+  assert.equal(at("18:59:00"), "Buenas tardes");
+  assert.equal(at("19:00:00"), "Buenas noches");
+  assert.equal(at("00:00:00"), "Buenas noches");
 });

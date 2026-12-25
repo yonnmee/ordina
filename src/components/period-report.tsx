@@ -9,8 +9,8 @@ import type { PeriodTotals, RangeReport } from "@/lib/types";
 import { dailyPoints, hourlyPoints, type ChartPoint } from "./charts";
 import { cx, inputClass } from "./ui";
 
-/** Reporte de los turnos de un período. `report` es null si no hubo turnos en esas fechas. */
-export function usePeriodReport(initial: Period = "month") {
+/** Reporte de los turnos de un período. `report` es null si no hubo turnos en esas fechas. Se vuelve a pedir si cambia `reloadKey`. */
+export function usePeriodReport(initial: Period = "month", reloadKey?: string) {
   const [period, setPeriod] = useState<Period>(initial);
   const [report, setReport] = useState<RangeReport | null>(null);
   const [loading, setLoading] = useState(true);
@@ -37,7 +37,7 @@ export function usePeriodReport(initial: Period = "month") {
     return () => {
       current = false;
     };
-  }, [period]);
+  }, [period, reloadKey]);
 
   return { period, setPeriod, report, loading, error };
 }
