@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, ChartColumn, ChartLine, ClipboardList, LayoutDashboard, Menu, Package, Percent, Receipt, Settings, ShoppingBag, Tag, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, ChartColumn, ChartLine, ClipboardList, LayoutDashboard, LayoutGrid, Menu, Package, Percent, Receipt, Settings, ShoppingBag, Tag, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -57,19 +57,25 @@ export function PageTitle() {
   return <h1 className="no-print hidden text-[2rem] leading-tight font-bold tracking-tight text-pos-ink md:block md:truncate md:pr-56">{useSectionTitle()}</h1>;
 }
 
-/** Móvil: barra inferior fija; el resto de las secciones se abre con "Más". */
+/** Móvil: barra inferior flotante; el resto de las secciones se abre con "Más". */
 export function MobileTabBar() {
   const pathname = usePathname();
   const [more, setMore] = useState(false);
   useEffect(() => setMore(false), [pathname]);
   const inMore = MORE.some((s) => s !== TRANSACTIONS && isActive(pathname, s.href));
   const item = (active: boolean) =>
-    cx("flex h-15 w-full flex-col items-center justify-center gap-1 text-[11px] transition-colors", active ? "font-semibold text-white [&_svg]:text-pos-cyan" : "font-medium text-white/70");
+    cx(
+      "relative flex h-15 w-full flex-col items-center justify-center gap-1 rounded-3xl text-[11px] text-pos-navy-2 transition-colors",
+      active
+        ? "bg-[radial-gradient(closest-side,rgb(255_255_255/0.55),transparent)] font-bold before:absolute before:-top-px before:h-[3px] before:w-9 before:rounded-full before:bg-pos-brand [&_svg]:text-pos-brand"
+        : "font-medium",
+    );
   return (
     <>
-      <nav aria-label="Secciones" className="no-print navy-panel fixed inset-x-0 bottom-0 z-40 pb-[env(safe-area-inset-bottom)] shadow-float md:hidden">
-        <ul className="mx-auto grid max-w-xl grid-cols-5 px-1">
-          {TABS.map(({ href, label, icon: Icon }) => {
+      <nav aria-label="Secciones" className="no-print glass-bar fixed inset-x-2 z-40 mx-auto max-w-xl md:hidden">
+        <ul className="grid grid-cols-5 px-1">
+          {TABS.map(({ href, label, icon }) => {
+            const Icon = href === HOME.href ? LayoutGrid : icon;
             // Transacciones es la segunda pestaña de Inicio en móvil.
             const active = isActive(pathname, href) || (href === HOME.href && isActive(pathname, TRANSACTIONS.href));
             return (
