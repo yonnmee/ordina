@@ -45,6 +45,7 @@ export async function listSales(db: Queryable, businessId: string, shiftId: stri
     discount_percent: num(r.discount_percent),
     discount_cents: num(r.discount_cents),
     discount_authorized: !!r.discount_authorized,
+    customer_name: r.customer_name ?? null,
     created_at: iso(r.created_at),
     items: bySale.get(r.id) ?? [],
   }));

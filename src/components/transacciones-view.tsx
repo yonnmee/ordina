@@ -40,7 +40,7 @@ function fromSale(s: Sale): Transaction {
     kind: "income",
     at: s.created_at,
     title: s.items.map((i) => `${i.quantity}× ${i.item_name}`).join(", ") || "Venta",
-    category: `Venta · ${CHANNEL_LABEL[s.channel]}`,
+    category: `Venta · ${CHANNEL_LABEL[s.channel]}${s.customer_name ? ` · ${s.customer_name}` : ""}`,
     method: s.cash_cents > 0 && s.transfer_cents > 0 ? "Mixto" : s.transfer_cents > 0 ? "Transferencia" : "Efectivo",
     note: s.note,
     cents: s.total_cents,

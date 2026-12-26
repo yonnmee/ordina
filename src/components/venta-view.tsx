@@ -63,6 +63,7 @@ export function VentaView() {
 
   const [lines, setLines] = useState<Line[]>([]);
   const [channel, setChannel] = useState<Channel>("counter");
+  const [customer, setCustomer] = useState("");
   const [method, setMethod] = useState<Method>("cash");
   const [cashText, setCashText] = useState("");
   const [transferText, setTransferText] = useState("");
@@ -122,6 +123,9 @@ export function VentaView() {
   const cashCents = method === "mixed" ? parseRdToCents(cashText) : null;
   const transferCents = method === "mixed" ? parseRdToCents(transferText) : null;
   const mixedOk = method !== "mixed" || (cashCents !== null && transferCents !== null && cashCents + transferCents === total);
+  // Mostrador exige el nombre del cliente (así cuenta en "Mejores clientes"); en WhatsApp es opcional.
+  const needsCustomer = channel === "counter";
+  const customerMissing = needsCustomer && !customer.trim();
   const needsBank = (method === "transfer" || (method === "mixed" && (transferCents ?? 0) > 0)) && banks.some((b) => b.is_active);
 
   function addItem(item: CatalogItem) {
@@ -144,6 +148,7 @@ export function VentaView() {
     setMethod("cash");
     setBank("");
     setChannel("counter");
+    setCustomer("");
     setDiscountPercent(0);
     setAdminPassword("");
   }
@@ -160,6 +165,7 @@ export function VentaView() {
     setSaleError(null);
     if (!shift) return setSaleError("No hay turno abierto.");
     if (lines.length === 0 || total <= 0) return setSaleError("Agrega al menos un producto.");
+    if (customerMissing) return setSaleError("Escribe el nombre del cliente.");
     if (!mixedOk) return setSaleError("Efectivo + transferencia debe ser igual al total.");
     if (needsBank && !bank) return setSaleError("Elige el banco de la transferencia.");
     if (needsAuth && !adminPassword) return setSaleError(`Un descuento de más de ${FREE_DISCOUNT_PERCENT} % necesita la contraseña del admin.`);
@@ -168,6 +174,7 @@ export function VentaView() {
       await api("/api/sales", {
         body: {
           channel,
+          customer_name: customer.trim() || null,
           payment_method: method,
           cash_cents: cashCents ?? undefined,
           transfer_cents: transferCents ?? undefined,
@@ -322,6 +329,20 @@ export function VentaView() {
               </Field>
             )}
 
+            <Field label={needsCustomer ? "Cliente" : "Cliente (opcional)"}>
+              {(id) => (
+                <Input
+                  id={id}
+                  value={customer}
+                  onChange={(e) => setCustomer(e.target.value)}
+                  maxLength={120}
+                  autoComplete="off"
+                  required={needsCustomer}
+                  placeholder="Nombre del cliente"
+                />
+              )}
+            </Field>
+
             <div className="flex flex-col divide-y divide-pos-line rounded-2xl border border-pos-edge">
               {lines.length === 0 ? (
                 <p className="px-3 py-6 text-center text-sm text-pos-slate">Toca un producto para agregarlo.</p>
@@ -402,7 +423,7 @@ export function VentaView() {
             {(method === "transfer" || method === "mixed") && <BankPicker banks={banks} value={bank} onChange={setBank} error={banksError} />}
 
             <Field label="Nota (opcional)">
-              {(id) => <Textarea id={id} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder={channel === "whatsapp" ? "Cliente, dirección, hora de entrega…" : ""} />}
+              {(id) => <Textarea id={id} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder={channel === "whatsapp" ? "Dirección, hora de entrega…" : ""} />}
             </Field>
 
             <Field
@@ -459,7 +480,7 @@ export function VentaView() {
 
             {saleError && <Alert tone="error">{saleError}</Alert>}
 
-            <Button variant="primary" size="lg" disabled={!shift || saving || lines.length === 0 || !mixedOk || (needsBank && !bank) || (needsAuth && !adminPassword)} onClick={confirmSale} className="w-full">
+            <Button variant="primary" size="lg" disabled={!shift || saving || lines.length === 0 || customerMissing || !mixedOk || (needsBank && !bank) || (needsAuth && !adminPassword)} onClick={confirmSale} className="w-full">
               <Check aria-hidden /> {saving ? "Guardando…" : "Confirmar venta"}
             </Button>
           </div>
@@ -490,7 +511,7 @@ export function VentaView() {
                   <div className="min-w-0 flex-1">
                     <p className="leading-snug font-medium break-words">{s.items.map((i) => `${i.quantity}× ${i.item_name}`).join(", ")}</p>
                     <p className="mt-0.5 text-[13px] text-pos-slate">
-                      {formatTime(s.created_at)} · {CHANNEL_LABEL[s.channel]} · {paymentLabel(s, bankName)}
+                      {formatTime(s.created_at)} · {CHANNEL_LABEL[s.channel]}{s.customer_name ? ` · ${s.customer_name}` : ""} · {paymentLabel(s, bankName)}
                     </p>
                     {s.discount_cents > 0 && (
                       <p className="text-[13px] text-pos-slate">
@@ -535,6 +556,7 @@ export function VentaView() {
                     </td>
                     <td className="max-w-[280px] px-3 py-3">
                       <p className="truncate">{s.items.map((i) => `${i.quantity}× ${i.item_name}`).join(", ")}</p>
+                      {s.customer_name && <p className="truncate text-xs text-pos-slate">Cliente: {s.customer_name}</p>}
                       {s.note && <p className="truncate text-xs text-pos-slate">Nota: {s.note}</p>}
                       {s.status === "voided" && <p className="truncate text-xs">Motivo: {s.void_reason}</p>}
                     </td>

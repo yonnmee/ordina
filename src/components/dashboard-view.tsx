@@ -3,7 +3,7 @@
 import { Banknote, ChartColumn, ChartPie, ChevronRight, CircleDollarSign, HandCoins, Landmark, Minus, Plus, ReceiptText, ShoppingBag, TrendingUp, Users, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { accruedDaily, accruedHourly, customerTotals, orderBalance, orderDate, PERIODS, periodRange, receivablesByMonth, trendPercent } from "@/lib/business";
+import { accruedDaily, accruedHourly, customerTotals, orderBalance, orderDate, PERIODS, periodRange, receivablesByMonth, trendPercent, withSalesCustomers } from "@/lib/business";
 import { api } from "@/lib/client";
 import { formatRD } from "@/lib/money";
 import { businessDateToday } from "@/lib/time";
@@ -69,7 +69,11 @@ export function DashboardView() {
   const money = (cents: number | undefined) => (known ? formatRD(cents ?? 0) : "—");
 
   const unpaid = useMemo(() => orders?.filter((o) => orderBalance(o) > 0), [orders]);
-  const customers = useMemo(() => orders && customerTotals(orders.filter((o) => orderDate(o) >= from && orderDate(o) <= to)), [orders, from, to]);
+  // Clientes de los pedidos más los de las ventas de mostrador (que exigen el nombre).
+  const customers = useMemo(
+    () => orders && withSalesCustomers(customerTotals(orders.filter((o) => orderDate(o) >= from && orderDate(o) <= to)), report?.top_customers ?? []),
+    [orders, from, to, report],
+  );
   // Si la lista llegó completa hasta su límite y no alcanza el inicio del período, faltan pedidos viejos.
   const partial = !!orders && orders.length >= ORDERS_LIMIT && orders.every((o) => orderDate(o) >= from || orderBalance(o) > 0);
   const pending = ordersError ? "Sin conexión" : "Ahora mismo";
@@ -106,7 +110,7 @@ export function DashboardView() {
           <Kpi href="/pedidos" icon={ReceiptText} label="Pedidos por cobrar" value={unpaid ? String(unpaid.length) : "—"} sub={pending} />
         </div>
         <div className="md:col-span-3">
-          <Kpi href="/pedidos" icon={Users} label="Clientes" value={customers ? `${customers.length}${partial ? "+" : ""}` : "—"} sub={`Con pedidos · ${sub}`} />
+          <Kpi href="/pedidos" icon={Users} label="Clientes" value={customers ? `${customers.length}${partial ? "+" : ""}` : "—"} sub={`Pedidos y mostrador · ${sub}`} />
         </div>
       </div>
 
@@ -204,7 +208,7 @@ function SalesPanel({ report, customers, known, partial, failed }: { report: Ran
           <Ring
             items={customers.map((c) => ({ label: c.name, value: c.total_cents }))}
             label="Mejores clientes"
-            empty="Sin pedidos en estas fechas."
+            empty="Sin clientes en estas fechas."
             center={String(customers.length)}
             centerLabel={customers.length === 1 ? "cliente" : "clientes"}
             format={formatRD}
@@ -213,7 +217,7 @@ function SalesPanel({ report, customers, known, partial, failed }: { report: Ran
           <Nothing>{failed ? "No se pudo cargar." : "Cargando…"}</Nothing>
         )}
       </div>
-      {by === "customers" && <p className="text-xs text-pos-slate">{partial ? "Según los 300 pedidos más recientes." : "Según los pedidos."} Las ventas de mostrador no guardan cliente.</p>}
+      {by === "customers" && <p className="text-xs text-pos-slate">{partial ? "Según los 300 pedidos más recientes y las ventas de mostrador." : "Según los pedidos y las ventas de mostrador."}</p>}
     </Panel>
   );
 }

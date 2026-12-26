@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accruedDaily, accruedHourly, customerTotals, isLow, isOverdue, orderBalance, periodRange, previousRange, receivablesByMonth, trendPercent } from "../src/lib/business.ts";
+import { accruedDaily, accruedHourly, customerTotals, isLow, isOverdue, orderBalance, periodRange, previousRange, receivablesByMonth, trendPercent, withSalesCustomers } from "../src/lib/business.ts";
 
 const order = { status: "pending" as const, paid: false, total_cents: 1000, deposit_cents: 200, scheduled_for: null as string | null };
 const now = Date.parse("2026-12-22T15:00:00Z");
@@ -69,4 +69,26 @@ test("por cobrar según antigüedad", () => {
   const old = receivablesByMonth([o("2026-02-01T15:00:00Z")], "2026-12-22");
   assert.equal(old.length, 7);
   assert.deepEqual(old[0], { month: "", older: true, ages: [0, 0, 800] });
+});
+
+test("mejores clientes: pedidos más ventas de mostrador", () => {
+  const fromOrders = [
+    { name: "Ana", total_cents: 300 },
+    { name: "Luis", total_cents: 110 },
+  ];
+  assert.deepEqual(
+    withSalesCustomers(fromOrders, [
+      { name: "luis", total_cents: 500 },
+      { name: "  María   Peña ", total_cents: 200 },
+      { name: "maría peña", total_cents: 50 },
+      { name: "   ", total_cents: 999 },
+    ]),
+    [
+      { name: "Luis", total_cents: 610 },
+      { name: "Ana", total_cents: 300 },
+      { name: "María Peña", total_cents: 250 },
+    ],
+  );
+  // No cambia la lista de entrada.
+  assert.equal(fromOrders[1].total_cents, 110);
 });
