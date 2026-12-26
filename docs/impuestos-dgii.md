@@ -172,8 +172,10 @@ Tablas: `fiscal_profiles`, `fiscal_certificates`, `ncf_sequences`, `ncf_range_vo
 
 ## 4. Decisiones por confirmar con el contador
 
-- **Primera línea del TXT:** lleva la de control (`606|RNC|AAAAMM|cantidad`). La descarga «sin la primera línea de
-  control» (`control=0`) la quita. No se encontró este detalle en un documento oficial.
+- **Primera línea del TXT:** lleva la de control (`606|RNC|AAAAMM|cantidad`). La Norma General 01-07 pide un encabezado
+  con código, RNC, período y cantidad de registros, pero describe el diseño viejo, de ancho fijo y con el total
+  facturado. Ningún documento oficial encontrado muestra el diseño actual con `|`: compara un archivo con uno
+  generado por la herramienta de Excel de la DGII. `control=0` quita esa línea.
 - **606 en modo electrónico:** solo lleva compras con serie B. Las preguntas frecuentes de la DGII dicen que los
   E43 propios también se informan ahí; Ordina avisa cuando los hay.
 - **607:** las facturas de consumo menores de RD$250,000 no van en el archivo. Se escriben sumadas en la Oficina
@@ -186,7 +188,8 @@ Tablas: `fiscal_profiles`, `fiscal_certificates`, `ncf_sequences`, `ncf_range_vo
 
 ## 5. Lo que no se pudo verificar o no está incluido
 
-- **Servidores reales de la DGII:** no se probó ningún envío. Las notas E34 de más de 30 días (sin ITBIS) hay que
+- **Servidores reales de la DGII:** el 26 de diciembre de 2026 se comprobó que la semilla de autenticación responde en
+  TesteCF, CerteCF y Producción con las direcciones que usa Ordina. No se probó ningún envío. Las notas E34 de más de 30 días (sin ITBIS) hay que
   confirmarlas en TesteCF, porque el formato no lo explica.
 - **Recepción automática emisor-receptor:** la DGII pide a cada emisor electrónico una dirección web donde otros
   le entreguen sus e-CF. No está incluida: hoy el XML del proveedor se carga a mano en Recibidos.
@@ -198,6 +201,7 @@ Tablas: `fiscal_profiles`, `fiscal_certificates`, `ncf_sequences`, `ncf_range_vo
 
 ## Fuentes
 
+- Norma General 01-07 (encabezado y detalle de los archivos 606, 607 y 608): dgii.gov.do › Legislación › Normas generales.
 - Instructivo de llenado y envío del Formato 606 (junio 2020; NG 06-2014 y 07-2018) y guía de llenado del 606:
   dgii.gov.do › Biblioteca virtual › Formatos de envío de datos (`6-InstructivodellenadoyenvíoFormato606.pdf`,
   `4-LlenadoyEnvioFormato606.pdf`).
