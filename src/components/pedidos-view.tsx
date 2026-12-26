@@ -24,6 +24,7 @@ import { formatDateTimeShort } from "@/lib/time";
 import type { CatalogItem, Order } from "@/lib/types";
 import { BankPicker, useBanks } from "./banks";
 import { ColumnResizer, useColumnWidths, type ColumnDef } from "./column-resize";
+import { effectiveChoice, type IssuedReceipt, IssuedNotice, NO_RECEIPT, receiptBody, ReceiptPicker, receiptProblem, useSaleFiscal } from "./fiscal-sale";
 import { useShift } from "./shift-context";
 import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, Modal, MoneyInput, QtyInput, SearchInput, Segmented, Textarea, useToast, Amount } from "./ui";
 
@@ -168,6 +169,7 @@ export function PedidosView() {
   const [creating, setCreating] = useState(false);
   useNewParam(() => setCreating(true));
   const [paying, setPaying] = useState<Order | null>(null);
+  const [issued, setIssued] = useState<IssuedReceipt | null>(null);
   const [cancelling, setCancelling] = useState<Order | null>(null);
   const [detail, setDetail] = useState<Order | null>(null);
 
@@ -319,6 +321,7 @@ export function PedidosView() {
           .
         </Alert>
       )}
+      {issued && <IssuedNotice receipt={issued} />}
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <SearchInput label="Buscar pedidos" placeholder="Cliente, teléfono, No. Orden o producto" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -571,9 +574,10 @@ export function PedidosView() {
         order={paying}
         hasShift={!!shift}
         onClose={() => setPaying(null)}
-        onDone={async () => {
+        onDone={async (receipt) => {
           const o = paying!;
           setPaying(null);
+          setIssued(receipt);
           toast.show(`Pago registrado · ${o.customer_name} · ${formatRD(o.total_cents)}`);
           await Promise.all([load(), refreshShift()]);
         }}
@@ -850,10 +854,12 @@ function PayDialog({
   order: Order | null;
   hasShift: boolean;
   onClose: () => void;
-  onDone: () => Promise<void>;
+  onDone: (receipt: IssuedReceipt | null) => Promise<void>;
   onStale: () => Promise<void>;
 }) {
   const [method, setMethod] = useState<PaymentMethod>("efectivo");
+  const { info: fiscal } = useSaleFiscal();
+  const [choice, setChoice] = useState(NO_RECEIPT);
   const [bank, setBank] = useState("");
   const { banks, error: banksError } = useBanks();
   const [error, setError] = useState<string | null>(null);
@@ -862,12 +868,14 @@ function PayDialog({
   useEffect(() => {
     if (order) {
       setMethod(order.payment_method ?? "efectivo");
+      setChoice(NO_RECEIPT);
       setBank("");
       setError(null);
     }
   }, [order]);
 
   if (!order) return <Modal open={false} title="" onClose={onClose}>{null}</Modal>;
+  const receipt = effectiveChoice(fiscal, choice);
   const needsBank = method === "transferencia" && banks.some((b) => b.is_active);
 
   async function submit(e: React.FormEvent) {
@@ -875,10 +883,14 @@ function PayDialog({
     setError(null);
     if (!hasShift) return setError("No hay turno abierto para registrar el pago.");
     if (needsBank && !bank) return setError("Elige el banco de la transferencia.");
+    const missing = receiptProblem(receipt, order!.total_cents);
+    if (missing) return setError(missing);
     setBusy(true);
     try {
-      await api(`/api/orders/${order!.id}/payment`, { body: { method, transfer_bank: needsBank ? bank : undefined } });
-      await onDone();
+      const d = await api<{ receipt: IssuedReceipt | null }>(`/api/orders/${order!.id}/payment`, {
+        body: { method, transfer_bank: needsBank ? bank : undefined, fiscal: fiscal ? receiptBody(receipt) : undefined },
+      });
+      await onDone(d.receipt);
     } catch (err) {
       setError((err as Error).message);
       if ((err as { status?: number }).status === 409) await onStale();
@@ -911,6 +923,7 @@ function PayDialog({
           )}
         </Field>
         {method === "transferencia" && <BankPicker banks={banks} value={bank} onChange={setBank} error={banksError} />}
+        {fiscal && <ReceiptPicker info={fiscal} value={receipt} onChange={setChoice} totalCents={order.total_cents} />}
         <p className="text-xs text-pos-slate">
           Se registra una venta pagada en el turno abierto y aparece en Reportes y en el cierre de caja.
           {method === "tarjeta" ? " Tarjeta no entra a la caja de efectivo: se cuenta con las transferencias." : ""}

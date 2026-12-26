@@ -12,7 +12,7 @@ db/
   schema.sql                       Esquema limpio multi-negocio (base nueva)
   migrations/009_multitenant.sql   Paso de una base de un solo negocio a multi-negocio
   migrations/010_cliente_ventas.sql  Nombre del cliente en las ventas (obligatorio en Mostrador)
-  migrations/011_impuestos_dgii.sql  PROPUESTA: tablas fiscales para 606, 607 y e-CF (no se aplica al arrancar)
+  migrations/012_facturacion_fiscal.sql  Tablas fiscales: NCF, e-CF, compras y reportes (también se aplica al arrancar)
   seeds/demo_sandra_empanadas.sql  Sandra como primer usuario/negocio, con su catálogo
 scripts/hash-password.mjs          Hash scrypt para el seed
 src/
@@ -21,7 +21,8 @@ src/
   lib/business.ts · integrations.ts · settings.ts   Negocio, llaves de pedidos web y ajustes por negocio
   lib/schema.ts                    Crea y migra tablas al arrancar (idempotente)
   lib/{catalog,sales,orders,queries,...}.ts   Consultas: todas reciben businessId
-  lib/dgii.ts                      Catálogos de la DGII y filas de los formatos 606 y 607 (funciones puras)
+  lib/dgii.ts                      Catálogos de la DGII (funciones puras)
+  lib/fiscal/                      Facturación fiscal: NCF, e-CF, 606/607/608, IT-1 y cierre Z (docs/impuestos-dgii.md)
   app/register · login             Alta de negocio e inicio de sesión
   app/(panel)/{dashboard,venta,gastos,pedidos,inventario,reporte,catalogo,impuestos,ajustes}
   app/api/...                      Rutas; el business_id sale SOLO de la cookie verificada
@@ -101,7 +102,7 @@ src/
 | **PEDIDOS** | Pedidos de Mostrador y de la App: filtros por estado y origen, columnas de ancho ajustable, **+ Nuevo pedido** (cliente, teléfono, entrega, productos, abono, nota) y botones para avanzar Pendiente → Preparando → Listo → Entregado o **Cancelar**. Al entregar se registra **una** venta pagada en el turno abierto (efectivo, transferencia o mixto) y queda en `orders.sale_id`; con "Ya cobrado" no se crea otra venta. El abono es informativo. |
 | **INVENTARIO** | Existencias, mínimo y aviso de stock bajo. Registrar **Entrada** (`purchase`), **Salida** (`waste`) o **Conteo físico** (`adjustment`, guarda la diferencia); cada uno escribe en `inventory_movements` y actualiza `inventory_items.stock_qty` en una transacción, sin dejar existencias negativas. **+ Nuevo insumo**. |
 | **REPORTE** | Elegir un turno o un **rango de fechas** (Desde – Hasta, suma todos los turnos de esas fechas; máximo un año) y canal, KPIs, gráficas, CSV, imprimir y confirmar el cierre. |
-| **IMPUESTOS** (`/impuestos`) | En preparación: solo muestra un aviso. La evaluación para la DGII (606, 607 y e-CF) y la estructura propuesta están en `docs/impuestos-dgii.md`, `src/lib/dgii.ts` y `db/migrations/011_impuestos_dgii.sql` (esta última todavía no se aplica al arrancar). |
+| **IMPUESTOS** (`/impuestos`, dueño y administradores) | Comprobantes emitidos (serie B o e-CF), notas y anulaciones; compras con comprobante; XML de proveedores; 606, 607, 608 y apoyo del IT-1; cierre Z; envíos y contingencia; configuración fiscal. Todo está explicado en `docs/impuestos-dgii.md`. Sin datos fiscales, VENTA funciona igual que siempre. |
 | **AJUSTES** (antes CONFIGURACIÓN; `/configuracion` redirige a `/ajustes`) | Datos del negocio (nombre, teléfono, moneda, canales, pie de recibo), bancos, categorías de gastos e integración de pedidos web. Los productos se administran en **CATÁLOGO**; **INICIO** muestra los primeros pasos mientras el negocio está vacío. |
 
 Nada se borra: ventas y gastos se **anulan** con un motivo, y los productos se **desactivan**.
@@ -170,6 +171,7 @@ Todas las rutas piden sesión (`requireBusinessSession`), salvo `/api/auth/*` y 
 | `POST /api/inventory/:id/movements` | Entrada, salida o conteo físico. |
 | `GET /api/reports?shift_id=&channel=` · `GET /api/reports?from=&to=&channel=` | Reporte de un turno o de un rango de fechas (cuadre, canal, categorías, productos, por hora o por día). |
 | `GET /api/reports/csv` (mismos parámetros) | El mismo reporte en CSV. |
+| `/api/fiscal/*` | Facturación fiscal: `profile`, `certificate`, `sequences`, `customers`, `receipts`, `purchases`, `received`, `exports/{606,607,608}`, `it1`, `z-report`, `contingency`, `sync` y `cron`. Cada ruta explica su cuerpo en el código. |
 
 ## Pendiente a propósito
 

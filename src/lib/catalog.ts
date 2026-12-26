@@ -1,12 +1,13 @@
 import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
 import { num, type Queryable } from "./db";
+import { schemaFeatures } from "./schema";
 import type { CatalogItem } from "./types";
 
 export async function listCatalog(db: Queryable, businessId: string, { onlyActive = false } = {}): Promise<CatalogItem[]> {
   const [rows] = await db.query<RowDataPacket[]>(
     `SELECT ci.id, ci.name, ci.sku, ci.category, COALESCE(pc.name, ci.category) AS category_name,
-            ci.price_cents, ci.is_active, ci.updated_at
+            ci.price_cents, ${schemaFeatures().fiscal ? "ci.billing_indicator" : "1 AS billing_indicator"}, ci.is_active, ci.updated_at
        FROM catalog_items ci
        LEFT JOIN product_categories pc ON pc.id = ci.category AND pc.business_id = ci.business_id
       WHERE ci.business_id = ?
@@ -21,6 +22,7 @@ export async function listCatalog(db: Queryable, businessId: string, { onlyActiv
     category: r.category,
     category_name: r.category_name,
     price_cents: num(r.price_cents),
+    billing_indicator: num(r.billing_indicator) as CatalogItem["billing_indicator"],
     is_active: !!r.is_active,
     updated_at: r.updated_at instanceof Date ? r.updated_at.toISOString() : String(r.updated_at),
   }));

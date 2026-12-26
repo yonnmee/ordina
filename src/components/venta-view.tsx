@@ -1,16 +1,20 @@
 "use client";
 
-import { ArrowLeftRight, Ban, Banknote, Check, Plus, Trash2, TrendingUp, X } from "lucide-react";
+import { ArrowLeftRight, Ban, Banknote, Check, Plus, Printer, Trash2, TrendingUp, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 import { CHANNEL_LABEL, type Channel } from "@/lib/labels";
 import { DISCOUNT_OPTIONS, discountCents, discountNeedsAuthorization, FREE_DISCOUNT_PERCENT } from "@/lib/discount";
+import type { Indicator } from "@/lib/fiscal/tax";
+import type { VoidCode } from "@/lib/fiscal/types";
 import { centsToPlain, formatRD, getCurrencySymbol, parseRdToCents } from "@/lib/money";
 import { formatTime } from "@/lib/time";
 import type { CatalogItem, Sale } from "@/lib/types";
 import { BankPicker, useBanks } from "./banks";
 import { useBusiness } from "./business-context";
+import { effectiveChoice, type IssuedReceipt, IssuedNotice, NO_RECEIPT, priceFor, receiptBody, ReceiptPicker, receiptProblem, useSaleFiscal } from "./fiscal-sale";
+import { ItbisSelect, VoidCodeSelect } from "./impuestos/shared";
 import { useShift } from "./shift-context";
 import {
   Alert,
@@ -39,14 +43,17 @@ type Line = {
   key: string;
   catalog_item_id: string | null;
   name: string;
+  /** Precio de lista, con ITBIS. */
   unit_price_cents: number;
   quantity: number;
+  billing_indicator: Indicator;
 };
 
-type Method = "cash" | "transfer" | "mixed";
+type Method = "cash" | "card" | "transfer" | "mixed";
 
-function paymentLabel(s: Pick<Sale, "cash_cents" | "transfer_cents" | "transfer_bank">, bankName: (id: string) => string) {
+function paymentLabel(s: Pick<Sale, "cash_cents" | "transfer_cents" | "card_cents" | "transfer_bank">, bankName: (id: string) => string) {
   const bank = s.transfer_bank ? ` · ${bankName(s.transfer_bank)}` : "";
+  if (s.card_cents > 0) return "Tarjeta";
   if (s.cash_cents > 0 && s.transfer_cents > 0) return `Mixto${bank}`;
   return s.transfer_cents > 0 ? `Transferencia${bank}` : "Efectivo";
 }
@@ -73,6 +80,10 @@ export function VentaView() {
   const [adminPassword, setAdminPassword] = useState("");
   const { banks, error: banksError } = useBanks();
   const bankName = (id: string) => banks.find((b) => b.id === id)?.bank_name ?? id;
+  const fiscal = useSaleFiscal();
+  const [receiptChoice, setReceiptChoice] = useState(NO_RECEIPT);
+  const [issued, setIssued] = useState<IssuedReceipt | null>(null);
+  const [voidCode, setVoidCode] = useState<VoidCode>("04");
   const [saving, setSaving] = useState(false);
   const [saleError, setSaleError] = useState<string | null>(null);
 
@@ -116,7 +127,9 @@ export function VentaView() {
     return [...map.entries()];
   }, [visible]);
 
-  const subtotal = lines.reduce((sum, l) => sum + l.unit_price_cents * l.quantity, 0);
+  const receipt = effectiveChoice(fiscal.info, receiptChoice);
+  const unitPrice = (l: Line) => priceFor(receipt, l.unit_price_cents, l.billing_indicator);
+  const subtotal = lines.reduce((sum, l) => sum + unitPrice(l) * l.quantity, 0);
   const discount = discountCents(subtotal, discountPercent);
   const total = subtotal - discount;
   const needsAuth = discountNeedsAuthorization(discountPercent);
@@ -129,10 +142,11 @@ export function VentaView() {
   const needsBank = (method === "transfer" || (method === "mixed" && (transferCents ?? 0) > 0)) && banks.some((b) => b.is_active);
 
   function addItem(item: CatalogItem) {
+    setIssued(null);
     setLines((prev) => {
       const found = prev.find((l) => l.catalog_item_id === item.id);
       if (found) return prev.map((l) => (l === found ? { ...l, quantity: Math.min(1000, l.quantity + 1) } : l));
-      return [...prev, { key: item.id, catalog_item_id: item.id, name: item.name, unit_price_cents: item.price_cents, quantity: 1 }];
+      return [...prev, { key: item.id, catalog_item_id: item.id, name: item.name, unit_price_cents: item.price_cents, quantity: 1, billing_indicator: item.billing_indicator ?? 1 }];
     });
   }
 
@@ -151,6 +165,7 @@ export function VentaView() {
     setCustomer("");
     setDiscountPercent(0);
     setAdminPassword("");
+    setReceiptChoice(NO_RECEIPT);
   }
 
   function changeDiscount(percent: number) {
@@ -169,9 +184,11 @@ export function VentaView() {
     if (!mixedOk) return setSaleError("Efectivo + transferencia debe ser igual al total.");
     if (needsBank && !bank) return setSaleError("Elige el banco de la transferencia.");
     if (needsAuth && !adminPassword) return setSaleError(`Un descuento de más de ${FREE_DISCOUNT_PERCENT} % necesita la contraseña del admin.`);
+    const missing = receiptProblem(receipt, total);
+    if (missing) return setSaleError(missing);
     setSaving(true);
     try {
-      await api("/api/sales", {
+      const sale = await api<{ receipt: IssuedReceipt | null }>("/api/sales", {
         body: {
           channel,
           customer_name: customer.trim() || null,
@@ -182,14 +199,16 @@ export function VentaView() {
           note: note.trim() || null,
           discount_percent: discountPercent,
           admin_password: needsAuth ? adminPassword : undefined,
+          fiscal: fiscal.info ? receiptBody(receipt) : undefined,
           items: lines.map((l) =>
             l.catalog_item_id
               ? { catalog_item_id: l.catalog_item_id, quantity: l.quantity }
-              : { catalog_item_id: null, item_name: l.name, unit_price_cents: l.unit_price_cents, quantity: l.quantity },
+              : { catalog_item_id: null, item_name: l.name, unit_price_cents: l.unit_price_cents, quantity: l.quantity, billing_indicator: l.billing_indicator },
           ),
         },
       });
       toast.show(`Venta registrada · ${formatRD(total)}`);
+      setIssued(sale.receipt);
       resetCart();
       await Promise.all([loadSales(), refreshShift()]);
     } catch (e) {
@@ -359,18 +378,21 @@ export function VentaView() {
                     </div>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <QtyInput size="sm" min={1} value={l.quantity} onChange={(n) => setQty(l.key, n)} label={l.name} />
-                      <span className="text-xs text-pos-slate tabular-nums">× {formatRD(l.unit_price_cents)}</span>
-                      <span className="ml-auto text-sm font-semibold whitespace-nowrap tabular-nums">{formatRD(l.unit_price_cents * l.quantity)}</span>
+                      <span className="text-xs text-pos-slate tabular-nums">× {formatRD(unitPrice(l))}</span>
+                      <span className="ml-auto text-sm font-semibold whitespace-nowrap tabular-nums">{formatRD(unitPrice(l) * l.quantity)}</span>
                     </div>
                   </div>
                 ))
               )}
             </div>
 
+            {fiscal.info && <ReceiptPicker info={fiscal.info} value={receipt} onChange={setReceiptChoice} totalCents={total} />}
+
             <Field label="Método de pago">
               {() => (
                 <Segmented<Method>
                   label="Método de pago"
+                  size={fiscal.available ? "sm" : "md"}
                   value={method}
                   onChange={(m) => {
                     setMethod(m);
@@ -379,7 +401,9 @@ export function VentaView() {
                   }}
                   options={[
                     { value: "cash", label: "Efectivo" },
-                    { value: "transfer", label: "Transferencia" },
+                    ...(fiscal.available ? [{ value: "card" as const, label: "Tarjeta" }] : []),
+                    // Con cuatro opciones, el nombre completo no cabe en un celular pequeño.
+                    { value: "transfer", label: fiscal.available ? "Transf." : "Transferencia" },
                     { value: "mixed", label: "Mixto" },
                   ]}
                 />
@@ -479,6 +503,7 @@ export function VentaView() {
             </div>
 
             {saleError && <Alert tone="error">{saleError}</Alert>}
+            {issued && <IssuedNotice receipt={issued} />}
 
             <Button variant="primary" size="lg" disabled={!shift || saving || lines.length === 0 || customerMissing || !mixedOk || (needsBank && !bank) || (needsAuth && !adminPassword)} onClick={confirmSale} className="w-full">
               <Check aria-hidden /> {saving ? "Guardando…" : "Confirmar venta"}
@@ -519,6 +544,7 @@ export function VentaView() {
                       </p>
                     )}
                     {s.note && <p className="text-[13px] break-words text-pos-slate">Nota: {s.note}</p>}
+                    <SaleReceipt sale={s} />
                     {voided && <p className="text-[13px] break-words">Motivo: {s.void_reason}</p>}
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
@@ -558,6 +584,7 @@ export function VentaView() {
                       <p className="truncate">{s.items.map((i) => `${i.quantity}× ${i.item_name}`).join(", ")}</p>
                       {s.customer_name && <p className="truncate text-xs text-pos-slate">Cliente: {s.customer_name}</p>}
                       {s.note && <p className="truncate text-xs text-pos-slate">Nota: {s.note}</p>}
+                      <SaleReceipt sale={s} />
                       {s.status === "voided" && <p className="truncate text-xs">Motivo: {s.void_reason}</p>}
                     </td>
                     <td className="px-3 py-3 whitespace-nowrap">{paymentLabel(s, bankName)}</td>
@@ -590,8 +617,10 @@ export function VentaView() {
       <FreeProductDialog
         open={freeOpen}
         onClose={() => setFreeOpen(false)}
-        onAdd={(name, cents) => {
-          setLines((prev) => [...prev, { key: `libre-${crypto.randomUUID()}`, catalog_item_id: null, name, unit_price_cents: cents, quantity: 1 }]);
+        withItbis={!!fiscal.info}
+        onAdd={(name, cents, indicator) => {
+          setIssued(null);
+          setLines((prev) => [...prev, { key: `libre-${crypto.randomUUID()}`, catalog_item_id: null, name, unit_price_cents: cents, quantity: 1, billing_indicator: indicator }]);
           setFreeOpen(false);
         }}
       />
@@ -600,24 +629,57 @@ export function VentaView() {
         what={voiding ? `venta de ${formatRD(voiding.total_cents)}` : "venta"}
         onClose={() => setVoiding(null)}
         onConfirm={async (reason) => {
-          await api(`/api/sales/${voiding!.id}/void`, { body: { void_reason: reason } });
-          toast.show("Venta anulada");
+          const d = await api<{ credit_note: string | null }>(`/api/sales/${voiding!.id}/void`, { body: { void_reason: reason, void_code: voiding!.receipt ? voidCode : undefined } });
+          toast.show(d.credit_note ? `Venta anulada · nota de crédito ${d.credit_note}` : "Venta anulada");
           await Promise.all([loadSales(), refreshShift()]);
         }}
-      />
+      >
+        {voiding?.receipt && (
+          <Field label={`Motivo para la DGII (${voiding.receipt.ncf})`}>{(id) => <VoidCodeSelect id={id} value={voidCode} onChange={setVoidCode} />}</Field>
+        )}
+      </VoidDialog>
       {toast.node}
     </div>
   );
 }
 
-function FreeProductDialog({ open, onClose, onAdd }: { open: boolean; onClose: () => void; onAdd: (name: string, cents: number) => void }) {
+/** Comprobante de una venta en la lista, con enlace para imprimirlo. */
+function SaleReceipt({ sale }: { sale: Sale }) {
+  if (!sale.receipt) return null;
+  return (
+    <a
+      href={`/api/fiscal/receipts/${sale.receipt.id}/ticket?print=1`}
+      target="_blank"
+      rel="noopener"
+      title={`Imprimir ${sale.receipt.label}`}
+      className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-pos-link underline-offset-2 hover:underline"
+    >
+      <Printer aria-hidden className="h-3.5 w-3.5" /> {sale.receipt.ncf}
+    </a>
+  );
+}
+
+function FreeProductDialog({
+  open,
+  onClose,
+  onAdd,
+  withItbis,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onAdd: (name: string, cents: number, indicator: Indicator) => void;
+  /** Pregunta la tasa de ITBIS: solo si el negocio da comprobantes. */
+  withItbis: boolean;
+}) {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
+  const [indicator, setIndicator] = useState<Indicator>(1);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (open) {
       setName("");
       setPrice("");
+      setIndicator(1);
       setError(null);
     }
   }, [open]);
@@ -630,11 +692,12 @@ function FreeProductDialog({ open, onClose, onAdd }: { open: boolean; onClose: (
           const cents = parseRdToCents(price);
           if (!name.trim()) return setError("Escribe el nombre.");
           if (cents === null || cents <= 0) return setError("Escribe un precio válido (máximo 2 decimales).");
-          onAdd(name.trim(), cents);
+          onAdd(name.trim(), cents, indicator);
         }}
       >
         <Field label="Nombre">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} maxLength={150} autoFocus />}</Field>
         <Field label="Precio">{(id) => <MoneyInput id={id} value={price} onChange={(e) => setPrice(e.target.value)} />}</Field>
+        {withItbis && <Field label="ITBIS incluido en el precio">{(id) => <ItbisSelect id={id} value={indicator} onChange={setIndicator} />}</Field>}
         {error && <Alert tone="error">{error}</Alert>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>

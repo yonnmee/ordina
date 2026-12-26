@@ -1,25 +1,28 @@
-# Impuestos: evaluación para la DGII (606, 607 y e-CF)
+# Impuestos: facturación fiscal con la DGII (NCF serie B y e-CF serie E)
 
-Evaluación de lo que necesita la sección **IMPUESTOS** de Ordina para que un negocio en República Dominicana
-cumpla con la DGII: el formato **606** (compras y gastos), el **607** (ventas) y la **facturación electrónica (e-CF)**.
-Revisado el 26 de diciembre de 2026 contra publicaciones de dgii.gov.do (lista de fuentes al final).
+Cómo funciona la sección **IMPUESTOS** de Ordina y de dónde salen sus reglas. Revisado el 26 de diciembre de 2026
+contra publicaciones de dgii.gov.do (lista de fuentes al final).
 
-> Ordina no se conecta con la DGII ni envía nada. Esto es estructura de datos y cálculo; enviar los formatos y
-> firmar comprobantes sigue siendo del negocio (o de su contador o proveedor de facturación electrónica).
+> Los reportes son de apoyo: revísalos con el contador del negocio antes de presentarlos. El envío de e-CF se probó
+> solo contra un simulador propio, **no contra los servidores de la DGII**. Antes de usar Producción hay que pasar
+> por TesteCF y por la certificación (CerteCF) de la DGII.
 
 ## Resumen
 
-- **Hoy Ordina no puede generar ni el 606 ni el 607**: las ventas no tienen NCF, ni ITBIS separado, ni RNC del
-  comprador, y los gastos no tienen proveedor, NCF ni ITBIS. La pantalla `/impuestos` solo muestra un aviso.
-- Lo que sí sirve: montos en centavos, ventas y gastos por turno con fecha de Santo Domingo, formas de pago
-  (efectivo, transferencia, mixto) y, desde este cambio, el **nombre del cliente** en las ventas de Mostrador.
-- Queda propuesta la estructura que falta: `db/migrations/011_impuestos_dgii.sql` (tablas fiscales, todavía sin
-  aplicar al arrancar) y `src/lib/dgii.ts` (catálogos oficiales, validación de NCF/e-NCF, ITBIS incluido en el
-  precio y las 23 columnas del 606 y del 607, con pruebas en `tests/dgii.test.ts`).
-- Para el **e-CF**, lo razonable para un negocio pequeño es que Ordina guarde los datos y los entregue a un
-  **proveedor de facturación electrónica certificado** (o que el negocio use el Facturador Gratuito de la DGII),
-  en lugar de certificar a Ordina como emisor propio (firma digital XML, servicios web de la DGII y pruebas de
-  certificación).
+- Cada negocio elige su modo en IMPUESTOS → Configuración: `TRADITIONAL` (serie B, archivos 606, 607 y 608) o
+  `ELECTRONIC` (serie E, XML firmado y enviado). El negocio que no completa sus datos fiscales sigue como antes.
+- La base se actualiza sola al arrancar. El SQL completo está en `db/schema.sql` y en
+  `db/migrations/012_facturacion_fiscal.sql`; los dos se generan desde `src/lib/fiscal/ddl.ts` con
+  `npm run fiscal:sql`.
+
+### Puesta en marcha
+
+1. En Vercel: `FISCAL_ENCRYPTION_KEY` (32 caracteres o más; cifra el certificado) y `CRON_SECRET` (16 o más).
+   Si `FISCAL_ENCRYPTION_KEY` cambia, hay que volver a subir el certificado.
+2. IMPUESTOS → Configuración: datos fiscales en modo tradicional y secuencias autorizadas por la DGII.
+3. Clientes exentos (régimen especial o gubernamentales): los registra un administrador ahí mismo.
+4. CATÁLOGO: tasa de ITBIS de cada producto. Todos empiezan en 18 % incluido en el precio.
+5. Para e-CF: subir el `.p12`, elegir TesteCF, cargar secuencias E y pasar a modo electrónico.
 
 ## 1. Qué pide cada formato
 
@@ -132,87 +135,66 @@ Detalle, 23 columnas (`FORMAT_607_COLUMNS`):
   2026 la prensa reportó que la DGII anunciaría otra extensión para micro y pequeños: **la fecha vigente hay que
   confirmarla** (ver "Lo que no se pudo verificar").
 
-## 2. Qué tiene Ordina hoy y qué falta
+## 2. Cómo está construido
 
-| Dato | 606 | 607 | e-CF | En Ordina hoy |
-|---|---|---|---|---|
-| RNC, razón social y dirección fiscal del negocio | encabezado | encabezado | Emisor | **Falta.** `businesses` tiene nombre comercial, teléfono y dirección. |
-| Secuencias autorizadas (NCF B / e-NCF E) | — | NCF | eNCF | **Falta.** |
-| Comprobante por venta (NCF, fecha, tipo) | — | sí | sí | **Falta.** La venta no tiene número fiscal. |
-| Comprador: RNC/cédula y razón social | — | sí | 31 | **Parcial.** Solo el nombre (obligatorio en Mostrador desde este cambio; en pedidos, `customer_name`). |
-| ITBIS separado (base gravada, exento, ITBIS) | — | sí | sí | **Falta.** Los precios se cobran tal cual; no se sabe si un producto es exento. |
-| Indicador de ITBIS por producto y por línea | — | — | sí | **Falta.** |
-| Descuento | — | en el monto | DescuentosORecargos | Sí: `sales.discount_cents` y `discount_percent`. |
-| Propina legal 10 % | sí | sí | sí | **Falta.** |
-| Formas de pago | 23 | 17-23 | FormaPago | **Parcial.** Venta: efectivo y transferencia. Tarjeta no se distingue de transferencia en `sales`. Pedidos sí anotan tarjeta. |
-| Venta a crédito | — | 20 | TipoPago 2 | **Parcial.** Los pedidos tienen saldo por cobrar; la venta se crea al cobrar. |
-| Anulación y notas de crédito | NCF modificado | NCF modificado | 33 / 34 | **Parcial.** Las ventas se anulan con motivo, sin nota de crédito. |
-| Proveedor del gasto (RNC), NCF, ITBIS, tipo 1-11 | sí | — | 41 / 43 | **Falta.** `expenses` tiene descripción, categoría, origen del dinero y monto. |
-| Retenciones de ITBIS e ISR | sí | sí | Totales | **Falta.** |
-| Fecha de negocio en Santo Domingo | sí | sí | sí | Sí (`shifts.business_date`). |
+| Archivo (`src/lib/fiscal/`) | Qué hace |
+|---|---|
+| `ddl.ts` | Tablas, columnas y llaves |
+| `ncfService.ts` | Secuencias, emisión, notas, anulaciones y reemplazo de rechazados |
+| `rules.ts`, `tax.ts`, `tax-id.ts` | Reglas, cálculo de ITBIS y dígito verificador de RNC y cédula |
+| `ecfXmlBuilder.ts`, `xml-signer.ts` | XML de e-CF, RFCE, ACECF y ANECF, y su firma |
+| `dgiiClient.ts`, `ecfService.ts` | Autenticación, envío, consulta y copia de los XML |
+| `contingency.ts` | Contingencia, cola y reintentos |
+| `receivedEcf.ts`, `receivedService.ts` | Lectura y aprobación de e-CF de proveedores |
+| `purchases.ts`, `dgiiTxtExporter.ts`, `exportService.ts` | Compras y archivos 606, 607 y 608 |
+| `it1ReportService.ts`, `it1Data.ts`, `it1Files.ts` | Apoyo del IT-1 y Anexo A (JSON, Excel y PDF) |
+| `zReport.ts`, `documents.ts` | Cierre Z y ticket de 80 mm (pantalla y PDF) con QR |
 
-## 3. Estructura propuesta (en este cambio)
+Tablas: `fiscal_profiles`, `fiscal_certificates`, `ncf_sequences`, `ncf_range_voids`, `fiscal_customers`,
+`fiscal_receipts`, `fiscal_receipt_lines`, `ecf_files`, `ecf_transmissions`, `contingencia_queue`, `received_ecf`,
+`supplier_documents`, `it1_adjustments` y `fiscal_z_reports`.
 
-### `db/migrations/011_impuestos_dgii.sql`
+## 3. Reglas que aplica
 
-Propuesta, **sin aplicar al arrancar** (no está en `src/lib/schema.ts`) porque todavía ninguna pantalla la usa.
-Se agrega a `schema.ts` cuando se construya IMPUESTOS.
+- **Secuencias:** el número se toma con la fila bloqueada (`SELECT … FOR UPDATE`) dentro de la misma transacción de la
+  venta. Si la venta falla, el número no se pierde. Un rango vencido o agotado no se usa y pasa al siguiente.
+- **Comprador:** B01/E31, B14/E44 y B15/E45 exigen RNC o cédula válidos; B02/E32 solo desde RD$250,000.
+- **Notas:** las de crédito, sumadas, no pasan del total de la factura. Con más de 30 días rebajan la venta, no el ITBIS.
+- **Exentos:** el cliente exento paga el precio sin ITBIS. Lo decide su registro, no la caja.
+- **e-CF:** el XML completo se guarda siempre. E32 menor de RD$250,000 envía solo el RFCE; lo demás va completo.
+- **Anular:** la serie B se anula en el mismo mes y va al 608; después, nota de crédito. Un e-CF que la DGII ya
+  tiene se corrige con una E34 por el total; si nunca salió, su número se anula con un ANECF.
+- **Contingencia:** empieza sola si falla la conexión (tras un reintento) o vence el certificado, o a mano. Según
+  la configuración sale serie B marcada, que luego se reemplaza por su e-CF, o el e-CF firmado que se envía después.
+  La cola avanza con cada venta, al abrir IMPUESTOS y una vez al día (`vercel.json`).
+- **Reportes:** un comprobante de contingencia ya reemplazado se cuenta una sola vez.
+- **Certificado:** se guarda cifrado con AES-256-GCM. La contraseña no se guarda.
 
-- `business_tax_profiles`: RNC, razón social, dirección fiscal, actividad económica, si los precios incluyen ITBIS
-  (hoy sí), indicador de ITBIS por defecto y estado e-CF (`none`, `testing`, `electronic`).
-- `fiscal_sequences`: rangos autorizados por serie (B o E) y tipo, con el próximo número y el vencimiento. El
-  número se toma dentro de la misma transacción que crea la venta (`SELECT … FOR UPDATE`), como ya se hace con el
-  turno abierto.
-- `fiscal_documents`: un comprobante emitido por venta: NCF o e-NCF, comprador, tipo de ingreso, base gravada,
-  exento, ITBIS, otros impuestos, propina, total, retenciones, las siete formas de pago del 607 y, para serie E, el
-  estado ante la DGII, TrackID, código de seguridad y si va en el RFCE. Las reglas `CHECK` obligan a que el total
-  cuadre con sus partes y con las formas de pago.
-- `purchase_documents`: un comprobante de proveedor por fila del 606, enlazable al gasto de GASTOS.
-- `catalog_items.billing_indicator`, `sale_items.billing_indicator` y `sale_items.itbis_cents`: ITBIS por
-  producto y por línea (1 = 18 % por defecto).
+## 4. Decisiones por confirmar con el contador
 
-### `src/lib/dgii.ts`
+- **Primera línea del TXT:** lleva la de control (`606|RNC|AAAAMM|cantidad`). La descarga «sin la primera línea de
+  control» (`control=0`) la quita. No se encontró este detalle en un documento oficial.
+- **606 en modo electrónico:** solo lleva compras con serie B. Las preguntas frecuentes de la DGII dicen que los
+  E43 propios también se informan ahí; Ordina avisa cuando los hay.
+- **607:** las facturas de consumo menores de RD$250,000 no van en el archivo. Se escriben sumadas en la Oficina
+  Virtual, y Ordina da ese resumen aparte.
+- **608:** los motivos oficiales son 10 (01 a 10), no 6.
+- **Contingencia:** la regla oficial es enviar los e-CF pendientes dentro de 72 horas y usar serie B solo por
+  imposibilidad técnica avisada en la Oficina Virtual, hasta 15 días. Ordina no hace ese aviso.
+- **Porcentajes de retención** en compras a informales: los escribe el negocio.
+- **IT-1:** cálculo preliminar, sin recargos ni operaciones hechas fuera de Ordina.
 
-Funciones puras, con pruebas (`tests/dgii.test.ts`):
+## 5. Lo que no se pudo verificar o no está incluido
 
-- Catálogos oficiales: tipos de e-CF, tipo de identificación, tipos de bienes y servicios, formas de pago del 606
-  y del e-CF, retenciones de ISR, tipos de ingreso, indicadores de facturación.
-- `parseNcf` (B + tipo + 8 dígitos, E + tipo + 10 dígitos) y `formatEncf`.
-- `idTypeOf`: 9 dígitos = RNC, 11 = cédula (solo el formato).
-- `splitItbis`: separa el ITBIS de un precio que ya lo incluye (RD$118 → RD$100 + RD$18).
-- `saleEcfType` (31 si el comprador da RNC o cédula, 32 si no) y `goesInConsumerSummary` (32 menor de RD$250,000).
-- `row606` y `row607`: las 23 columnas en orden, con montos `1250.75` y fechas `AAAAMMDD`, y las validaciones del
-  instructivo (fecha de pago con retenciones, formas de venta que suman el total). `goesIn607` deja fuera las
-  facturas de consumo menores de RD$250,000 y los e-CF.
-
-## 4. Siguientes pasos sugeridos
-
-1. **AJUSTES → Datos fiscales:** RNC, razón social, dirección fiscal y secuencias autorizadas.
-2. **CATÁLOGO:** indicador de ITBIS por producto (18 %, 16 %, 0 % o exento).
-3. **VENTA:** al cobrar, crear el `fiscal_documents` con el próximo NCF; si el cliente da RNC, crédito fiscal (31 o
-   B01), si no, consumo (32 o B02). Separar **tarjeta** de transferencia en el pago. Propina legal opcional.
-4. **GASTOS:** campos opcionales de proveedor (RNC), NCF, ITBIS y tipo 1 a 11, que llenan `purchase_documents`.
-5. **IMPUESTOS:** por mes, la lista del 606 y del 607 con sus errores, exportable (CSV con las 23 columnas) para
-   pasarla a la herramienta de la DGII, y el total de facturas de consumo para el resumen consolidado.
-6. **e-CF:** elegir proveedor certificado o Facturador Gratuito y conectar con su API. Ordina guardaría el e-NCF,
-   el estado, el TrackID y el código de seguridad, e imprimiría el recibo con el QR.
-
-## 5. Lo que no se pudo verificar
-
+- **Servidores reales de la DGII:** no se probó ningún envío. Las notas E34 de más de 30 días (sin ITBIS) hay que
+  confirmarlas en TesteCF, porque el formato no lo explica.
+- **Recepción automática emisor-receptor:** la DGII pide a cada emisor electrónico una dirección web donde otros
+  le entreguen sus e-CF. No está incluida: hoy el XML del proveedor se carga a mano en Recibidos.
 - **Plazo vigente para micro y pequeños:** solo se confirmó la prórroga de seis meses desde el 15 de mayo de 2026.
-  La nueva extensión anunciada para finales de noviembre de 2026 no se encontró en una fuente oficial.
-- **Archivo exacto de envío:** la DGII recibe el 606 y el 607 a través de su herramienta en Excel, que genera el
-  archivo para la Oficina Virtual. No se revisó el diseño de ese archivo (separadores y encabezado); por eso
-  `row606` y `row607` devuelven las columnas en orden, sin armar el archivo final.
-- **Dígito verificador** del RNC y de la cédula: no se tomó de una fuente oficial; solo se valida el largo.
-- **e-CF:** del formato XML no se leyeron completas las secciones de paginación, información de referencia (notas
-  de crédito y débito) y firma, ni las reglas de redondeo y de montos por línea. Hay que leerlas antes de generar
-  XML.
-- **607 con e-NCF:** el instructivo del 607 habla de NCF de 11 posiciones; la regla de que el emisor electrónico no
-  envía el 607 de sus e-CF viene de las preguntas frecuentes, no de una norma.
-- **Colmados y negocios de mostrador:** la prensa (noviembre de 2026) reporta que los colmados podrían emitir una
-  factura al cierre del día en lugar de una por venta. No hay norma publicada que se haya revisado.
-- Ninguna parte de esto es asesoría fiscal: conviene revisarlo con el contador del negocio.
+  La extensión anunciada para finales de noviembre de 2026 no se encontró en una fuente oficial.
+- **Nombre del contribuyente:** se valida el dígito verificador, pero no se consulta el registro de la DGII.
+- E46 (exportaciones) y E47 (pagos al exterior) no se emiten.
+- Ninguna parte de esto es asesoría fiscal.
 
 ## Fuentes
 

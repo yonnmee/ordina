@@ -4,19 +4,23 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { centsToPlain, formatRD, getCurrencySymbol, parseRdToCents } from "@/lib/money";
+import type { Indicator } from "@/lib/fiscal/tax";
 import type { CatalogItem } from "@/lib/types";
 import { useBusiness } from "./business-context";
 import { CategoryManager } from "./categories";
+import { useSaleFiscal } from "./fiscal-sale";
+import { ITBIS_LABEL, ItbisSelect } from "./impuestos/shared";
 import { Alert, Badge, Button, Card, CardTitle, cx, EmptyState, Field, Input, Modal, MoneyInput, useToast } from "./ui";
 
-type Draft = { id: string | null; name: string; category: string; sku: string; price: string; is_active: boolean };
+type Draft = { id: string | null; name: string; category: string; sku: string; price: string; is_active: boolean; billing_indicator: Indicator };
 
-const EMPTY_DRAFT: Draft = { id: null, name: "", category: "", sku: "", price: "", is_active: true };
+const EMPTY_DRAFT: Draft = { id: null, name: "", category: "", sku: "", price: "", is_active: true, billing_indicator: 1 };
 
 /** CATÁLOGO: productos del negocio (crear, editar, activar/desactivar y borrar los que nunca se vendieron). */
 export function CatalogoView() {
   const { canManage } = useBusiness();
   const toast = useToast();
+  const { info: fiscal } = useSaleFiscal();
   const [items, setItems] = useState<CatalogItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showInactive, setShowInactive] = useState(true);
@@ -129,7 +133,10 @@ export function CatalogoView() {
                     <td className="px-3 py-3">
                       <Badge tone="brand">{item.category_name}</Badge>
                     </td>
-                    <td className="px-3 py-3 text-right font-semibold tabular-nums">{formatRD(item.price_cents)}</td>
+                    <td className="px-3 py-3 text-right font-semibold tabular-nums">
+                      {formatRD(item.price_cents)}
+                      {fiscal && <span className="block text-xs font-normal text-pos-slate">{ITBIS_LABEL[item.billing_indicator ?? 1]}</span>}
+                    </td>
                     <td className="px-3 py-3">{item.is_active ? <Badge tone="ok">Activo</Badge> : <Badge>Inactivo</Badge>}</td>
                     {canManage && (
                       <td className="px-5 py-3">
@@ -145,6 +152,7 @@ export function CatalogoView() {
                                 sku: item.sku ?? "",
                                 price: centsToPlain(item.price_cents),
                                 is_active: item.is_active,
+                                billing_indicator: item.billing_indicator ?? 1,
                               })
                             }
                           >
@@ -167,6 +175,7 @@ export function CatalogoView() {
         )}
         <ProductDialog
           draft={draft}
+          withItbis={!!fiscal}
           categories={categories}
           onClose={() => setDraft(null)}
           onSaved={async (msg) => {
@@ -186,11 +195,13 @@ export function CatalogoView() {
 function ProductDialog({
   draft,
   categories,
+  withItbis,
   onClose,
   onSaved,
 }: {
   draft: Draft | null;
   categories: string[];
+  withItbis: boolean;
   onClose: () => void;
   onSaved: (message: string) => Promise<void>;
 }) {
@@ -222,6 +233,7 @@ function ProductDialog({
                 sku: form.sku.trim() || null,
                 price_cents: cents,
                 is_active: form.is_active,
+                ...(withItbis ? { billing_indicator: form.billing_indicator } : {}),
               };
               if (form.id) await api(`/api/catalog/${encodeURIComponent(form.id)}`, { method: "PATCH", body });
               else await api("/api/catalog", { body });
@@ -247,6 +259,7 @@ function ProductDialog({
             )}
           </Field>
           <Field label="Precio">{(id) => <MoneyInput id={id} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />}</Field>
+          {withItbis && <Field label="ITBIS incluido en el precio">{(id) => <ItbisSelect id={id} value={form.billing_indicator} onChange={(billing_indicator) => setForm({ ...form, billing_indicator })} />}</Field>}
           <Field label="SKU (opcional)">{(id) => <Input id={id} value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} maxLength={60} />}</Field>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} className="accent-pos-brand" />

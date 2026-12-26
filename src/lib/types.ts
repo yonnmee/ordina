@@ -1,3 +1,4 @@
+import type { DgiiStatus } from "./fiscal/types";
 import type { Channel, MovementType, OrderStatus, PaymentSource } from "./labels";
 
 export type CategoryKind = "product" | "expense";
@@ -48,6 +49,8 @@ export type CatalogItem = {
   category: string;
   category_name: string;
   price_cents: number;
+  /** ITBIS del producto: 1 = 18 %, 2 = 16 %, 3 = 0 %, 4 = exento. El precio lo incluye. */
+  billing_indicator: 1 | 2 | 3 | 4;
   is_active: boolean;
   updated_at: string;
 };
@@ -67,6 +70,8 @@ export type Sale = {
   channel: Channel;
   cash_cents: number;
   transfer_cents: number;
+  /** Parte de transfer_cents cobrada con tarjeta. */
+  card_cents: number;
   total_cents: number;
   status: "paid" | "voided";
   void_reason: string | null;
@@ -82,6 +87,8 @@ export type Sale = {
   customer_name: string | null;
   created_at: string;
   items: SaleItem[];
+  /** Comprobante fiscal más reciente de la venta, si tiene. */
+  receipt: { id: string; ncf: string; label: string; status: "ISSUED" | "VOIDED"; dgii_status: DgiiStatus } | null;
 };
 
 export type BankAccount = {

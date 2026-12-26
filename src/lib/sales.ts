@@ -1,6 +1,8 @@
 import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
 import { num, type Queryable } from "./db";
+import { receiptsBySale } from "./fiscal/saleReceipts";
+import { schemaFeatures } from "./schema";
 import type { Expense, Sale } from "./types";
 
 function iso(value: unknown): string {
@@ -31,12 +33,14 @@ export async function listSales(db: Queryable, businessId: string, shiftId: stri
     });
     bySale.set(it.sale_id, list);
   }
+  const receipts = schemaFeatures().fiscal ? await receiptsBySale(db, businessId, rows.map((r) => r.id)) : new Map();
   return rows.map((r) => ({
     id: r.id,
     shift_id: r.shift_id,
     channel: r.channel,
     cash_cents: num(r.cash_cents),
     transfer_cents: num(r.transfer_cents),
+    card_cents: num(r.card_cents),
     total_cents: num(r.total_cents),
     status: r.status,
     void_reason: r.void_reason ?? null,
@@ -48,6 +52,7 @@ export async function listSales(db: Queryable, businessId: string, shiftId: stri
     customer_name: r.customer_name ?? null,
     created_at: iso(r.created_at),
     items: bySale.get(r.id) ?? [],
+    receipt: receipts.get(r.id) ?? null,
   }));
 }
 

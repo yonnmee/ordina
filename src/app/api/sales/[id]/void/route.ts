@@ -1,17 +1,26 @@
 import type { RowDataPacket } from "mysql2/promise";
 import { requireBusinessSession } from "@/lib/auth";
 import { withTransaction } from "@/lib/db";
+import { afterIssue } from "@/lib/fiscal/contingency";
+import { voidForSale } from "@/lib/fiscal/saleReceipts";
+import { isVoidCode } from "@/lib/fiscal/types";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { isUuid } from "@/lib/queries";
 
-/** Anula una venta (nunca DELETE). Pide void_reason. */
+/**
+ * Anula una venta (nunca DELETE). Pide void_reason. Su comprobante fiscal, si tiene, se anula en la misma transacción con
+ * void_code (motivo del 608; por defecto "04 Corrección de la información") o, si la DGII ya lo recibió, sale una nota de crédito.
+ */
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
-    const { businessId } = await requireBusinessSession(request);
+    const { businessId, userId } = await requireBusinessSession(request);
     const { id } = await ctx.params;
     if (!isUuid(id)) throw new HttpError(404, "Venta no encontrada.");
-    const reason = text((await readJson(request)).void_reason, "el motivo de la anulación", { max: 1000 })!;
-    await withTransaction(async (conn) => {
+    const body = await readJson(request);
+    const reason = text(body.void_reason, "el motivo de la anulación", { max: 1000 })!;
+    const code = body.void_code ?? "04";
+    if (!isVoidCode(code)) throw new HttpError(400, "Elige el motivo de la anulación.");
+    const fiscal = await withTransaction(async (conn) => {
       const [rows] = await conn.query<RowDataPacket[]>(
         `SELECT s.status, sh.status AS shift_status
            FROM sales s INNER JOIN shifts sh ON sh.id = s.shift_id
@@ -23,8 +32,10 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       if (row.status === "voided") throw new HttpError(409, "Esta venta ya está anulada.");
       if (row.shift_status !== "open") throw new HttpError(409, "No se puede anular: el turno ya está cerrado.");
       await conn.query(`UPDATE sales SET status = 'voided', void_reason = ? WHERE id = ? AND business_id = ?`, [reason, id, businessId]);
+      return voidForSale(conn, businessId, id, { code, reason, created_by: userId });
     });
-    return Response.json({ ok: true });
+    if (fiscal) afterIssue(businessId, [fiscal.note ?? fiscal.receipt]);
+    return Response.json({ ok: true, credit_note: fiscal?.note?.ncf ?? null });
   } catch (error) {
     return handleError(error);
   }

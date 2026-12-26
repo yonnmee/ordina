@@ -2,10 +2,12 @@ import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
 import { findOrCreateProductCategory } from "@/lib/categories";
 import { getDb, isDuplicateKey, withTransaction } from "@/lib/db";
+import { isIndicator } from "@/lib/fiscal/tax";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { isCents } from "@/lib/money";
+import { schemaFeatures } from "@/lib/schema";
 
-/** Edita nombre, categoría (texto libre), SKU, precio o is_active (activar/desactivar). */
+/** Edita nombre, categoría (texto libre), SKU, precio, ITBIS (billing_indicator) o is_active (activar/desactivar). */
 export async function PATCH(request: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
     const session = await requireBusinessSession(request);
@@ -28,6 +30,11 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ id: strin
       if (!isCents(body.price_cents)) throw new HttpError(400, "El precio no es válido.");
       sets.push("price_cents = ?");
       values.push(body.price_cents);
+    }
+    if (body.billing_indicator !== undefined && schemaFeatures().fiscal) {
+      if (!isIndicator(body.billing_indicator)) throw new HttpError(400, "Elige la tasa de ITBIS.");
+      sets.push("billing_indicator = ?");
+      values.push(body.billing_indicator);
     }
     if (body.is_active !== undefined) {
       if (typeof body.is_active !== "boolean") throw new HttpError(400, "Estado no válido.");

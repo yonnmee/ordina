@@ -436,9 +436,12 @@ export function VoidDialog({
   what,
   onClose,
   onConfirm,
+  children,
 }: {
   open: boolean;
   what: string;
+  /** Campos extra, antes del motivo. */
+  children?: ReactNode;
   onClose: () => void;
   onConfirm: (reason: string) => Promise<void>;
 }) {
@@ -474,6 +477,7 @@ export function VoidDialog({
         }}
       >
         <p className="text-sm text-pos-slate">No se borra: queda marcada como anulada y sale de los totales.</p>
+        {children}
         <Field label="Motivo (obligatorio)">
           {(id) => <Textarea id={id} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} autoFocus />}
         </Field>

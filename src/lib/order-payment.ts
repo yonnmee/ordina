@@ -2,6 +2,9 @@ import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
 import { resolveTransferBank } from "./banks";
 import { num, type Queryable } from "./db";
+import type { Receipt } from "./fiscal/receipts";
+import { issueForSale, resolveSaleFiscal } from "./fiscal/saleReceipts";
+import type { Indicator } from "./fiscal/tax";
 import { HttpError } from "./http";
 import { PAYMENT_METHOD_LABEL, type PaymentMethod } from "./labels";
 import { schemaFeatures } from "./schema";
@@ -51,7 +54,7 @@ export function isPaid(o: LockedOrder): boolean {
 /**
  * Registra el cobro de un pedido como UNA venta pagada en el turno abierto (sales + sale_items).
  * Efectivo entra a caja; tarjeta y transferencia van como "transferencia" (no entran a caja),
- * y la nota de la venta dice el método.
+ * y la nota de la venta dice el método. Si toca, emite el comprobante fiscal en la misma transacción.
  */
 export async function chargeOrder(
   conn: Queryable,
@@ -60,10 +63,16 @@ export async function chargeOrder(
   shiftId: string,
   method: PaymentMethod,
   rawBank: unknown,
-): Promise<string> {
+  fiscalRequest: { request: unknown; userId: string },
+): Promise<{ saleId: string; receipt: Receipt | null }> {
+  const fiscal = await resolveSaleFiscal(conn, businessId, fiscalRequest.request);
+  if (fiscal?.exempt) throw new HttpError(409, "Este cliente está exento de ITBIS y el pedido tiene precios con ITBIS: cóbralo desde Venta.");
+  const withTax = schemaFeatures().fiscal;
   const total = order.total_cents;
   const [items] = await conn.query<RowDataPacket[]>(
-    `SELECT catalog_item_id, item_name, qty, unit_price_cents FROM order_items WHERE order_id = ? AND business_id = ?`,
+    `SELECT oi.catalog_item_id, oi.item_name, oi.qty, oi.unit_price_cents${withTax ? ", ci.billing_indicator" : ""}
+       FROM order_items oi LEFT JOIN catalog_items ci ON ci.id = oi.catalog_item_id AND ci.business_id = oi.business_id
+      WHERE oi.order_id = ? AND oi.business_id = ?`,
     [order.id, businessId],
   );
   if (items.length === 0) throw new HttpError(409, "El pedido no tiene productos.");
@@ -95,10 +104,39 @@ export async function chargeOrder(
     const qty = num(it.qty);
     const price = num(it.unit_price_cents);
     await conn.query(
-      `INSERT INTO sale_items (id, business_id, sale_id, catalog_item_id, item_name, unit_price_cents, quantity, line_total_cents)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [crypto.randomUUID(), businessId, saleId, it.catalog_item_id ?? null, it.item_name, price, qty, price * qty],
+      `INSERT INTO sale_items (id, business_id, sale_id, catalog_item_id, item_name, unit_price_cents, quantity, line_total_cents${withTax ? ", billing_indicator" : ""})
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?${withTax ? ", ?" : ""})`,
+      [
+        crypto.randomUUID(),
+        businessId,
+        saleId,
+        it.catalog_item_id ?? null,
+        it.item_name,
+        price,
+        qty,
+        price * qty,
+        ...(withTax ? [it.billing_indicator ?? 1] : []),
+      ],
     );
   }
-  return saleId;
+  const card = method === "tarjeta" ? total : 0;
+  if (withTax && card > 0) await conn.query(`UPDATE sales SET card_cents = ? WHERE id = ?`, [card, saleId]);
+  const receipt = fiscal
+    ? await issueForSale(conn, fiscal, {
+        id: saleId,
+        shift_id: shiftId,
+        lines: items.map((it) => ({
+          item_name: it.item_name,
+          unit_price_cents: num(it.unit_price_cents),
+          quantity: num(it.qty),
+          billing_indicator: (it.billing_indicator ?? 1) as Indicator,
+        })),
+        discount_cents: 0,
+        cash_cents: cash,
+        transfer_cents: transfer,
+        card_cents: card,
+        created_by: fiscalRequest.userId,
+      })
+    : null;
+  return { saleId, receipt };
 }

@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { sendClosingAlert } from "@/lib/alerts";
 import { requireBusinessSession } from "@/lib/auth";
 import { withTransaction } from "@/lib/db";
+import { storeZ } from "@/lib/fiscal/zReport";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { isCents } from "@/lib/money";
 import { parsePersonName } from "@/lib/person-name";
@@ -52,6 +53,8 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
         ],
       );
       await conn.query(`UPDATE shifts SET status = 'closed' WHERE id = ? AND business_id = ?`, [shift.id, businessId]);
+      // Con facturación fiscal activa, el cierre deja guardado su reporte Z.
+      await storeZ(conn, businessId, shift);
       return getClosing(conn, businessId, shift.id);
     });
     // Alerta silenciosa por correo si el descuadre pasa de 100.00 (en la moneda del negocio). Va después de responder:

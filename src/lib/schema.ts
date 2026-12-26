@@ -1,6 +1,7 @@
 import "server-only";
 import type mysql from "mysql2/promise";
 import type { RowDataPacket } from "mysql2/promise";
+import { FISCAL_COLUMNS, FISCAL_LINKS, FISCAL_TABLE_NAMES, FISCAL_TABLES } from "./fiscal/ddl";
 import { logServerError } from "./http";
 
 /**
@@ -15,6 +16,7 @@ import { logServerError } from "./http";
  * 8. db/migrations/008_pago_pedidos.sql: pago de pedidos separado de la entrega (si falla, la app sigue sin eso).
  * 9. db/migrations/009_multitenant.sql: usuarios, negocios y business_id en todas las tablas (ver addTenantColumns y finishTenancy).
  * 10. db/migrations/010_cliente_ventas.sql: nombre del cliente en cada venta (si falla, la app sigue sin guardarlo).
+ * 11. db/migrations/012_facturacion_fiscal.sql: comprobantes fiscales NCF y e-CF (si falla, la app sigue sin facturación fiscal).
  * Las tablas que ya existen no se vuelven a declarar. Nunca borra tablas ni datos.
  */
 
@@ -331,9 +333,34 @@ async function migrate(pool: mysql.Pool): Promise<void> {
 
   await required("índices por negocio y datos anteriores", () => finishTenancy(pool));
 
+  await fiscalTables(pool, tables);
+
   await optional("revisar columnas nuevas", async () => {
     features = await detectFeatures(pool);
   });
+}
+
+/** 012: tablas de facturación fiscal, sus columnas en ventas y catálogo, y las llaves foráneas que la base acepte. */
+async function fiscalTables(pool: mysql.Pool, tables: Set<string>): Promise<void> {
+  for (const sql of FISCAL_TABLES) {
+    const name = tableName(sql);
+    if (!tables.has(name)) await optional(`crear ${name}`, () => pool.query(sql));
+  }
+  for (const [table, column, definition] of FISCAL_COLUMNS) {
+    await optional(`${table}.${column}`, () => addColumn(pool, table, column, definition));
+  }
+  let have = new Set<string>();
+  await optional("llaves foráneas fiscales", async () => {
+    const [rows] = await pool.query<RowDataPacket[]>(
+      `SELECT CONSTRAINT_NAME AS c FROM information_schema.TABLE_CONSTRAINTS
+        WHERE TABLE_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = 'FOREIGN KEY'`,
+    );
+    have = new Set(rows.map((r) => String(r.c).toLowerCase()));
+  });
+  for (const [table, name, column, target] of FISCAL_LINKS) {
+    if (have.has(name)) continue;
+    await optional(name, () => pool.query(`ALTER TABLE ${table} ADD CONSTRAINT ${name} FOREIGN KEY (${column}) REFERENCES ${target}`));
+  }
 }
 
 const COUNTERS_TABLE = `CREATE TABLE IF NOT EXISTS order_counters (
@@ -547,6 +574,8 @@ export type SchemaFeatures = {
   ordersPaidAt: boolean;
   /** sales.customer_name: cliente de la venta (010). */
   salesCustomer: boolean;
+  /** Todas las tablas y columnas de la facturación fiscal (012). */
+  fiscal: boolean;
 };
 let features: SchemaFeatures = {
   bankAccounts: false,
@@ -560,6 +589,7 @@ let features: SchemaFeatures = {
   ordersDeliveredAt: false,
   ordersPaidAt: false,
   salesCustomer: false,
+  fiscal: false,
 };
 
 const DISCOUNT_COLUMNS = ["discount_percent", "discount_cents", "discount_authorized"];
@@ -586,6 +616,11 @@ async function detectFeatures(pool: mysql.Pool): Promise<SchemaFeatures> {
     );
     ordersNumber = idx.length > 0;
   }
+  const columnSets: Record<string, Set<string>> = {
+    catalog_items: await columnsOf(pool, "catalog_items"),
+    sale_items: await columnsOf(pool, "sale_items"),
+    sales: salesCols,
+  };
   return {
     bankAccounts: tables.has("bank_accounts"),
     salesTransferBank: salesCols.has("transfer_bank"),
@@ -598,6 +633,7 @@ async function detectFeatures(pool: mysql.Pool): Promise<SchemaFeatures> {
     ordersDeliveredAt: orderCols.has("delivered_at"),
     ordersPaidAt: orderCols.has("paid_at"),
     salesCustomer: salesCols.has("customer_name"),
+    fiscal: FISCAL_TABLE_NAMES.every((t) => tables.has(t)) && FISCAL_COLUMNS.every(([t, c]) => columnSets[t].has(c)),
   };
 }
 

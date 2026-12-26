@@ -2,8 +2,10 @@ import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
 import { listCatalog, scopedId } from "@/lib/catalog";
 import { findOrCreateProductCategory } from "@/lib/categories";
 import { getDb, isDuplicateKey, withTransaction } from "@/lib/db";
+import { isIndicator } from "@/lib/fiscal/tax";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { isCents } from "@/lib/money";
+import { schemaFeatures } from "@/lib/schema";
 
 /** Catálogo del negocio de la sesión (?active=1 para solo los activos). */
 export async function GET(request: Request) {
@@ -17,7 +19,7 @@ export async function GET(request: Request) {
 }
 
 /**
- * Crea un producto. Cuerpo: { name, category (texto libre), price_cents, sku?, is_active? }.
+ * Crea un producto. Cuerpo: { name, category (texto libre), price_cents, sku?, is_active?, billing_indicator? }.
  * La categoría se busca por nombre y, si no existe, se crea. El id lleva un sufijo del negocio.
  */
 export async function POST(request: Request) {
@@ -30,6 +32,8 @@ export async function POST(request: Request) {
     const categoryName = text(body.category, "la categoría", { max: 80 })!;
     const sku = text(body.sku, "el SKU", { max: 60, required: false });
     if (!isCents(body.price_cents)) throw new HttpError(400, "El precio no es válido.");
+    const indicator = body.billing_indicator ?? 1;
+    if (!isIndicator(indicator)) throw new HttpError(400, "Elige la tasa de ITBIS.");
     const isActive = body.is_active === undefined ? true : body.is_active === true;
     await getDb();
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -41,6 +45,7 @@ export async function POST(request: Request) {
             `INSERT INTO catalog_items (id, business_id, name, sku, category, price_cents, is_active) VALUES (?, ?, ?, ?, ?, ?, ?)`,
             [id, businessId, name, sku, category, body.price_cents, isActive],
           );
+          if (schemaFeatures().fiscal) await conn.query(`UPDATE catalog_items SET billing_indicator = ? WHERE id = ? AND business_id = ?`, [indicator, id, businessId]);
         });
         return Response.json({ id }, { status: 201 });
       } catch (error) {
