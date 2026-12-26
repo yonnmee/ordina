@@ -31,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const ctx = await loadPanelContext();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/api/auth/logout");
   const { session, business, settings } = ctx;
   return (
     <BusinessProvider business={business} role={session.role} channels={settings.active_channels} receiptFooter={settings.receipt_footer}>
