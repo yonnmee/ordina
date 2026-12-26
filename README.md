@@ -54,7 +54,7 @@ lo leído para revisarlo antes de guardar; nunca guarda nada solo.
 - **Desde el teléfono:** "Desde el teléfono" muestra un código QR con un enlace de un solo uso (`/subir/<token>`,
   20 minutos, solo se guarda su hash en `document_scans`). El teléfono toma la foto sin iniciar sesión y la computadora
   recibe los datos sola. En local, el teléfono debe estar en el mismo Wi-Fi; en producción pon `PUBLIC_APP_URL`.
-- Necesita `ANTHROPIC_API_KEY` en el servidor (en Vercel, en las variables del proyecto). Las fotos se achican en el
+- Necesita `ANTHROPIC_API_KEY` en el servidor (en Azure App Service → Configuración → Variables de entorno). Las fotos se achican en el
   navegador antes de subir (máximo 4 MB). El archivo no se guarda: solo se lee.
 
 ## Correr en local
@@ -97,7 +97,7 @@ lo leído para revisarlo antes de guardar; nunca guarda nada solo.
 ## Base que ya tenía datos de un solo negocio
 
 1. Corre el seed de Sandra (crea su usuario y negocio con slug `sandra-empanadas`).
-2. Define `LEGACY_BUSINESS_SLUG=sandra-empanadas` y `SESSION_SECRET` en Vercel y redespliega: al arrancar, la app pasa
+2. Define `LEGACY_BUSINESS_SLUG=sandra-empanadas` y `SESSION_SECRET` en la configuración de Azure y reinicia la app: al arrancar, la app pasa
    todos los datos anteriores a ese negocio y deja `business_id` obligatorio. (También puedes correr a mano
    `db/migrations/009_multitenant.sql`.)
 3. Entra con el correo y la contraseña del seed. El login anterior con `ADMIN_PASSWORD` ya no existe.

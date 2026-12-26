@@ -12,7 +12,7 @@ import { type Receipt, toReceipt } from "./receipts";
 /** Tiempo entre pruebas automáticas de conexión durante una contingencia. */
 const PROBE_SECONDS = 60;
 const BATCH = 25;
-/** Tope de cada sincronización: las funciones de Vercel tienen un límite de tiempo y lo que falte sigue en la próxima. */
+/** Tope de cada sincronización: Cloudflare corta las solicitudes a los 100 s y lo que falte sigue en la próxima. */
 const BUDGET_MS = 40_000;
 /** Espera entre intentos: 1, 2, 4… hasta 60 minutos. */
 const RETRY = "UTC_TIMESTAMP() + INTERVAL LEAST(POW(2, GREATEST(attempts - 1, 0)), 60) MINUTE";

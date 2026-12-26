@@ -17,7 +17,7 @@ contra publicaciones de dgii.gov.do (lista de fuentes al final).
 
 ### Puesta en marcha
 
-1. En Vercel: `FISCAL_ENCRYPTION_KEY` (32 caracteres o más; cifra el certificado) y `CRON_SECRET` (16 o más).
+1. En Azure (variables de entorno de la app): `FISCAL_ENCRYPTION_KEY` (32 caracteres o más; cifra el certificado) y `CRON_SECRET` (16 o más).
    Si `FISCAL_ENCRYPTION_KEY` cambia, hay que volver a subir el certificado.
 2. IMPUESTOS → Configuración: datos fiscales en modo tradicional y secuencias autorizadas por la DGII.
 3. Clientes exentos (régimen especial o gubernamentales): los registra un administrador ahí mismo.

@@ -15,7 +15,7 @@ function createPool(): mysql.Pool {
     ...tlsOptions(url),
     connectionLimit: 10,
     connectTimeout: 10_000,
-    // Vercel congela las funciones entre solicitudes; mantener vivas las conexiones evita cortes.
+    // Mantener vivas las conexiones evita cortes cuando el servidor (o un firewall de Azure) cierra las inactivas.
     enableKeepAlive: true,
     // Todo en UTC; la interfaz convierte a America/Santo_Domingo.
     timezone: "Z",

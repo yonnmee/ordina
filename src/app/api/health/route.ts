@@ -5,7 +5,7 @@ import { describeServerError, errorDetails, handleError, logServerError } from "
 export const dynamic = "force-dynamic";
 
 /**
- * Diagnóstico para el administrador: qué versión del código está publicada en Vercel
+ * Diagnóstico para el administrador: qué versión del código está publicada en el servidor
  * y si la base de datos responde. No muestra DATABASE_URL ni contraseñas.
  */
 export async function GET(request: Request) {

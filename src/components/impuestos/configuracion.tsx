@@ -395,7 +395,7 @@ function CertificateCard({ setup, notify, refreshSetup }: Props) {
         ) : (
           <p className="text-pos-slate">Solo hace falta para el modo electrónico. Es el archivo .p12 que te entrega la entidad certificadora.</p>
         )}
-        {!setup.encryption_ready && <Alert>Para guardar el certificado de forma segura falta la variable FISCAL_ENCRYPTION_KEY en Vercel (32 caracteres o más).</Alert>}
+        {!setup.encryption_ready && <Alert>Para guardar el certificado de forma segura falta la variable FISCAL_ENCRYPTION_KEY en la configuración de Azure (32 caracteres o más).</Alert>}
       </div>
       {open && (
         <FormDialog

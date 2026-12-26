@@ -5,7 +5,7 @@ import { readScanFile, scanDocument } from "@/lib/ocr";
 import { isScanTarget } from "@/lib/scan-types";
 
 /** Lectura de un documento puede tardar: foto o PDF → Claude → datos. */
-export const maxDuration = 120;
+export const maxDuration = 95;
 
 /**
  * Lee una foto o un PDF subido desde la computadora y devuelve los datos para revisar.

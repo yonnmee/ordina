@@ -3,7 +3,7 @@ import { handleError, HttpError } from "@/lib/http";
 import { readScanFile, scanDocument } from "@/lib/ocr";
 import { claimScanSession, findScanByToken, finishScanSession, isScanToken } from "@/lib/scans";
 
-export const maxDuration = 120;
+export const maxDuration = 95;
 
 /**
  * Subida desde el teléfono (sin sesión): el token del enlace es la llave.

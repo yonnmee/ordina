@@ -22,6 +22,7 @@ import {
  * Claude lee la imagen o el PDF y devuelve JSON con un esquema fijo; aquí se valida y se pasa a centavos
  * y centésimas. Nada se guarda solo: la interfaz muestra lo leído para que la persona lo revise.
  *
+ * Cloudflare (delante de Azure) corta cada solicitud a los 100 s: una sola llamada de máximo 80 s.
  * Variables: ANTHROPIC_API_KEY (obligatoria en el servidor) y ORDINA_OCR_MODEL (opcional).
  */
 const MODEL = process.env.ORDINA_OCR_MODEL || "claude-opus-5-6";
@@ -31,7 +32,7 @@ function getClient(): Anthropic {
   if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
     throw new HttpError(503, "La lectura de documentos no está configurada: falta ANTHROPIC_API_KEY en el servidor.");
   }
-  if (!client) client = new Anthropic({ timeout: 90_000, maxRetries: 2 });
+  if (!client) client = new Anthropic({ timeout: 80_000, maxRetries: 0 });
   return client;
 }
 

@@ -1,0 +1,23 @@
+# Tarea diaria de la DGII (antes la hacía Vercel con vercel.json). En Azure nadie la dispara sola,
+# así que GitHub la llama cada día. Necesita dos secretos del repositorio (Settings → Secrets → Actions):
+#   ORDINA_URL   https://ordinapos.com
+#   CRON_SECRET  el mismo valor que CRON_SECRET en la configuración de Azure
+name: Repaso fiscal DGII
+
+on:
+  schedule:
+    - cron: "0 10 * * *" # 6:00 a. m. en República Dominicana
+  workflow_dispatch:
+
+jobs:
+  cron:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Llamar /api/fiscal/cron
+        env:
+          ORDINA_URL: ${{ secrets.ORDINA_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail-with-body -sS --max-time 90 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "${ORDINA_URL%/}/api/fiscal/cron"

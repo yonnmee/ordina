@@ -17,7 +17,7 @@ export const SCAN_TARGET_LABEL: Record<ScanTarget, string> = {
 /** Tipos de archivo que se aceptan (las fotos del teléfono se convierten a JPEG antes de subir). */
 export const SCAN_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"] as const;
 export type ScanMimeType = (typeof SCAN_MIME_TYPES)[number];
-/** Por debajo del límite de cuerpo de Vercel (4.5 MB). */
+/** Límite por archivo: las fotos se achican en el navegador, así la subida es rápida en datos móviles. */
 export const SCAN_MAX_BYTES = 4 * 1024 * 1024;
 
 /** Unidades de inventario que entiende Ordina. */

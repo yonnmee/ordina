@@ -137,8 +137,10 @@ const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 export function publicBaseUrl(request: Request): { url: string; lanFallback: boolean } {
   const configured = process.env.PUBLIC_APP_URL?.trim().replace(/\/+$/, "");
   if (configured) return { url: configured, lanFallback: false };
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "localhost:3000";
-  const proto = request.headers.get("x-forwarded-proto") ?? new URL(request.url).protocol.replace(":", "");
+  // Detrás de Cloudflare y Azure estos encabezados pueden traer varios valores ("a, b"): vale el primero.
+  const first = (name: string) => request.headers.get(name)?.split(",")[0]?.trim() || null;
+  const host = first("x-forwarded-host") ?? first("host") ?? "localhost:3000";
+  const proto = first("x-forwarded-proto") ?? new URL(request.url).protocol.replace(":", "");
   const [hostname, port] = splitHost(host);
   if (LOCAL.has(hostname)) {
     const ip = lanAddress();

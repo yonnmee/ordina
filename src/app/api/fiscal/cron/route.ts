@@ -10,7 +10,8 @@ export const maxDuration = 60;
 const digest = (value: string) => createHash("sha256").update(value).digest();
 
 /**
- * Repaso programado (vercel.json) de los negocios con algo pendiente con la DGII. Vercel manda
+ * Repaso programado de los negocios con algo pendiente con la DGII. En Azure lo dispara
+ * .github/workflows/fiscal-cron.yml (cada día); manda
  * "Authorization: Bearer CRON_SECRET"; sin esa variable la ruta queda cerrada.
  */
 export async function GET(request: Request) {

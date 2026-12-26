@@ -39,7 +39,7 @@ export function handleError(error: unknown, context = "api"): Response {
 }
 
 /**
- * Detalle del error para los logs de Vercel: code, errno, sqlState y sqlMessage de MySQL/TiDB,
+ * Detalle del error para los logs del servidor (Azure App Service): code, errno, sqlState y sqlMessage de MySQL/TiDB,
  * más el SQL sin valores. Nunca imprime DATABASE_URL ni los parámetros de la consulta.
  */
 export function errorDetails(error: unknown): Record<string, unknown> {
@@ -91,13 +91,13 @@ const CONNECTION_CODES = new Set([
   "PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED",
 ]);
 
-/** Mensaje claro, sin datos sensibles, para saber qué revisar en Vercel o en la base de datos. */
+/** Mensaje claro, sin datos sensibles, para saber qué revisar en Azure o en la base de datos. */
 export function describeServerError(error: unknown): string {
   const e = error as { code?: string; errno?: number; message?: string };
   const code = e?.code ?? "";
   const message = e?.message ?? "";
-  if (message.includes("DATABASE_URL")) return "Falta DATABASE_URL en las variables de Vercel.";
-  if (message.includes("SESSION_SECRET")) return "Falta SESSION_SECRET (mínimo 16 caracteres) en las variables de Vercel.";
+  if (message.includes("DATABASE_URL")) return "Falta DATABASE_URL en la configuración de Azure (variables de entorno).";
+  if (message.includes("SESSION_SECRET")) return "Falta SESSION_SECRET (mínimo 16 caracteres) en la configuración de Azure (variables de entorno).";
   if (code === "ER_ACCESS_DENIED_ERROR" || code === "ER_DBACCESS_DENIED_ERROR") {
     return "La base de datos rechazó el usuario o la contraseña de DATABASE_URL.";
   }
@@ -114,10 +114,10 @@ export function describeServerError(error: unknown): string {
   }
   if (code === "ER_NO_SUCH_TABLE") return "Faltan tablas en la base de datos. Revisa que DATABASE_URL apunte a la base correcta.";
   if (e?.errno === 8200 || /unsupported modify column/i.test(message)) {
-    return "TiDB no aceptó un cambio de tabla (errno 8200). Revisa los logs de Vercel.";
+    return "TiDB no aceptó un cambio de tabla (errno 8200). Revisa los logs del servidor.";
   }
   if (code.startsWith("ER_")) return `Error de la base de datos (${code}). Intenta de nuevo.`;
   // TiDB usa números propios (8xxx, 9xxx) que mysql2 no traduce a un code.
-  if (typeof e?.errno === "number" && e.errno > 0) return `Error de la base de datos (errno ${e.errno}). Revisa los logs de Vercel.`;
+  if (typeof e?.errno === "number" && e.errno > 0) return `Error de la base de datos (errno ${e.errno}). Revisa los logs del servidor.`;
   return "Error del servidor. Intenta de nuevo.";
 }
