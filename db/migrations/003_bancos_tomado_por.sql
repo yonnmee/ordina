@@ -4,7 +4,7 @@
 -- Si una columna ya existe, ese ALTER da error "Duplicate column": se puede ignorar.
 
 CREATE TABLE IF NOT EXISTS bank_accounts (
-  id VARCHAR(40) NOT NULL PRIMARY KEY,
+  id VARCHAR(40) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
   bank_name VARCHAR(80) NOT NULL,
   account_holder VARCHAR(120) NULL,
   account_number VARCHAR(40) NULL,

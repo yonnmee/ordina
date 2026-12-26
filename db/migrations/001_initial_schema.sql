@@ -5,7 +5,7 @@ CREATE DATABASE IF NOT EXISTS ordina
 USE ordina;
 
 CREATE TABLE catalog_items (
-  id VARCHAR(100) NOT NULL PRIMARY KEY,
+  id VARCHAR(100) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
   name VARCHAR(150) NOT NULL,
   category VARCHAR(80) NOT NULL,
   price_cents INT NOT NULL,
@@ -15,7 +15,7 @@ CREATE TABLE catalog_items (
 ) ENGINE=InnoDB;
 
 CREATE TABLE shifts (
-  id CHAR(36) NOT NULL PRIMARY KEY DEFAULT (UUID()),
+  id CHAR(36) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY DEFAULT (UUID()),
   business_date DATE NOT NULL,
   opened_by VARCHAR(100) NOT NULL,
   opened_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -27,8 +27,8 @@ CREATE TABLE shifts (
 ) ENGINE=InnoDB;
 
 CREATE TABLE sales (
-  id CHAR(36) NOT NULL PRIMARY KEY DEFAULT (UUID()),
-  shift_id CHAR(36) NOT NULL,
+  id CHAR(36) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY DEFAULT (UUID()),
+  shift_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
   channel ENUM('counter', 'whatsapp') NOT NULL,
   cash_cents INT NOT NULL DEFAULT 0,
   transfer_cents INT NOT NULL DEFAULT 0,
@@ -47,9 +47,9 @@ CREATE TABLE sales (
 ) ENGINE=InnoDB;
 
 CREATE TABLE sale_items (
-  id CHAR(36) NOT NULL PRIMARY KEY DEFAULT (UUID()),
-  sale_id CHAR(36) NOT NULL,
-  catalog_item_id VARCHAR(100) NULL,
+  id CHAR(36) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY DEFAULT (UUID()),
+  sale_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
+  catalog_item_id VARCHAR(100) COLLATE utf8mb4_bin NULL,
   item_name VARCHAR(150) NOT NULL,
   unit_price_cents INT NOT NULL,
   quantity INT NOT NULL,
@@ -63,8 +63,8 @@ CREATE TABLE sale_items (
 ) ENGINE=InnoDB;
 
 CREATE TABLE expenses (
-  id CHAR(36) NOT NULL PRIMARY KEY DEFAULT (UUID()),
-  shift_id CHAR(36) NOT NULL,
+  id CHAR(36) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY DEFAULT (UUID()),
+  shift_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
   category ENUM('insumos', 'gas', 'empaques', 'delivery', 'otros') NOT NULL,
   payment_source ENUM('cash_drawer', 'transfer') NOT NULL,
   amount_cents INT NOT NULL,
@@ -79,8 +79,8 @@ CREATE TABLE expenses (
 ) ENGINE=InnoDB;
 
 CREATE TABLE shift_closings (
-  id CHAR(36) NOT NULL PRIMARY KEY DEFAULT (UUID()),
-  shift_id CHAR(36) NOT NULL,
+  id CHAR(36) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY DEFAULT (UUID()),
+  shift_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
   closed_by VARCHAR(100) NOT NULL,
   closed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   sales_cash_cents INT NOT NULL,

@@ -20,9 +20,14 @@ import { logServerError } from "./http";
  * Las tablas que ya existen no se vuelven a declarar. Nunca borra tablas ni datos.
  */
 
+/*
+ * Todo id (llave primaria o foránea) lleva COLLATE utf8mb4_bin escrito, igual que en db/schema.sql.
+ * TiDB usa utf8mb4_bin si no se indica nada, pero MySQL 8 usa utf8mb4_0900_ai_ci, y ahí una llave foránea entre
+ * columnas con distinta collation falla con ER_FK_INCOMPATIBLE_COLUMNS.
+ */
 const TABLES_001 = [
   `CREATE TABLE IF NOT EXISTS catalog_items (
-    id VARCHAR(100) NOT NULL PRIMARY KEY,
+    id VARCHAR(100) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
     name VARCHAR(150) NOT NULL,
     category VARCHAR(80) NOT NULL,
     price_cents INT NOT NULL,
@@ -31,7 +36,7 @@ const TABLES_001 = [
     CONSTRAINT chk_catalog_price_non_negative CHECK (price_cents >= 0)
   ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS shifts (
-    id CHAR(36) NOT NULL PRIMARY KEY DEFAULT (UUID()),
+    id CHAR(36) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY DEFAULT (UUID()),
     business_date DATE NOT NULL,
     opened_by VARCHAR(100) NOT NULL,
     opened_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -42,8 +47,8 @@ const TABLES_001 = [
     CONSTRAINT chk_shift_opening_cash_non_negative CHECK (opening_cash_cents >= 0)
   ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS sales (
-    id CHAR(36) NOT NULL PRIMARY KEY DEFAULT (UUID()),
-    shift_id CHAR(36) NOT NULL,
+    id CHAR(36) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY DEFAULT (UUID()),
+    shift_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
     channel ENUM('counter', 'whatsapp') NOT NULL,
     cash_cents INT NOT NULL DEFAULT 0,
     transfer_cents INT NOT NULL DEFAULT 0,
@@ -61,9 +66,9 @@ const TABLES_001 = [
     CONSTRAINT chk_sales_void_reason CHECK (status <> 'voided' OR void_reason IS NOT NULL)
   ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS sale_items (
-    id CHAR(36) NOT NULL PRIMARY KEY DEFAULT (UUID()),
-    sale_id CHAR(36) NOT NULL,
-    catalog_item_id VARCHAR(100) NULL,
+    id CHAR(36) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY DEFAULT (UUID()),
+    sale_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
+    catalog_item_id VARCHAR(100) COLLATE utf8mb4_bin NULL,
     item_name VARCHAR(150) NOT NULL,
     unit_price_cents INT NOT NULL,
     quantity INT NOT NULL,
@@ -76,8 +81,8 @@ const TABLES_001 = [
     CONSTRAINT chk_sale_items_line_total CHECK (line_total_cents = unit_price_cents * quantity)
   ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS expenses (
-    id CHAR(36) NOT NULL PRIMARY KEY DEFAULT (UUID()),
-    shift_id CHAR(36) NOT NULL,
+    id CHAR(36) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY DEFAULT (UUID()),
+    shift_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
     category VARCHAR(80) NOT NULL,
     payment_source ENUM('cash_drawer', 'transfer') NOT NULL,
     amount_cents INT NOT NULL,
@@ -91,8 +96,8 @@ const TABLES_001 = [
     CONSTRAINT chk_expenses_void_reason CHECK (status <> 'voided' OR void_reason IS NOT NULL)
   ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS shift_closings (
-    id CHAR(36) NOT NULL PRIMARY KEY DEFAULT (UUID()),
-    shift_id CHAR(36) NOT NULL,
+    id CHAR(36) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY DEFAULT (UUID()),
+    shift_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
     closed_by VARCHAR(100) NOT NULL,
     closed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     sales_cash_cents INT NOT NULL,
@@ -114,7 +119,7 @@ const TABLES_001 = [
 ];
 
 const CATEGORY_TABLE = (table: string) => `CREATE TABLE IF NOT EXISTS ${table} (
-    id VARCHAR(80) NOT NULL PRIMARY KEY,
+    id VARCHAR(80) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
     name VARCHAR(80) NOT NULL,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -218,12 +223,12 @@ const ORDER_INVENTORY_TABLES = [
   `CREATE TABLE IF NOT EXISTS inventory_movements (
     id CHAR(36) COLLATE utf8mb4_bin PRIMARY KEY,
     inventory_item_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
-    shift_id CHAR(36) NULL,
+    shift_id CHAR(36) COLLATE utf8mb4_bin NULL,
     movement_type ENUM('purchase', 'sale', 'waste', 'adjustment') NOT NULL,
     qty_delta DECIMAL(10,2) NOT NULL,
     unit_cost_cents INT NULL,
-    expense_id CHAR(36) NULL,
-    sale_id CHAR(36) NULL,
+    expense_id CHAR(36) COLLATE utf8mb4_bin NULL,
+    sale_id CHAR(36) COLLATE utf8mb4_bin NULL,
     notes VARCHAR(255) NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_inv_mov_item FOREIGN KEY (inventory_item_id) REFERENCES inventory_items(id)
@@ -369,7 +374,7 @@ const COUNTERS_TABLE = `CREATE TABLE IF NOT EXISTS order_counters (
   ) ENGINE=InnoDB`;
 
 const BANK_TABLE = `CREATE TABLE IF NOT EXISTS bank_accounts (
-    id VARCHAR(40) NOT NULL PRIMARY KEY,
+    id VARCHAR(40) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
     bank_name VARCHAR(80) NOT NULL,
     account_holder VARCHAR(120) NULL,
     account_number VARCHAR(40) NULL,
