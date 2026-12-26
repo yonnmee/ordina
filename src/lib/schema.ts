@@ -3,6 +3,7 @@ import type mysql from "mysql2/promise";
 import type { RowDataPacket } from "mysql2/promise";
 import { FISCAL_COLUMNS, FISCAL_LINKS, FISCAL_TABLE_NAMES, FISCAL_TABLES } from "./fiscal/ddl";
 import { logServerError } from "./http";
+import { DOCUMENT_SCANS_TABLE } from "./scans";
 
 /**
  * Prepara la base de datos al arrancar (una vez por proceso). Todo es idempotente:
@@ -17,6 +18,7 @@ import { logServerError } from "./http";
  * 9. db/migrations/009_multitenant.sql: usuarios, negocios y business_id en todas las tablas (ver addTenantColumns y finishTenancy).
  * 10. db/migrations/010_cliente_ventas.sql: nombre del cliente en cada venta (si falla, la app sigue sin guardarlo).
  * 11. db/migrations/012_facturacion_fiscal.sql: comprobantes fiscales NCF y e-CF (si falla, la app sigue sin facturación fiscal).
+ * 12. db/migrations/013_document_scans.sql: sesiones para subir facturas desde el teléfono (si falla, la app sigue; la subida desde la computadora funciona igual).
  * Las tablas que ya existen no se vuelven a declarar. Nunca borra tablas ni datos.
  */
 
@@ -339,6 +341,9 @@ async function migrate(pool: mysql.Pool): Promise<void> {
   await required("índices por negocio y datos anteriores", () => finishTenancy(pool));
 
   await fiscalTables(pool, tables);
+
+  // 013: subir facturas desde el teléfono con un QR.
+  if (!tables.has("document_scans")) await optional("crear document_scans", () => pool.query(DOCUMENT_SCANS_TABLE));
 
   await optional("revisar columnas nuevas", async () => {
     features = await detectFeatures(pool);

@@ -9,7 +9,10 @@ import { MOVEMENT_LABEL, unitLabel } from "@/lib/labels";
 import { formatRD, parseRdToCents } from "@/lib/money";
 import { formatQty, parseQty } from "@/lib/quantity";
 import { formatDateTime } from "@/lib/time";
+import type { ScanResult } from "@/lib/scan-types";
 import type { InventoryItem, InventoryMovement } from "@/lib/types";
+import { ScanButton } from "./document-scan";
+import { InventoryScanReview } from "./scan-review";
 import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, Modal, MoneyInput, Segmented, Select, useToast, SearchInput } from "./ui";
 
 type Filter = "all" | "low";
@@ -55,6 +58,7 @@ export function InventarioView() {
   const [filter, setFilter] = useState<Filter>("all");
   const [moving, setMoving] = useState<{ item: InventoryItem; kind: Kind } | null>(null);
   const [creating, setCreating] = useState(false);
+  const [scanned, setScanned] = useState<Extract<ScanResult, { target: "inventory" }> | null>(null);
   useNewParam(() => setCreating(true));
 
   const load = useCallback(async () => {
@@ -101,6 +105,7 @@ export function InventarioView() {
               ]}
             />
           </div>
+          <ScanButton target="inventory" onResult={(r) => r.target === "inventory" && setScanned(r)} label="Escanear factura" size="md" className="whitespace-nowrap" />
           <Button variant="primary" onClick={() => setCreating(true)} className="whitespace-nowrap">
             <Plus aria-hidden /> Nuevo insumo
           </Button>
@@ -150,7 +155,7 @@ export function InventarioView() {
           ) : loading ? (
             <Empty>Cargando inventario…</Empty>
           ) : visible.length === 0 ? (
-            <Empty>{items.length ? "Ningún insumo coincide con el filtro." : "Todavía no hay insumos. Crea el primero con Nuevo insumo."}</Empty>
+            <Empty>{items.length ? "Ningún insumo coincide con el filtro." : "Todavía no hay insumos. Escanea una factura de compra y Ordina los crea, o usa Nuevo insumo."}</Empty>
           ) : (
             <>
             <ul className="divide-y divide-pos-line md:hidden">
@@ -274,6 +279,16 @@ export function InventarioView() {
           await load();
         }}
         onStale={load}
+      />
+      <InventoryScanReview
+        result={scanned}
+        items={items}
+        onClose={() => setScanned(null)}
+        onImported={async (message) => {
+          setScanned(null);
+          toast.show(message);
+          await load();
+        }}
       />
       <NewItemDialog
         open={creating}

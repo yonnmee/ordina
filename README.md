@@ -42,6 +42,21 @@ src/
 - Pedidos web: cada negocio genera su `api_key` y su secreto en AJUSTES; el sitio manda `x-ordina-api-key` y
   `x-orders-webhook-secret` a `POST /api/integrations/app-orders` (y `GET /api/integrations/app-catalog`).
 
+## Subir documentos en vez de escribir (OCR)
+
+En **CATÁLOGO**, **GASTOS** e **INVENTARIO** hay un botón para subir una foto o un PDF (menú, lista de precios,
+factura, recibo o conduce). Ordina lo lee con Claude (visión + salida JSON estructurada, `src/lib/ocr.ts`) y muestra
+lo leído para revisarlo antes de guardar; nunca guarda nada solo.
+
+- **Catálogo:** crea los productos nuevos y actualiza el precio de los que ya existen (`POST /api/catalog/import`).
+- **Gastos:** llena el formulario (descripción, monto, categoría); la persona elige el origen y guarda.
+- **Inventario:** cada línea va a un insumo existente o crea uno nuevo, y registra la entrada (`POST /api/inventory/import`).
+- **Desde el teléfono:** "Desde el teléfono" muestra un código QR con un enlace de un solo uso (`/subir/<token>`,
+  20 minutos, solo se guarda su hash en `document_scans`). El teléfono toma la foto sin iniciar sesión y la computadora
+  recibe los datos sola. En local, el teléfono debe estar en el mismo Wi-Fi; en producción pon `PUBLIC_APP_URL`.
+- Necesita `ANTHROPIC_API_KEY` en el servidor (en Vercel, en las variables del proyecto). Las fotos se achican en el
+  navegador antes de subir (máximo 4 MB). El archivo no se guarda: solo se lee.
+
 ## Correr en local
 
 1. **Base de datos (MySQL 8.0.20 o más nuevo / TiDB).** Base nueva:

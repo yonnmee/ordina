@@ -5,11 +5,14 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { centsToPlain, formatRD, getCurrencySymbol, parseRdToCents } from "@/lib/money";
 import type { Indicator } from "@/lib/fiscal/tax";
+import type { ScanResult } from "@/lib/scan-types";
 import type { CatalogItem } from "@/lib/types";
 import { useBusiness } from "./business-context";
 import { CategoryManager } from "./categories";
+import { ScanButton } from "./document-scan";
 import { useSaleFiscal } from "./fiscal-sale";
 import { ITBIS_LABEL, ItbisSelect } from "./impuestos/shared";
+import { CatalogScanReview } from "./scan-review";
 import { Alert, Badge, Button, Card, CardTitle, cx, EmptyState, Field, Input, Modal, MoneyInput, useToast } from "./ui";
 
 type Draft = { id: string | null; name: string; category: string; sku: string; price: string; is_active: boolean; billing_indicator: Indicator };
@@ -26,6 +29,10 @@ export function CatalogoView() {
   const [showInactive, setShowInactive] = useState(true);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [version, setVersion] = useState(0);
+  const [scanned, setScanned] = useState<Extract<ScanResult, { target: "catalog" }> | null>(null);
+  const onScan = (r: ScanResult) => {
+    if (r.target === "catalog") setScanned(r);
+  };
 
   const load = useCallback(async () => {
     try {
@@ -74,11 +81,12 @@ export function CatalogoView() {
         <CardTitle
           action={
             canManage && (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 <label className="flex items-center gap-2 text-[0.8125rem] text-pos-slate">
                   <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} className="accent-pos-brand" />
                   Ver inactivos
                 </label>
+                <ScanButton target="catalog" onResult={onScan} label="Importar documento" />
                 <Button size="sm" variant="primary" onClick={newProduct}>
                   <Plus aria-hidden /> Nuevo producto
                 </Button>
@@ -99,12 +107,15 @@ export function CatalogoView() {
           <div className="p-5">
             <EmptyState
               title="Aún no tienes productos en tu catálogo"
-              text="Crea tu primer producto para empezar a vender."
+              text="Sube una foto o un PDF de tu menú, lista de precios o factura y Ordina crea los productos por ti. También puedes crearlos uno a uno."
               action={
                 canManage ? (
-                  <Button variant="primary" onClick={newProduct}>
-                    <Plus aria-hidden /> Crear mi primer producto
-                  </Button>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <ScanButton target="catalog" onResult={onScan} label="Importar desde foto o PDF" size="md" variant="primary" />
+                    <Button variant="outline" onClick={newProduct}>
+                      <Plus aria-hidden /> Crear a mano
+                    </Button>
+                  </div>
                 ) : (
                   <p className="text-xs text-pos-slate">Pídele al dueño o a un administrador que cree los productos.</p>
                 )
@@ -180,6 +191,17 @@ export function CatalogoView() {
           onClose={() => setDraft(null)}
           onSaved={async (msg) => {
             setDraft(null);
+            toast.show(msg);
+            await load();
+            setVersion((v) => v + 1);
+          }}
+        />
+        <CatalogScanReview
+          result={scanned}
+          catalog={items ?? []}
+          onClose={() => setScanned(null)}
+          onImported={async (msg) => {
+            setScanned(null);
             toast.show(msg);
             await load();
             setVersion((v) => v + 1);

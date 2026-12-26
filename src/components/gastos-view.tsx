@@ -5,10 +5,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 import { PAYMENT_SOURCE_LABEL, type PaymentSource } from "@/lib/labels";
-import { formatRD, getCurrencySymbol, parseRdToCents } from "@/lib/money";
+import { centsToPlain, formatRD, getCurrencySymbol, parseRdToCents } from "@/lib/money";
 import { formatTime } from "@/lib/time";
+import type { ScanResult } from "@/lib/scan-types";
 import type { Expense } from "@/lib/types";
 import { CategoryDialog, useCategories } from "./categories";
+import { ScanButton, ScanWarnings } from "./document-scan";
 import { useShift } from "./shift-context";
 import { Alert, Badge, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, MoneyInput, QtyInput, Segmented, Select, useToast, VoidDialog, Amount, SearchInput } from "./ui";
 
@@ -36,6 +38,20 @@ export function GastosView() {
   const totalCents = unitCents !== null ? unitCents * qty : null;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [scanned, setScanned] = useState<Extract<ScanResult, { target: "expense" }> | null>(null);
+
+  /** Llena el formulario con lo leído de la factura; la persona revisa, elige el origen y guarda. */
+  function applyScan(r: ScanResult) {
+    if (r.target !== "expense") return;
+    setScanned(r);
+    setError(null);
+    const ref = r.invoice_number ? ` · Fact. ${r.invoice_number}` : "";
+    setDescription(`${r.description.slice(0, 255 - ref.length)}${ref}`);
+    setAmount(r.total_cents !== null ? centsToPlain(r.total_cents) : "");
+    setQty(1);
+    if (r.category_id && categories.some((c) => c.id === r.category_id)) setCategory(r.category_id);
+    toast.show(r.total_cents !== null ? "Factura leída: revisa los datos y guarda" : "Factura leída: escribe el monto, no se leyó con claridad");
+  }
 
   const load = useCallback(async () => {
     if (!shift) {
@@ -86,6 +102,7 @@ export function GastosView() {
       setDescription("");
       setAmount("");
       setQty(1);
+      setScanned(null);
       await Promise.all([load(), refreshShift()]);
     } catch (err) {
       setError((err as Error).message);
@@ -204,8 +221,25 @@ export function GastosView() {
         </div>
 
         <Card className="self-start lg:sticky lg:top-24">
-          <CardTitle>Registrar gasto</CardTitle>
+          <CardTitle action={<ScanButton target="expense" onResult={applyScan} />}>Registrar gasto</CardTitle>
           <form className="flex flex-col gap-4 p-5" onSubmit={save}>
+            {scanned ? (
+              <div className="flex flex-col gap-2">
+                <div className="flex items-start justify-between gap-3 rounded-2xl bg-pos-brand-soft px-4 py-3 text-[13px] text-pos-brand-ink">
+                  <p>
+                    <span className="font-semibold">Leído de la factura</span>
+                    {[scanned.supplier, scanned.date].filter(Boolean).length > 0 && <> · {[scanned.supplier, scanned.date].filter(Boolean).join(" · ")}</>}
+                    . Revisa los datos y elige el origen del fondo.
+                  </p>
+                  <button type="button" onClick={() => setScanned(null)} className="shrink-0 font-semibold underline-offset-2 hover:underline">
+                    Ocultar
+                  </button>
+                </div>
+                <ScanWarnings warnings={scanned.warnings} />
+              </div>
+            ) : (
+              <p className="text-[13px] text-pos-slate">¿Tienes la factura? Usa <span className="font-semibold">Escanear factura</span> y Ordina llena el formulario.</p>
+            )}
             <Field label="Descripción">
               {(id) => <Input id={id} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={255} placeholder="Ej.: Harina 25 lb" />}
             </Field>

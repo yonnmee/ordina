@@ -11,6 +11,7 @@
     "fiscal:sql": "node --experimental-strip-types scripts/fiscal-sql.mts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@xmldom/xmldom": "^0.8.15",
     "lucide-react": "^1.95.0",
     "mysql2": "^3.27.0",

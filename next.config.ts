@@ -1,7 +1,21 @@
+import { networkInterfaces } from "node:os";
 import type { NextConfig } from "next";
+
+/**
+ * En desarrollo, el teléfono abre el enlace del QR con la IP de esta computadora en la red local
+ * (por ejemplo http://192.168.1.20:3000/subir/...). Next solo acepta "localhost" por defecto, así que
+ * se permiten las IPs locales de esta máquina. No aplica en producción.
+ */
+function lanHosts(): string[] {
+  return Object.values(networkInterfaces())
+    .flatMap((list) => list ?? [])
+    .filter((a) => a.family === "IPv4" && !a.internal)
+    .map((a) => a.address);
+}
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  allowedDevOrigins: lanHosts(),
   // CONFIGURACIÓN ahora se llama AJUSTES; los enlaces guardados siguen funcionando.
   async redirects() {
     return [
