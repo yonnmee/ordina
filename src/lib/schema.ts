@@ -14,6 +14,7 @@ import { logServerError } from "./http";
  * 7. db/migrations/007_numero_orden_entregado.sql: número de orden y hora real de entrega (si falla, la app sigue sin eso).
  * 8. db/migrations/008_pago_pedidos.sql: pago de pedidos separado de la entrega (si falla, la app sigue sin eso).
  * 9. db/migrations/009_multitenant.sql: usuarios, negocios y business_id en todas las tablas (ver addTenantColumns y finishTenancy).
+ * 10. db/migrations/010_cliente_ventas.sql: nombre del cliente en cada venta (si falla, la app sigue sin guardarlo).
  * Las tablas que ya existen no se vuelven a declarar. Nunca borra tablas ni datos.
  */
 
@@ -325,6 +326,9 @@ async function migrate(pool: mysql.Pool): Promise<void> {
     });
   }
 
+  // 010: nombre del cliente en las ventas (obligatorio en Mostrador; lo valida la app). Solo agrega.
+  await optional("sales.customer_name", () => addColumn(pool, "sales", "customer_name", "VARCHAR(120) NULL"));
+
   await required("índices por negocio y datos anteriores", () => finishTenancy(pool));
 
   await optional("revisar columnas nuevas", async () => {
@@ -523,7 +527,7 @@ async function enumHasApp(pool: mysql.Pool, table: string, column: string): Prom
   return rows.length > 0 && /'app'/.test(String(rows[0].ct));
 }
 
-/** Qué partes de las migraciones 003 a 008 están disponibles (si fallaron, la app sigue sin ellas). */
+/** Qué partes de las migraciones 003 a 010 están disponibles (si fallaron, la app sigue sin ellas). */
 export type SchemaFeatures = {
   bankAccounts: boolean;
   salesTransferBank: boolean;
@@ -541,6 +545,8 @@ export type SchemaFeatures = {
   ordersDeliveredAt: boolean;
   /** orders.paid_at: pago separado de la entrega. */
   ordersPaidAt: boolean;
+  /** sales.customer_name: cliente de la venta (010). */
+  salesCustomer: boolean;
 };
 let features: SchemaFeatures = {
   bankAccounts: false,
@@ -553,6 +559,7 @@ let features: SchemaFeatures = {
   ordersNumber: false,
   ordersDeliveredAt: false,
   ordersPaidAt: false,
+  salesCustomer: false,
 };
 
 const DISCOUNT_COLUMNS = ["discount_percent", "discount_cents", "discount_authorized"];
@@ -590,6 +597,7 @@ async function detectFeatures(pool: mysql.Pool): Promise<SchemaFeatures> {
     ordersNumber,
     ordersDeliveredAt: orderCols.has("delivered_at"),
     ordersPaidAt: orderCols.has("paid_at"),
+    salesCustomer: salesCols.has("customer_name"),
   };
 }
 

@@ -67,6 +67,35 @@ export function customerTotals(orders: Pick<Order, "status" | "customer_name" | 
   return [...byCustomer.values()].sort((a, b) => b.total_cents - a.total_cents);
 }
 
+/**
+ * Suma a los mejores clientes de los pedidos los de las ventas de VENTA (Mostrador exige el nombre).
+ * Las ventas no tienen teléfono: se unen por nombre, sin importar mayúsculas ni espacios.
+ */
+export function withSalesCustomers(
+  fromOrders: { name: string; total_cents: number }[],
+  fromSales: { name: string; total_cents: number }[],
+): { name: string; total_cents: number }[] {
+  const rows = fromOrders.map((r) => ({ ...r }));
+  const byName = new Map<string, { name: string; total_cents: number }>();
+  for (const r of rows) {
+    const key = r.name.trim().replace(/\s+/g, " ").toLowerCase();
+    if (!byName.has(key)) byName.set(key, r);
+  }
+  for (const s of fromSales) {
+    const name = s.name.trim().replace(/\s+/g, " ");
+    if (!name) continue;
+    const key = name.toLowerCase();
+    const row = byName.get(key);
+    if (row) row.total_cents += s.total_cents;
+    else {
+      const added = { name, total_cents: s.total_cents };
+      rows.push(added);
+      byName.set(key, added);
+    }
+  }
+  return rows.sort((a, b) => b.total_cents - a.total_cents);
+}
+
 type Balance = Pick<Order, "status" | "paid" | "total_cents" | "deposit_cents" | "created_at">;
 
 /** Ventas "causadas": a lo cobrado se suma lo que falta por cobrar de los pedidos, en la fecha en que se tomaron. */

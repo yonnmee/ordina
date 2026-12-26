@@ -78,6 +78,8 @@ export type Sale = {
   discount_cents: number;
   /** true si el descuento pasó de 5 % y lo autorizó el admin con su contraseña. */
   discount_authorized: boolean;
+  /** Cliente de la venta: obligatorio en Mostrador desde la migración 010; null en ventas viejas y en las de pedidos. */
+  customer_name: string | null;
   created_at: string;
   items: SaleItem[];
 };
@@ -115,6 +117,8 @@ type ReportData = {
   by_channel: { channel: Channel; count: number; cash_cents: number; transfer_cents: number; total_cents: number }[];
   by_category: { category: string; category_name: string; payment_source: PaymentSource; count: number; total_cents: number }[];
   top_products: { item_name: string; units: number; total_cents: number }[];
+  /** Ventas pagadas con cliente anotado (las de VENTA; las de pedidos no llevan cliente), por nombre. */
+  top_customers: { name: string; total_cents: number }[];
   hourly: { hour: number; sales_cents: number; expenses_cents: number }[];
 };
 

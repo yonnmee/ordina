@@ -1,6 +1,7 @@
 import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
 import { num, type Queryable } from "./db";
+import { schemaFeatures } from "./schema";
 import { BUSINESS_UTC_OFFSET } from "./time";
 import type { Channel, PaymentSource } from "./labels";
 import type { PeriodTotals, RangeReport, Shift, ShiftClosing, ShiftReport, ShiftTotals } from "./types";
@@ -234,6 +235,18 @@ async function buildReportData(db: Queryable, businessId: string, shiftIds: stri
     params(),
   );
 
+  // Clientes de las ventas de VENTA (010). Las ventas de pedidos no llevan cliente: ese sale de orders.
+  const customers: RowDataPacket[] = schemaFeatures().salesCustomer
+    ? (
+        await db.query<RowDataPacket[]>(
+          `SELECT customer_name, SUM(total_cents) AS total
+             FROM sales WHERE business_id = ? AND shift_id IN (?) AND status = 'paid' AND customer_name IS NOT NULL${channelSql}
+            GROUP BY customer_name ORDER BY total DESC`,
+          params(),
+        )
+      )[0]
+    : [];
+
   // Horas en Santo Domingo (UTC−4 fijo; no depende de las tablas de zonas de MySQL).
   const hourExpr = `HOUR(CONVERT_TZ(created_at, '+00:00', '${BUSINESS_UTC_OFFSET}'))`;
   const [salesByHour] = await db.query<RowDataPacket[]>(
@@ -280,6 +293,7 @@ async function buildReportData(db: Queryable, businessId: string, shiftIds: stri
       total_cents: num(r.total),
     })),
     top_products: top.map((r) => ({ item_name: r.item_name, units: num(r.units), total_cents: num(r.total) })),
+    top_customers: customers.map((r) => ({ name: String(r.customer_name), total_cents: num(r.total) })),
     hourly: [...hours.values()].sort((a, b) => a.hour - b.hour),
   };
 }

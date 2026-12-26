@@ -34,7 +34,7 @@ type Line = { catalog_item_id: string | null; item_name: string; unit_price_cent
 
 /**
  * Registra una venta pagada en el turno abierto.
- * Cuerpo: { channel, payment_method: 'cash'|'transfer'|'mixed', cash_cents?, transfer_cents?, transfer_bank?, note?,
+ * Cuerpo: { channel, customer_name (obligatorio en Mostrador), payment_method: 'cash'|'transfer'|'mixed', cash_cents?, transfer_cents?, transfer_bank?, note?,
  *           discount_percent?, admin_password?,
  *           items: [{ catalog_item_id, quantity } | { catalog_item_id: null, item_name, unit_price_cents, quantity }] }
  * Los precios de catálogo se toman de la base de datos, no del navegador.
@@ -50,6 +50,8 @@ export async function POST(request: Request) {
     if (channel !== "counter" && !(channel === "whatsapp" && activeChannels.includes("whatsapp"))) {
       throw new HttpError(400, "Elige el canal de la venta.");
     }
+    // Mostrador exige el nombre del cliente, así la venta cuenta en "Mejores clientes". En WhatsApp es opcional.
+    const customerName = text(body.customer_name, "el nombre del cliente", { max: 120, required: channel === "counter" });
     const method = body.payment_method;
     if (method !== "cash" && method !== "transfer" && method !== "mixed") {
       throw new HttpError(400, "Elige el método de pago.");
@@ -149,6 +151,7 @@ export async function POST(request: Request) {
         note,
       };
       if (schemaFeatures().salesTransferBank) columns.transfer_bank = bank;
+      if (schemaFeatures().salesCustomer) columns.customer_name = customerName;
       if (schemaFeatures().salesDiscount) {
         columns.discount_percent = discountPercent;
         columns.discount_cents = discount;

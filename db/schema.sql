@@ -159,6 +159,7 @@ CREATE TABLE IF NOT EXISTS sales (
   discount_percent TINYINT NOT NULL DEFAULT 0,
   discount_cents INT NOT NULL DEFAULT 0,
   discount_authorized BOOLEAN NOT NULL DEFAULT FALSE,
+  customer_name VARCHAR(120) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_sales_business_shift (business_id, shift_id, status),
   CONSTRAINT fk_sales_business FOREIGN KEY (business_id) REFERENCES businesses(id),
