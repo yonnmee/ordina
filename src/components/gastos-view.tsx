@@ -10,7 +10,7 @@ import { formatTime } from "@/lib/time";
 import type { ScanResult } from "@/lib/scan-types";
 import type { Expense } from "@/lib/types";
 import { CategoryDialog, useCategories } from "./categories";
-import { ScanButton, ScanWarnings } from "./document-scan";
+import { ScanButton, ScanWarnings, useScanEnabled } from "./document-scan";
 import { useShift } from "./shift-context";
 import { Alert, Badge, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, MoneyInput, QtyInput, Segmented, Select, useToast, VoidDialog, Amount, SearchInput } from "./ui";
 
@@ -39,6 +39,7 @@ export function GastosView() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [scanned, setScanned] = useState<Extract<ScanResult, { target: "expense" }> | null>(null);
+  const scanEnabled = useScanEnabled();
 
   /** Llena el formulario con lo leído de la factura; la persona revisa, elige el origen y guarda. */
   function applyScan(r: ScanResult) {
@@ -238,7 +239,7 @@ export function GastosView() {
                 <ScanWarnings warnings={scanned.warnings} />
               </div>
             ) : (
-              <p className="text-[13px] text-pos-slate">¿Tienes la factura? Usa <span className="font-semibold">Escanear factura</span> y Ordina llena el formulario.</p>
+              scanEnabled && <p className="text-[13px] text-pos-slate">¿Tienes la factura? Usa <span className="font-semibold">Escanear factura</span> y Ordina llena el formulario.</p>
             )}
             <Field label="Descripción">
               {(id) => <Input id={id} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={255} placeholder="Ej.: Harina 25 lb" />}

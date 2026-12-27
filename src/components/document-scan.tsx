@@ -20,7 +20,27 @@ const COPY: Record<ScanTarget, { title: string; what: string }> = {
   inventory: { title: "Registrar entradas desde una factura", what: "la factura o el conduce de la compra" },
 };
 
-/** Botón que abre la ventana de escaneo. */
+/** Se pregunta una sola vez por página si el servidor tiene configurada la lectura (ANTHROPIC_API_KEY). */
+let enabledPromise: Promise<boolean> | null = null;
+export function useScanEnabled(): boolean {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    enabledPromise ??= api<{ enabled: boolean }>("/api/scans")
+      .then((d) => d.enabled)
+      .catch(() => {
+        enabledPromise = null;
+        return false;
+      });
+    let alive = true;
+    enabledPromise.then((v) => alive && setEnabled(v));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return enabled;
+}
+
+/** Botón que abre la ventana de escaneo. No aparece si la lectura no está configurada en el servidor. */
 export function ScanButton({
   target,
   onResult,
@@ -37,6 +57,8 @@ export function ScanButton({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const enabled = useScanEnabled();
+  if (!enabled) return null;
   return (
     <>
       <Button type="button" size={size} variant={variant} onClick={() => setOpen(true)} className={className}>

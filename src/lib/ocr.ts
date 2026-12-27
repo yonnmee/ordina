@@ -27,9 +27,14 @@ import {
  */
 const MODEL = process.env.ORDINA_OCR_MODEL || "claude-opus-5-6";
 
+/** La lectura está disponible solo con una API key de Anthropic real (sk-ant-…) o un token de acceso. */
+export function isOcrConfigured(): boolean {
+  return (process.env.ANTHROPIC_API_KEY ?? "").trim().startsWith("sk-ant-") || !!process.env.ANTHROPIC_AUTH_TOKEN;
+}
+
 let client: Anthropic | null = null;
 function getClient(): Anthropic {
-  if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
+  if (!isOcrConfigured()) {
     throw new HttpError(503, "La lectura de documentos no está configurada: falta ANTHROPIC_API_KEY en el servidor.");
   }
   if (!client) client = new Anthropic({ timeout: 80_000, maxRetries: 0 });

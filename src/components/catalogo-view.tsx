@@ -9,7 +9,7 @@ import type { ScanResult } from "@/lib/scan-types";
 import type { CatalogItem } from "@/lib/types";
 import { useBusiness } from "./business-context";
 import { CategoryManager } from "./categories";
-import { ScanButton } from "./document-scan";
+import { ScanButton, useScanEnabled } from "./document-scan";
 import { useSaleFiscal } from "./fiscal-sale";
 import { ITBIS_LABEL, ItbisSelect } from "./impuestos/shared";
 import { CatalogScanReview } from "./scan-review";
@@ -30,6 +30,7 @@ export function CatalogoView() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [version, setVersion] = useState(0);
   const [scanned, setScanned] = useState<Extract<ScanResult, { target: "catalog" }> | null>(null);
+  const scanEnabled = useScanEnabled();
   const onScan = (r: ScanResult) => {
     if (r.target === "catalog") setScanned(r);
   };
@@ -107,13 +108,17 @@ export function CatalogoView() {
           <div className="p-5">
             <EmptyState
               title="Aún no tienes productos en tu catálogo"
-              text="Sube una foto o un PDF de tu menú, lista de precios o factura y Ordina crea los productos por ti. También puedes crearlos uno a uno."
+              text={
+                scanEnabled
+                  ? "Sube una foto o un PDF de tu menú, lista de precios o factura y Ordina crea los productos por ti. También puedes crearlos uno a uno."
+                  : "Crea tu primer producto para empezar a vender."
+              }
               action={
                 canManage ? (
                   <div className="flex flex-wrap justify-center gap-2">
                     <ScanButton target="catalog" onResult={onScan} label="Importar desde foto o PDF" size="md" variant="primary" />
-                    <Button variant="outline" onClick={newProduct}>
-                      <Plus aria-hidden /> Crear a mano
+                    <Button variant={scanEnabled ? "outline" : "primary"} onClick={newProduct}>
+                      <Plus aria-hidden /> {scanEnabled ? "Crear a mano" : "Crear mi primer producto"}
                     </Button>
                   </div>
                 ) : (

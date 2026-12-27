@@ -1,8 +1,18 @@
 import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { handleError, HttpError } from "@/lib/http";
-import { readScanFile, scanDocument } from "@/lib/ocr";
+import { isOcrConfigured, readScanFile, scanDocument } from "@/lib/ocr";
 import { isScanTarget } from "@/lib/scan-types";
+
+/** Si la lectura de documentos está configurada en el servidor (la interfaz oculta los botones si no). */
+export async function GET(request: Request) {
+  try {
+    await requireBusinessSession(request);
+    return Response.json({ enabled: isOcrConfigured() });
+  } catch (error) {
+    return handleError(error, "GET /api/scans");
+  }
+}
 
 /** Lectura de un documento puede tardar: foto o PDF → Claude → datos. */
 export const maxDuration = 95;

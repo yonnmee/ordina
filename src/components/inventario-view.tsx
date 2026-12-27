@@ -11,7 +11,7 @@ import { formatQty, parseQty } from "@/lib/quantity";
 import { formatDateTime } from "@/lib/time";
 import type { ScanResult } from "@/lib/scan-types";
 import type { InventoryItem, InventoryMovement } from "@/lib/types";
-import { ScanButton } from "./document-scan";
+import { ScanButton, useScanEnabled } from "./document-scan";
 import { InventoryScanReview } from "./scan-review";
 import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, Modal, MoneyInput, Segmented, Select, useToast, SearchInput } from "./ui";
 
@@ -59,6 +59,7 @@ export function InventarioView() {
   const [moving, setMoving] = useState<{ item: InventoryItem; kind: Kind } | null>(null);
   const [creating, setCreating] = useState(false);
   const [scanned, setScanned] = useState<Extract<ScanResult, { target: "inventory" }> | null>(null);
+  const scanEnabled = useScanEnabled();
   useNewParam(() => setCreating(true));
 
   const load = useCallback(async () => {
@@ -155,7 +156,7 @@ export function InventarioView() {
           ) : loading ? (
             <Empty>Cargando inventario…</Empty>
           ) : visible.length === 0 ? (
-            <Empty>{items.length ? "Ningún insumo coincide con el filtro." : "Todavía no hay insumos. Escanea una factura de compra y Ordina los crea, o usa Nuevo insumo."}</Empty>
+            <Empty>{items.length ? "Ningún insumo coincide con el filtro." : scanEnabled ? "Todavía no hay insumos. Escanea una factura de compra y Ordina los crea, o usa Nuevo insumo." : "Todavía no hay insumos. Crea el primero con Nuevo insumo."}</Empty>
           ) : (
             <>
             <ul className="divide-y divide-pos-line md:hidden">
