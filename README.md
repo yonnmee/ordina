@@ -58,8 +58,8 @@ y con él se crea una contraseña nueva; las sesiones que estaban abiertas se ci
 - La pantalla responde lo mismo exista o no la cuenta. Si alguien intenta registrar un correo que ya tiene cuenta, el aviso
   le llega por correo a su dueño.
 - Las cuentas creadas antes de esto siguen entrando igual, sin confirmar nada.
-- La IP sale de `cf-connecting-ip` (Cloudflare). Para que nadie la invente entrando directo a `*.azurewebsites.net`, limita
-  el App Service a las IPs de Cloudflare (Azure → App Service → Redes → Restricciones de acceso).
+- La IP sale de `cf-connecting-ip` (Cloudflare). Para que nadie la invente entrando directo a la IP del servidor, deja los
+  puertos 80 y 443 abiertos solo a las IPs de Cloudflare (Azure → máquina virtual → Redes → reglas de puerto de entrada).
 
 **Continuar con Google.** Sirve para entrar y para registrar un negocio (solo falta escribir su nombre). El servidor cambia el
 código por el `id_token` y comprueba firma, emisor, destinatario, fecha y `nonce`; usa `state` y PKCE. La cuenta se reconoce por
@@ -84,7 +84,8 @@ los formularios funcionan sin verificación y queda un aviso en los logs. Si Clo
 
 ### Qué hay que crear
 
-Las claves van en Azure → App Service → Configuración → Variables de entorno (y en `.env.local` para probar). Nunca en el repositorio.
+Las claves van en `/var/www/ordina/.env.local` del servidor (y en tu `.env.local` para probar), con estos nombres exactos y sin
+`NEXT_PUBLIC_`. Nunca en el repositorio. Después de cambiarlas: `pm2 restart ordina`.
 
 **Resend** (correos):
 
@@ -130,7 +131,7 @@ lo leído para revisarlo antes de guardar; nunca guarda nada solo.
 - **Desde el teléfono:** "Desde el teléfono" muestra un código QR con un enlace de un solo uso (`/subir/<token>`,
   20 minutos, solo se guarda su hash en `document_scans`). El teléfono toma la foto sin iniciar sesión y la computadora
   recibe los datos sola. En local, el teléfono debe estar en el mismo Wi-Fi; en producción pon `PUBLIC_APP_URL`.
-- Necesita `ANTHROPIC_API_KEY` en el servidor (en Azure App Service → Configuración → Variables de entorno). Las fotos se achican en el
+- Necesita `ANTHROPIC_API_KEY` en el servidor (`.env.local`). Las fotos se achican en el
   navegador antes de subir (máximo 4 MB). El archivo no se guarda: solo se lee.
 
 ## Correr en local
@@ -170,10 +171,21 @@ lo leído para revisarlo antes de guardar; nunca guarda nada solo.
    mysql -u root -p < db/seeds/demo_sandra_empanadas.sql
    ```
 
+## Publicar en el servidor
+
+Ordina corre con `pm2` en una máquina virtual de Azure, en `/var/www/ordina`, detrás de Cloudflare. Subir a GitHub no la
+actualiza sola; hay que entrar al servidor y correr:
+
+```bash
+cd /var/www/ordina && git pull --ff-only && npm ci && npm run build && pm2 restart ordina
+```
+
+Al arrancar aplica las migraciones que falten.
+
 ## Base que ya tenía datos de un solo negocio
 
 1. Corre el seed de Sandra (crea su usuario y negocio con slug `sandra-empanadas`).
-2. Define `LEGACY_BUSINESS_SLUG=sandra-empanadas` y `SESSION_SECRET` en la configuración de Azure y reinicia la app: al arrancar, la app pasa
+2. Define `LEGACY_BUSINESS_SLUG=sandra-empanadas` y `SESSION_SECRET` en el `.env.local` del servidor y reinicia la app: al arrancar, la app pasa
    todos los datos anteriores a ese negocio y deja `business_id` obligatorio. (También puedes correr a mano
    `db/migrations/009_multitenant.sql`.)
 3. Entra con el correo y la contraseña del seed. El login anterior con `ADMIN_PASSWORD` ya no existe.
