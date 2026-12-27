@@ -61,7 +61,7 @@ export function CodeStep({
 
   return (
     <form
-      className="flex flex-col gap-4 p-6 sm:px-8"
+      className="flex flex-col gap-4 px-5 pt-5 pb-6 sm:px-8"
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);

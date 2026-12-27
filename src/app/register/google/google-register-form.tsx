@@ -39,7 +39,7 @@ export function GoogleRegisterForm({ email, name }: { email: string; name: strin
   return (
     <AuthShell title="Un paso más" text="Dinos cómo se llama tu negocio y listo.">
       <form
-        className="flex flex-col gap-4 p-6 sm:px-8"
+        className="flex flex-col gap-4 px-5 pt-5 pb-6 sm:px-8"
         onSubmit={async (e) => {
           e.preventDefault();
           setError(null);

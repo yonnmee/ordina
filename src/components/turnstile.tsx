@@ -52,7 +52,7 @@ function Widget({ siteKey, action, onToken }: { siteKey: string; action: HumanAc
           language: "es",
           theme: "light",
           // "flexible" mide 300 px como mínimo: en pantallas muy angostas se saldría de la tarjeta.
-          size: box.current.clientWidth < 280 ? "compact" : "flexible",
+          size: box.current.clientWidth < 300 ? "compact" : "flexible",
           callback: (token: string) => {
             setFailed(false);
             onToken(token);

@@ -28,7 +28,7 @@ export function TopBar() {
   return (
     <header
       className={cx(
-        "no-print sticky top-0 z-30 border-pos-edge bg-pos-card pt-[env(safe-area-inset-top)] md:border-b-0 md:bg-pos-bg/75 md:backdrop-blur-[16px]",
+        "no-print sticky top-0 z-30 border-pos-edge bg-pos-card pt-[env(safe-area-inset-top)] md:border-b",
         !continues && "border-b",
       )}
     >
@@ -68,7 +68,7 @@ function QuickSearch() {
         placeholder="Buscar ventas y gastos…"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        className="h-12 w-full rounded-2xl border border-pos-edge bg-pos-card pr-4 pl-12 text-[0.9375rem] shadow-card transition-[border-color,box-shadow] placeholder:text-pos-slate hover:border-pos-field focus:border-pos-brand focus:ring-3 focus:ring-pos-brand/15 focus:outline-none"
+        className="h-11 w-full rounded-xl border border-pos-edge bg-pos-soft pr-4 pl-12 text-[0.9375rem] transition-[border-color,box-shadow] placeholder:text-pos-slate hover:border-pos-field focus:border-pos-brand focus:ring-3 focus:ring-pos-brand/15 focus:outline-none"
       />
     </form>
   );

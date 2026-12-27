@@ -303,7 +303,7 @@ export function VentaView() {
                         <span>
                           <span className="block text-sm leading-snug font-semibold text-pos-ink">{item.name}</span>
                         </span>
-                        <span className="mt-3 text-lg font-bold text-pos-ink">
+                        <span className="mt-3 text-lg font-bold text-pos-brand-ink">
                           <Amount value={formatRD(item.price_cents)} />
                         </span>
                         {inCart > 0 && (

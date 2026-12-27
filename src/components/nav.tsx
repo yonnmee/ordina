@@ -65,14 +65,13 @@ export function MobileTabBar() {
   const inMore = MORE.some((s) => s !== TRANSACTIONS && isActive(pathname, s.href));
   const item = (active: boolean) =>
     cx(
-      "relative flex h-15 w-full flex-col items-center justify-center gap-1 rounded-3xl text-[11px] text-pos-navy-2 transition-colors",
-      active
-        ? "bg-[radial-gradient(closest-side,rgb(255_255_255/0.55),transparent)] font-bold before:absolute before:-top-px before:h-[3px] before:w-9 before:rounded-full before:bg-pos-brand [&_svg]:text-pos-brand"
-        : "font-medium",
+      "flex h-15 w-full flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] transition-colors",
+      active ? "font-bold text-pos-brand-ink [&>span]:bg-pos-brand [&>span]:text-white" : "font-medium text-pos-slate",
     );
+  const chip = "flex h-7 w-11 items-center justify-center rounded-full transition-colors";
   return (
     <>
-      <nav aria-label="Secciones" className="no-print glass-bar fixed inset-x-2 z-40 mx-auto max-w-xl md:hidden">
+      <nav aria-label="Secciones" className="no-print tab-bar fixed inset-x-2 z-40 mx-auto max-w-xl md:hidden">
         <ul className="grid grid-cols-5 px-1">
           {TABS.map(({ href, label, icon }) => {
             const Icon = href === HOME.href ? LayoutGrid : icon;
@@ -81,7 +80,9 @@ export function MobileTabBar() {
             return (
               <li key={href}>
                 <Link href={href} aria-current={isActive(pathname, href) ? "page" : undefined} className={item(active)}>
-                  <Icon aria-hidden className="h-[22px] w-[22px]" strokeWidth={active ? 2.2 : 1.8} />
+                  <span className={chip}>
+                    <Icon aria-hidden className="h-5 w-5" strokeWidth={active ? 2.2 : 1.8} />
+                  </span>
                   {label}
                 </Link>
               </li>
@@ -89,7 +90,9 @@ export function MobileTabBar() {
           })}
           <li>
             <button type="button" aria-haspopup="dialog" onClick={() => setMore(true)} className={item(inMore)}>
-              <Menu aria-hidden className="h-[22px] w-[22px]" strokeWidth={inMore ? 2.2 : 1.8} />
+              <span className={chip}>
+                <Menu aria-hidden className="h-5 w-5" strokeWidth={inMore ? 2.2 : 1.8} />
+              </span>
               Más
             </button>
           </li>
@@ -119,9 +122,9 @@ export function MobileTabBar() {
   );
 }
 
-const SIDE_ITEM = "flex h-12 shrink-0 items-center gap-4 rounded-xl px-3.5 text-base transition-colors max-lg:justify-center max-lg:px-0";
+const SIDE_ITEM = "group flex h-12 shrink-0 items-center gap-3 rounded-xl px-2 text-[0.9375rem] transition-colors max-lg:justify-center max-lg:px-0";
 
-/** Menú lateral fijo: completo en computadora y solo con iconos en tableta. */
+/** Menú lateral fijo, blanco: completo en computadora y solo con iconos en tableta. */
 export function Sidebar() {
   const pathname = usePathname();
   const link = ({ href, label, icon: Icon }: Section) => {
@@ -132,23 +135,28 @@ export function Sidebar() {
         href={href}
         title={label}
         aria-current={active ? "page" : undefined}
-        className={cx(SIDE_ITEM, "focus-visible:outline-pos-cyan", active ? "brand-gloss bg-pos-brand font-semibold text-white" : "font-medium text-white/85 hover:bg-white/8 hover:text-white")}
+        className={cx(SIDE_ITEM, active ? "bg-pos-brand-soft font-bold text-pos-brand-ink" : "font-medium text-pos-slate hover:bg-pos-soft hover:text-pos-ink")}
       >
-        <Icon aria-hidden className="h-5 w-5 shrink-0" strokeWidth={1.9} />
+        <span
+          aria-hidden
+          className={cx("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors", active ? "bg-pos-brand text-white" : "bg-pos-soft text-pos-brand group-hover:bg-pos-brand-soft")}
+        >
+          <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
+        </span>
         <span className="max-lg:sr-only">{label}</span>
       </Link>
     );
   };
   return (
-    <aside className="no-print navy-curves fixed inset-y-0 left-0 z-40 hidden w-rail flex-col md:flex lg:w-sidebar">
-      <Link href="/dashboard" aria-label="Ordina · ir a Inicio" className="flex h-24 shrink-0 items-center justify-center rounded-xl focus-visible:outline-pos-cyan lg:justify-start lg:px-9">
-        <OrdinaLogo className="hidden h-11 w-auto lg:block" />
+    <aside className="no-print fixed inset-y-0 left-0 z-40 hidden w-rail flex-col border-r border-pos-edge bg-pos-card md:flex lg:w-sidebar">
+      <Link href="/dashboard" aria-label="Ordina · ir a Inicio" className="flex h-topbar shrink-0 items-center justify-center rounded-xl lg:justify-start lg:px-6">
+        <OrdinaLogo className="hidden h-10 w-auto lg:block" />
         <OrdinaMark className="h-10 w-10 lg:hidden" />
       </Link>
-      <nav aria-label="Secciones" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pt-2 pb-6 [scrollbar-width:none] lg:px-5">
+      <nav aria-label="Secciones" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pt-2 pb-6 [scrollbar-width:none] lg:px-4">
         {MAIN.map(link)}
-        <hr className="mx-2 mt-4 mb-3 shrink-0 border-white/15" />
-        <p className="shrink-0 px-3.5 pb-1.5 text-sm font-medium text-white/60 max-lg:sr-only">Operación</p>
+        <hr className="mx-2 mt-4 mb-3 shrink-0 border-pos-edge" />
+        <p className="shrink-0 px-2 pb-1.5 text-[0.8125rem] font-semibold text-pos-muted max-lg:sr-only">Operación</p>
         {OPERATION.map(link)}
       </nav>
     </aside>

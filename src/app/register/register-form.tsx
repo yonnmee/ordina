@@ -46,7 +46,7 @@ export function RegisterForm({ google, siteKey }: { google: boolean; siteKey: st
     <AuthShell title="Registra tu negocio" text="Crea tu cuenta y empieza a vender en minutos.">
       {google && <GoogleOption divider="o llena tus datos" />}
       <form
-        className="flex flex-col gap-4 p-6 sm:px-8"
+        className="flex flex-col gap-4 px-5 pt-5 pb-6 sm:px-8"
         onSubmit={async (e) => {
           e.preventDefault();
           setError(null);
@@ -92,9 +92,9 @@ export function RegisterForm({ google, siteKey }: { google: boolean; siteKey: st
         <Button type="submit" variant="primary" size="lg" disabled={busy || !fullName || !businessName || !email || !password || !human.ready}>
           {busy ? "Enviando el código…" : "Crear cuenta"}
         </Button>
-        <p className="text-center text-sm text-pos-slate">
+        <p className="-my-2.5 text-center text-sm text-pos-slate">
           ¿Ya tienes cuenta?{" "}
-          <Link href="/login" className="font-semibold text-pos-link underline-offset-2 hover:underline">
+          <Link href="/login" className="inline-block py-3 font-semibold text-pos-link underline-offset-2 hover:underline">
             Inicia sesión
           </Link>
         </p>

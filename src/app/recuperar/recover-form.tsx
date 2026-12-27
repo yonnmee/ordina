@@ -48,7 +48,7 @@ export function RecoverForm({ siteKey }: { siteKey: string | null }) {
   return (
     <AuthShell title="Recupera tu contraseña" text="Te enviamos un código de 6 dígitos a tu correo para crear una nueva.">
       <form
-        className="flex flex-col gap-4 p-6 sm:px-8"
+        className="flex flex-col gap-4 px-5 pt-5 pb-6 sm:px-8"
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);

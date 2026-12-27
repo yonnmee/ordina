@@ -1,13 +1,12 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Minus, Plus, Search, TriangleAlert, X, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, Minus, Package, Plus, Search, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { getCurrencySymbol } from "@/lib/money";
+import { cx, IconTile, type KpiTone } from "./base";
 
-export function cx(...classes: (string | false | null | undefined)[]) {
-  return classes.filter(Boolean).join(" ");
-}
+export { cx, IconTile, type KpiTone };
 
 export function Card({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
   return (
@@ -40,7 +39,7 @@ export function Button({ variant = "outline", size = "md", className, ...rest }:
         size === "md" && "h-11 px-4 text-sm sm:h-10",
         size === "lg" && "h-12 px-5 text-base",
         variant === "primary" && "bg-pos-brand font-semibold text-white shadow-[0_2px_6px_rgb(8_102_232/0.24)] hover:bg-pos-brand-hover active:shadow-none disabled:shadow-none",
-        variant === "soft" && "bg-pos-fill text-pos-brand-ink hover:bg-pos-edge",
+        variant === "soft" && "bg-pos-brand-soft font-semibold text-pos-brand-ink hover:bg-pos-field",
         variant === "danger" && "bg-pos-rose font-semibold text-white hover:bg-pos-rose-ink",
         variant === "outline" && "border border-pos-field bg-pos-card text-pos-ink hover:border-pos-brand hover:text-pos-brand-ink",
         variant === "ghost" && "text-pos-slate hover:bg-pos-fill hover:text-pos-brand-ink",
@@ -245,15 +244,6 @@ export function Amount({ value, className }: { value: string; className?: string
   );
 }
 
-/** income = ingresos, expense = gastos, amber = necesita atención; lo demás, neutral. */
-export type KpiTone = "neutral" | "income" | "expense" | "amber";
-const KPI_TONE: Record<KpiTone, string> = {
-  neutral: "bg-pos-fill text-pos-brand",
-  income: "bg-pos-brand-soft text-pos-brand",
-  expense: "bg-pos-expense-soft text-pos-expense",
-  amber: "bg-pos-amber-soft text-pos-amber-ink",
-};
-
 /** Tarjeta de métrica: icono, nombre, cifra y contexto. Con `href` toda la tarjeta es un enlace; `trend` es el cambio en % y `accent` pinta la cifra de azul. */
 export function Kpi({
   label,
@@ -276,11 +266,9 @@ export function Kpi({
 }) {
   const body = (
     <span className="flex items-start gap-3 @min-[17rem]:gap-4">
-      <span aria-hidden className={cx("flex h-11 w-11 shrink-0 items-center justify-center rounded-full @min-[17rem]:h-15 @min-[17rem]:w-15", KPI_TONE[tone])}>
-        <Icon className="h-5 w-5 @min-[17rem]:h-7 @min-[17rem]:w-7" strokeWidth={2} fill="currentColor" fillOpacity={0.2} />
-      </span>
+      <IconTile icon={Icon} tone={tone} className="@min-[17rem]:h-13 @min-[17rem]:w-13" />
       <span className="min-w-0 flex-1">
-        <span className="block text-base leading-snug font-medium text-pos-ink">{label}</span>
+        <span className="block text-[0.9375rem] leading-snug font-medium text-pos-slate">{label}</span>
         {/* La cifra se ajusta al ancho de la tarjeta, para que un monto de millones no se salga. */}
         <span className={cx("mt-1 block text-[clamp(1.125rem,8cqi,1.75rem)] leading-tight font-bold", accent ? "text-pos-brand" : "text-pos-ink")}>
           <Amount value={value} />
@@ -364,11 +352,7 @@ export function Empty({ children }: { children: ReactNode }) {
 export function EmptyState({ title, text, action }: { title: string; text: string; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-pos-field bg-pos-soft px-6 py-10 text-center">
-      <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-full bg-pos-brand-soft text-pos-brand">
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 3 4 7v10l8 4 8-4V7l-8-4ZM4 7l8 4 8-4M12 11v10" />
-        </svg>
-      </span>
+      <IconTile icon={Package} />
       <div className="flex flex-col gap-1">
         <p className="text-base font-semibold text-pos-ink">{title}</p>
         <p className="max-w-sm text-sm text-pos-slate">{text}</p>

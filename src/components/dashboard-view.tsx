@@ -15,7 +15,7 @@ import { AGES, ReceivablesChart } from "./dashboard-charts";
 import { PeriodSelect, usePeriodReport, usePreviousTotals } from "./period-report";
 import { GettingStarted } from "./getting-started";
 import { useShift } from "./shift-context";
-import { Alert, Card, cx, Kpi, PageAction, Segmented } from "./ui";
+import { Alert, Card, cx, IconTile, Kpi, PageAction, Segmented } from "./ui";
 
 /** /api/orders devuelve los pedidos activos y los más recientes, hasta este número. */
 const ORDERS_LIMIT = 300;
@@ -27,9 +27,7 @@ function Panel({ title, icon: Icon, action, link, className, children }: { title
     <Card className={cx("flex min-w-0 flex-col", className)}>
       <div className="mx-5 flex min-h-18 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-pos-line py-3">
         <h2 className="flex min-w-0 items-center gap-3 text-lg leading-snug font-semibold text-pos-ink">
-          <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-pos-brand-soft text-pos-brand">
-            <Icon className="h-5 w-5" strokeWidth={2.1} />
-          </span>
+          <IconTile icon={Icon} size="sm" />
           {title}
         </h2>
         {action}
