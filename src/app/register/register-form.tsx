@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useTurnstile } from "@/components/turnstile";
 import { Alert, Button, Field, Input } from "@/components/ui";
 import { AuthShell } from "@/components/auth-shell";
 import { CodeStep, type IssuedCode } from "@/components/code-step";
 import { GoogleOption } from "@/components/google-button";
 import { api } from "@/lib/client";
 
-export function RegisterForm({ google }: { google: boolean }) {
+export function RegisterForm({ google, siteKey }: { google: boolean; siteKey: string | null }) {
+  const human = useTurnstile(siteKey, "register");
   const [fullName, setFullName] = useState("");
   const [businessName, setBusinessName] = useState("");
   const [email, setEmail] = useState("");
@@ -53,13 +55,21 @@ export function RegisterForm({ google }: { google: boolean }) {
           try {
             setIssued(
               await api<IssuedCode>("/api/auth/register", {
-                body: { full_name: fullName.trim(), business_name: businessName.trim(), email: email.trim(), password, currency_symbol: currency.trim() || "RD$" },
+                body: {
+                  full_name: fullName.trim(),
+                  business_name: businessName.trim(),
+                  email: email.trim(),
+                  password,
+                  currency_symbol: currency.trim() || "RD$",
+                  turnstile_token: human.token,
+                },
               }),
             );
           } catch (err) {
             setError((err as Error).message);
           }
           setBusy(false);
+          human.reset();
         }}
       >
         <Field label="Tu nombre completo">
@@ -77,8 +87,9 @@ export function RegisterForm({ google }: { google: boolean }) {
         <Field label="Moneda" hint="Símbolo que verás en los montos (RD$, US$, €…). Lo puedes cambiar después.">
           {(id) => <Input id={id} required value={currency} onChange={(e) => setCurrency(e.target.value)} maxLength={8} />}
         </Field>
+        {human.widget}
         {error && <Alert tone="error">{error}</Alert>}
-        <Button type="submit" variant="primary" size="lg" disabled={busy || !fullName || !businessName || !email || !password}>
+        <Button type="submit" variant="primary" size="lg" disabled={busy || !fullName || !businessName || !email || !password || !human.ready}>
           {busy ? "Enviando el código…" : "Crear cuenta"}
         </Button>
         <p className="text-center text-sm text-pos-slate">

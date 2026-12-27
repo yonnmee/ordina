@@ -60,8 +60,8 @@ export function GoogleRegisterForm({ email, name }: { email: string; name: strin
           }
         }}
       >
-        <p className="text-center text-sm break-words text-pos-slate">
-          Vas a entrar con <b className="break-all text-pos-ink">{email}</b>
+        <p className="text-center text-sm text-pos-slate">
+          Vas a entrar con <b className="block break-all text-pos-ink">{email}</b>
         </p>
         <Field label="Nombre del negocio">
           {(id) => <Input id={id} autoComplete="organization" autoFocus required value={businessName} onChange={(e) => setBusinessName(e.target.value)} maxLength={120} />}

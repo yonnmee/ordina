@@ -22,6 +22,7 @@ src/
   lib/session-token.ts · password.ts · auth.ts   Sesión (JWT HS256) y requireBusinessSession(request)
   lib/email-codes.ts · auth-emails.ts · email.ts   Códigos de 6 dígitos y correos con Resend
   lib/google.ts · google-id-token.ts   "Continuar con Google" (OpenID Connect en el servidor)
+  lib/turnstile.ts                 Verificación de Cloudflare Turnstile en el servidor
   lib/business.ts · integrations.ts · settings.ts   Negocio, llaves de pedidos web y ajustes por negocio
   lib/schema.ts                    Crea y migra tablas al arrancar (idempotente)
   lib/{catalog,sales,orders,queries,...}.ts   Consultas: todas reciben businessId
@@ -57,6 +58,9 @@ y con él se crea una contraseña nueva; las sesiones que estaban abiertas se ci
 - La pantalla responde lo mismo exista o no la cuenta. Si alguien intenta registrar un correo que ya tiene cuenta, el aviso
   le llega por correo a su dueño.
 - Las cuentas creadas antes de esto siguen entrando igual, sin confirmar nada.
+- La IP sale de `cf-connecting-ip` (Cloudflare). Para que nadie la invente entrando directo a `*.azurewebsites.net`, limita
+  el App Service a las IPs de Cloudflare (Azure → App Service → Redes → Restricciones de acceso).
+
 **Continuar con Google.** Sirve para entrar y para registrar un negocio (solo falta escribir su nombre). El servidor cambia el
 código por el `id_token` y comprueba firma, emisor, destinatario, fecha y `nonce`; usa `state` y PKCE. La cuenta se reconoce por
 `google_sub`, no por el correo. Qué pasa según el correo de Google:
@@ -73,8 +77,10 @@ Así, si alguien se registró antes con un correo ajeno, el dueño del correo no
 contraseña se queda con ella y saca al otro. Quien se registra con Google no tiene contraseña; si la necesita (por ejemplo, para
 autorizar descuentos de más de 5 %) la crea en `/recuperar`.
 
-- La IP sale de `cf-connecting-ip` (Cloudflare). Para que nadie la invente entrando directo a `*.azurewebsites.net`, limita
-  el App Service a las IPs de Cloudflare (Azure → App Service → Redes → Restricciones de acceso).
+**Turnstile.** Registro, login y recuperar contraseña muestran la verificación de Cloudflare, y el servidor valida cada token
+con Cloudflare antes de revisar la contraseña o enviar un código. Se activa solo cuando están las dos claves; si falta alguna,
+los formularios funcionan sin verificación y queda un aviso en los logs. Si Cloudflare no responde, el formulario no pasa
+(se puede entrar con Google o intentar de nuevo).
 
 ### Qué hay que crear
 
@@ -101,6 +107,13 @@ Las claves van en Azure → App Service → Configuración → Variables de ento
    No hace falta "Authorized JavaScript origins".
 3. Pon `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`, y en producción `PUBLIC_APP_URL=https://ordinapos.com` (sin barra final):
    de ahí sale la dirección de vuelta. Sin las dos claves de Google, el botón no aparece.
+
+**Cloudflare Turnstile** (<https://dash.cloudflare.com> → **Turnstile → Add widget**):
+
+1. Modo **Managed**. En **Hostnames** agrega `ordinapos.com` (cubre también `www`). No agregues `localhost` ahí: para probar en
+   local usa las claves de prueba de `.env.example`.
+2. Pon la **Site Key** en `TURNSTILE_SITE_KEY` y la **Secret Key** en `TURNSTILE_SECRET_KEY`. Se leen al arrancar: no hace falta
+   volver a compilar.
 
 Sin `RESEND_API_KEY`, en producción el registro y la recuperación responden que no están disponibles; en `npm run dev` el
 código sale en la consola del servidor.
@@ -221,7 +234,7 @@ cobrado y ámbar `#E6A23C` para stock bajo. Letra Segoe UI (Arial donde no exist
 
 ## Limitaciones conocidas
 
-Sin invitaciones ni gestión de miembros (solo el dueño que se registra), sin límite de intentos de login, la zona horaria es
+Sin invitaciones ni gestión de miembros (solo el dueño que se registra), sin límite de intentos de login por cuenta (lo frena Turnstile), la zona horaria es
 fija (`America/Santo_Domingo`) y la membresía solo se comprueba al iniciar sesión (la contraseña cambiada sí cierra las sesiones).
 Se usa `scrypt` de `node:crypto` y un JWT HS256 propio en lugar de `bcrypt`/`argon2`/`jose`, para no añadir dependencias.
 

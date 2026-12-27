@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { AuthShell } from "@/components/auth-shell";
 import { CodeStep, type IssuedCode } from "@/components/code-step";
+import { useTurnstile } from "@/components/turnstile";
 import { Alert, Button, Field, Input } from "@/components/ui";
 import { api } from "@/lib/client";
 
-export function RecoverForm() {
+export function RecoverForm({ siteKey }: { siteKey: string | null }) {
+  const human = useTurnstile(siteKey, "recover");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [issued, setIssued] = useState<IssuedCode | null>(null);
@@ -52,11 +54,12 @@ export function RecoverForm() {
           setBusy(true);
           setError(null);
           try {
-            setIssued(await api<IssuedCode>("/api/auth/password/forgot", { body: { email: email.trim() } }));
+            setIssued(await api<IssuedCode>("/api/auth/password/forgot", { body: { email: email.trim(), turnstile_token: human.token } }));
           } catch (err) {
             setError((err as Error).message);
           }
           setBusy(false);
+          human.reset();
         }}
       >
         <Field label="Correo">
@@ -64,8 +67,9 @@ export function RecoverForm() {
             <Input id={id} type="email" inputMode="email" autoComplete="email" autoFocus required value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} />
           )}
         </Field>
+        {human.widget}
         {error && <Alert tone="error">{error}</Alert>}
-        <Button type="submit" variant="primary" size="lg" disabled={busy || !email}>
+        <Button type="submit" variant="primary" size="lg" disabled={busy || !email || !human.ready}>
           {busy ? "Enviando…" : "Enviar código"}
         </Button>
         <p className="text-center text-sm text-pos-slate">

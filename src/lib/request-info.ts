@@ -6,7 +6,8 @@ import "server-only";
  */
 export function clientIp(request: Request): string | null {
   const value = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0];
-  const ip = value?.trim();
+  // Azure agrega el puerto en x-forwarded-for ("1.2.3.4:50123").
+  const ip = value?.trim().replace(/^(\d+\.\d+\.\d+\.\d+):\d+$/, "$1");
   return ip && ip.length <= 64 ? ip : null;
 }
 

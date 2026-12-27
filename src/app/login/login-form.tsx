@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useTurnstile } from "@/components/turnstile";
 import { Alert, Button, Field, Input } from "@/components/ui";
 import { AuthShell } from "@/components/auth-shell";
 import { GoogleOption } from "@/components/google-button";
@@ -9,7 +10,8 @@ import { api } from "@/lib/client";
 
 export type LoginNotice = { tone: "info" | "error"; text: string };
 
-export function LoginForm({ google, notice, initialEmail }: { google: boolean; notice: LoginNotice | null; initialEmail: string }) {
+export function LoginForm({ google, notice, initialEmail, siteKey }: { google: boolean; notice: LoginNotice | null; initialEmail: string; siteKey: string | null }) {
+  const human = useTurnstile(siteKey, "login");
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -30,11 +32,12 @@ export function LoginForm({ google, notice, initialEmail }: { google: boolean; n
           setBusy(true);
           setError(null);
           try {
-            const d = await api<{ redirect?: string }>("/api/auth/login", { body: { email: email.trim(), password } });
+            const d = await api<{ redirect?: string }>("/api/auth/login", { body: { email: email.trim(), password, turnstile_token: human.token } });
             window.location.href = d.redirect ?? "/venta";
           } catch (err) {
             setError((err as Error).message);
             setBusy(false);
+            human.reset();
           }
         }}
       >
@@ -51,8 +54,9 @@ export function LoginForm({ google, notice, initialEmail }: { google: boolean; n
         <Link href="/recuperar" className="-mt-1 self-end text-sm font-semibold text-pos-link underline-offset-2 hover:underline">
           ¿Olvidaste tu contraseña?
         </Link>
+        {human.widget}
         {error && <Alert tone="error">{error}</Alert>}
-        <Button type="submit" variant="primary" size="lg" disabled={busy || !email || !password}>
+        <Button type="submit" variant="primary" size="lg" disabled={busy || !email || !password || !human.ready}>
           {busy ? "Entrando…" : "Entrar"}
         </Button>
         <p className="text-center text-sm text-pos-slate">

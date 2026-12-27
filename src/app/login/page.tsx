@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { googleReady, pendingGoogle } from "@/lib/google";
 import { pageSession } from "@/lib/session";
+import { turnstileSiteKey } from "@/lib/turnstile";
 import { LoginForm, type LoginNotice } from "./login-form";
 
 export const metadata: Metadata = { title: "Iniciar sesión · Ordina" };
@@ -29,7 +30,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     : (GOOGLE_NOTICES[result === "conectar" ? "vencido" : result] ?? null);
   return (
     <main className="flex min-h-dvh items-center justify-center p-4">
-      <LoginForm google={googleReady()} notice={notice} initialEmail={connect?.email ?? ""} />
+      <LoginForm google={googleReady()} notice={notice} initialEmail={connect?.email ?? ""} siteKey={turnstileSiteKey()} />
     </main>
   );
 }
