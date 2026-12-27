@@ -138,7 +138,9 @@ export function VentaView() {
   const mixedOk = method !== "mixed" || (cashCents !== null && transferCents !== null && cashCents + transferCents === total);
   // Mostrador exige el nombre del cliente (así cuenta en "Mejores clientes"); en WhatsApp es opcional.
   const needsCustomer = channel === "counter";
-  const customerMissing = needsCustomer && !customer.trim();
+  // Con factura fiscal, el nombre del comprador ya sirve como cliente: no se escribe dos veces.
+  const customerName = customer.trim() || receipt.party.name.trim().slice(0, 120);
+  const customerMissing = needsCustomer && !customerName;
   const needsBank = (method === "transfer" || (method === "mixed" && (transferCents ?? 0) > 0)) && banks.some((b) => b.is_active);
 
   function addItem(item: CatalogItem) {
@@ -184,14 +186,14 @@ export function VentaView() {
     if (!mixedOk) return setSaleError("Efectivo + transferencia debe ser igual al total.");
     if (needsBank && !bank) return setSaleError("Elige el banco de la transferencia.");
     if (needsAuth && !adminPassword) return setSaleError(`Un descuento de más de ${FREE_DISCOUNT_PERCENT} % necesita la contraseña del admin.`);
-    const missing = receiptProblem(receipt, total);
+    const missing = receiptProblem(fiscal.info, receipt, total);
     if (missing) return setSaleError(missing);
     setSaving(true);
     try {
       const sale = await api<{ receipt: IssuedReceipt | null }>("/api/sales", {
         body: {
           channel,
-          customer_name: customer.trim() || null,
+          customer_name: customerName || null,
           payment_method: method,
           cash_cents: cashCents ?? undefined,
           transfer_cents: transferCents ?? undefined,
@@ -386,7 +388,7 @@ export function VentaView() {
               )}
             </div>
 
-            {fiscal.info && <ReceiptPicker info={fiscal.info} value={receipt} onChange={setReceiptChoice} totalCents={total} />}
+            {fiscal.available && <ReceiptPicker fiscal={fiscal} value={receiptChoice} onChange={setReceiptChoice} totalCents={total} />}
 
             <Field label="Método de pago">
               {() => (

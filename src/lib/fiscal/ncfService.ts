@@ -22,6 +22,8 @@ import {
   paymentsTotal,
   RECEIPT_KINDS,
   type ReceiptKind,
+  SALE_KINDS,
+  type SaleKind,
   type VoidCode,
 } from "./types";
 
@@ -114,6 +116,15 @@ export function sequenceAlerts(sequences: Sequence[], profile: FiscalProfile): s
     if (left > 0 && expiring.length > 0) alerts.push(`${label}: una secuencia vence el ${expiring[0].expires_on!.split("-").reverse().join("/")}.`);
   }
   return alerts;
+}
+
+/** Comprobantes de venta que hoy se pueden emitir: los que tienen números vigentes en la serie que toca. */
+export function readySaleKinds(sequences: Sequence[], profile: FiscalProfile): SaleKind[] {
+  const series: NcfSeries = profile.fiscal_mode === "ELECTRONIC" && !(profile.contingency_source && profile.contingency_policy === "SERIE_B") ? "E" : "B";
+  const environment = series === "E" ? profile.dgii_environment : "";
+  return SALE_KINDS.filter((kind) =>
+    sequences.some((s) => s.kind === kind && s.series === series && s.dgii_environment === environment && (s.state === "OK" || s.state === "LOW" || s.state === "EXPIRING")),
+  );
 }
 
 export type NewSequence = {

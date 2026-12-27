@@ -1,6 +1,6 @@
 import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
 import { getDb, withTransaction } from "@/lib/db";
-import { listSequences, sequenceAlerts } from "@/lib/fiscal/ncfService";
+import { listSequences, readySaleKinds, sequenceAlerts } from "@/lib/fiscal/ncfService";
 import { getCertificateSummary, getProfile, saveProfile } from "@/lib/fiscal/profile";
 import { handleError, readJson } from "@/lib/http";
 import { schemaFeatures } from "@/lib/schema";
@@ -12,20 +12,23 @@ export async function GET(request: Request) {
     const db = await getDb();
     const profile = await getProfile(db, session.businessId);
     if (!MANAGER_ROLES.includes(session.role)) {
+      const ready = profile ? readySaleKinds(await listSequences(db, session.businessId), profile) : [];
       return Response.json({
         available: schemaFeatures().fiscal,
         profile: profile && { fiscal_mode: profile.fiscal_mode, auto_issue: profile.auto_issue, contingency_source: profile.contingency_source },
+        ready_kinds: ready,
       });
     }
     if (!schemaFeatures().fiscal) return Response.json({ available: false, profile: null });
     const sequences = await listSequences(db, session.businessId);
     const certificate = await getCertificateSummary(db, session.businessId);
+    const ready_kinds = profile ? readySaleKinds(sequences, profile) : [];
     const alerts = profile ? sequenceAlerts(sequences, profile) : [];
     if (profile?.fiscal_mode === "ELECTRONIC") {
       if (!certificate?.is_valid) alerts.unshift("El certificado digital venció o no está cargado: no se pueden firmar comprobantes electrónicos.");
       else if (certificate.days_left <= 30) alerts.unshift(`El certificado digital vence en ${certificate.days_left} día(s).`);
     }
-    return Response.json({ available: true, profile, certificate, sequences, alerts, encryption_ready: (process.env.FISCAL_ENCRYPTION_KEY ?? "").length >= 32 });
+    return Response.json({ available: true, profile, certificate, sequences, ready_kinds, alerts, encryption_ready: (process.env.FISCAL_ENCRYPTION_KEY ?? "").length >= 32 });
   } catch (error) {
     return handleError(error, "GET /api/fiscal/profile");
   }

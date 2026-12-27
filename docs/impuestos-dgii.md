@@ -166,7 +166,7 @@ Tablas: `fiscal_profiles`, `fiscal_certificates`, `ncf_sequences`, `ncf_range_vo
   tiene se corrige con una E34 por el total; si nunca salió, su número se anula con un ANECF.
 - **Contingencia:** empieza sola si falla la conexión (tras un reintento) o vence el certificado, o a mano. Según
   la configuración sale serie B marcada, que luego se reemplaza por su e-CF, o el e-CF firmado que se envía después.
-  La cola avanza con cada venta, al abrir IMPUESTOS y una vez al día (`vercel.json`).
+  La cola avanza con cada venta, al abrir IMPUESTOS y una vez al día (`.github/workflows/fiscal-cron.yml`).
 - **Reportes:** un comprobante de contingencia ya reemplazado se cuenta una sola vez.
 - **Certificado:** se guarda cifrado con AES-256-GCM. La contraseña no se guarda.
 
