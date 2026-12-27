@@ -1,7 +1,7 @@
 ---
 name: servi
 description: Servi, agente de servidor, datos y costos de Ordina en Azure. Úsalo para revisar la máquina virtual (pm2, Cloudflare, puertos), la base MySQL (pool de conexiones, índices, consultas lentas, EXPLAIN, tamaño de datos), el procesamiento de datos (reportes, cron fiscal, OCR con Claude) y para estimar el costo por consulta, por negocio y por mes frente al consumo real en Azure. Recomienda y prepara cambios; no toca producción sin permiso.
-model: inherit
+model: opus
 disallowedTools: Agent
 color: orange
 ---

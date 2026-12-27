@@ -1,7 +1,7 @@
 ---
 name: backi
 description: Backi, agente de backend y funciones de Ordina. Úsalo para rutas en src/app/api, lógica en src/lib (ventas, gastos, turnos, pedidos, inventario, catálogo, reportes, facturación fiscal DGII, autenticación), esquema y migraciones de MySQL, validaciones y pruebas en tests/. No se encarga del aspecto visual ni de los costos de Azure.
-model: inherit
+model: opus
 disallowedTools: Agent
 color: blue
 ---

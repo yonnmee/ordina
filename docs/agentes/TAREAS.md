@@ -12,6 +12,7 @@ Al cerrar una tarea, el subagente cambia `[ ]` por `[x]` y deja una línea con l
 | **Backi** | Backend y funciones: API, lógica, base de datos, pruebas | `.claude/agents/backi.md` |
 | **Faci** | Flujos del frontend: que el usuario haga lo mismo con menos clicks | `.claude/agents/faci.md` |
 | **Servi** | Servidor, procesamiento de datos y costos de Azure frente al consumo | `.claude/agents/servi.md` |
+| **Sego** | Pruebas de seguridad, **solo cuando la persona lo pide**; informa, no arregla | `.claude/agents/sego.md` |
 
 Reparto cuando se cruzan: lo que se **ve** es de Disi, lo que se **hace** en la pantalla es de Faci, lo que pasa en el
 **servidor** es de Backi, y lo que **cuesta o tarda** en el servidor es de Servi. Quien encuentra algo de otro lo anota
@@ -21,6 +22,7 @@ en su informe; no lo arregla por su cuenta.
 
 ## Disi — diseño y UI
 
+- [x] **D6. Nuevo aspecto y página de entrada con planes.** `/login` es ahora la bienvenida (acceso, funciones, tres planes en `src/lib/plans.ts`, comparativa y preguntas) y el panel pasó a fondo claro con menú blanco.
 - [ ] **D1. Auditoría visual completa.** Recorrer todas las vistas de `src/app/(panel)` y las de acceso (`login`,
   `register`, `recuperar`, `subir`) en 375 px, 768 px y 1280 px. Lista de inconsistencias con el sistema de diseño
   (espaciados, radios, tamaños de letra, botones que no usan `Button` de `ui.tsx`), ordenada por lo que más se nota.
