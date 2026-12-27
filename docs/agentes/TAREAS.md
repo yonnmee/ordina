@@ -1,0 +1,72 @@
+# Tareas de los agentes de Ordina
+
+**Ordi** es el agente general: recibe los pedidos, asigna cada tarea al subagente que corresponde, revisa lo que
+entregan y responde con un solo informe. Los subagentes no se llaman entre sí; lo que es de otro lo anotan y Ordi lo asigna.
+Para pedir trabajo, háblale a Ordi: "haz la D1", "que Servi revise los costos", "arregla el cobro de pedidos".
+Al cerrar una tarea, el subagente cambia `[ ]` por `[x]` y deja una línea con lo que hizo; Ordi lo comprueba.
+
+| Agente | Se encarga de | Archivo |
+|---|---|---|
+| **Ordi** (general) | Dirigir: dividir el trabajo, asignarlo, revisar y responder | `.claude/agents/ordi.md` |
+| **Disi** | Diseño e interfaz: sistema visual, responsive, accesibilidad | `.claude/agents/disi.md` |
+| **Backi** | Backend y funciones: API, lógica, base de datos, pruebas | `.claude/agents/backi.md` |
+| **Faci** | Flujos del frontend: que el usuario haga lo mismo con menos clicks | `.claude/agents/faci.md` |
+| **Servi** | Servidor, procesamiento de datos y costos de Azure frente al consumo | `.claude/agents/servi.md` |
+
+Reparto cuando se cruzan: lo que se **ve** es de Disi, lo que se **hace** en la pantalla es de Faci, lo que pasa en el
+**servidor** es de Backi, y lo que **cuesta o tarda** en el servidor es de Servi. Quien encuentra algo de otro lo anota
+en su informe; no lo arregla por su cuenta.
+
+---
+
+## Disi — diseño y UI
+
+- [ ] **D1. Auditoría visual completa.** Recorrer todas las vistas de `src/app/(panel)` y las de acceso (`login`,
+  `register`, `recuperar`, `subir`) en 375 px, 768 px y 1280 px. Lista de inconsistencias con el sistema de diseño
+  (espaciados, radios, tamaños de letra, botones que no usan `Button` de `ui.tsx`), ordenada por lo que más se nota.
+- [ ] **D2. Móvil en las pantallas grandes.** `pedidos-view.tsx` (la más grande), `venta-view.tsx` e `impuestos/*`:
+  tablas y columnas ajustables en teléfono, botones de 44 px, nada que se salga de la pantalla.
+- [ ] **D3. Estados vacíos, de carga y de error iguales en toda la app**, con `EmptyState` y un esqueleto de carga
+  común en `ui.tsx`.
+- [ ] **D4. Accesibilidad:** contraste AA de los colores de marca sobre fondos claros y oscuros, foco visible,
+  `aria-label` en los botones de solo icono, errores junto a su campo.
+- [ ] **D5. Documentar el sistema** en un `DESIGN.md` (tokens, componentes y cuándo usar cada uno) para que Faci y Backi
+  no inventen estilos.
+
+## Backi — backend y funciones
+
+- [ ] **B1. Cerrar los "Pendiente a propósito" del README:** que la base no acepte ventas ni gastos en un turno cerrado,
+  que `db/queries/daily_report.sql` use el turno elegido y que `shift_closings` compruebe que la diferencia cuadra con
+  lo contado. Con migración idempotente y pruebas.
+- [ ] **B2. Auditoría multi-negocio:** confirmar en cada consulta de `src/lib` que filtra por `businessId`, y que las rutas
+  sin sesión (`auth/*`, `integrations/*`, `public/scans/*`, `fiscal/cron`, `health`) no filtran datos de otro negocio.
+- [ ] **B3. Límite de intentos de login por cuenta** (hoy solo lo frena Turnstile, según "Limitaciones conocidas").
+- [ ] **B4. Pruebas de la lógica de dinero:** ventas con descuento, pago mixto, cierre de turno, pedido entregado que crea
+  una sola venta, movimientos de inventario sin existencias negativas.
+- [ ] **B5. Propuesta (sin implementar) de invitaciones y miembros** (`ADMIN`/`CASHIER`): tablas, rutas y riesgos.
+
+## Faci — menos clicks
+
+- [ ] **F1. Mapa de esfuerzo de hoy.** Contar clicks, teclas y pantallas de los 6 flujos clave (venta, gasto, pedido de
+  punta a punta, abrir y cerrar turno, buscar y anular, entrada de inventario). Tabla con los 5 mayores ahorros posibles.
+- [ ] **F2. Venta más rápida:** recordar último canal y método de pago, productos más vendidos primero, búsqueda con
+  teclado (Enter agrega, atajo para cobrar), quedar lista para la siguiente venta al guardar.
+- [ ] **F3. Pedidos:** avanzar de estado con una pulsación desde la lista y entregar + cobrar en un solo paso cuando el
+  pago ya se conoce. Si hace falta un endpoint nuevo, dejar la especificación para Backi.
+- [ ] **F4. Gasto en 3 toques:** categorías frecuentes primero, origen por defecto, foco en el monto.
+- [ ] **F5. Atajos de escritorio** (`/` buscar, `N` nuevo, `Esc` cerrar) y una ayuda que los muestre.
+
+## Servi — servidor, datos y costos en Azure
+
+- [ ] **S1. Mapa de costos mensual.** Tabla por servicio: VM de Azure, disco, MySQL (cómputo, almacenamiento, backups,
+  IOPS), tráfico de salida, Claude (OCR), Resend y Cloudflare; costo por negocio activo con 1, 50 y 500 negocios.
+  Pedir a la persona el tamaño de la VM, el plan de MySQL y la última factura.
+- [ ] **S2. Costo del OCR.** El modelo por defecto en `src/lib/ocr.ts` es `claude-opus-5-6` con `max_tokens` 16000.
+  Medir tokens por foto y PDF típicos y comparar calidad y costo con modelos más baratos; recomendar el valor de
+  `ORDINA_OCR_MODEL`.
+- [ ] **S3. Consultas e índices.** `EXPLAIN` de las consultas de INICIO, REPORTE (rango de hasta un año), TRANSACCIONES
+  (7 turnos) y PEDIDOS (300 más recientes); índices que falten; preparar la migración.
+- [ ] **S4. Servidor:** `connectionLimit` (10) frente al máximo de conexiones del plan de MySQL, pm2 en un proceso o en
+  `cluster`, memoria de la VM, costo de `ensureSchema` en cada arranque, caché de Cloudflare para estáticos.
+- [ ] **S5. Tablero de consumo:** qué métricas de Azure Monitor mirar cada mes y en qué umbral conviene cambiar de plan.
+  Dejar todo en `docs/servidor-y-costos.md`.
