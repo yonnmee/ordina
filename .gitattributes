@@ -1,0 +1,4 @@
+# Los .sql se guardan siempre con saltos de línea LF, también en Windows (core.autocrlf=true).
+# La prueba "el SQL generado está al día con ddl.ts" compara el archivo byte a byte con lo que genera
+# npm run fiscal:sql, y con CRLF fallaba solo en las computadoras Windows.
+*.sql text eol=lf
