@@ -182,6 +182,15 @@ cd /var/www/ordina && git pull --ff-only && npm ci && npm run build && pm2 resta
 
 Al arrancar aplica las migraciones que falten.
 
+Sin terminal (por ejemplo, desde el celular): en el [portal de Azure](https://portal.azure.com), abre la máquina virtual →
+**Operaciones → Ejecutar comando → RunShellScript** y corre:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/yonnmee/ordina/main/scripts/publicar.sh | bash
+```
+
+`scripts/publicar.sh` hace lo mismo con los usuarios correctos y, al final, muestra la demora con la base y el tamaño de la máquina.
+
 ## Base que ya tenía datos de un solo negocio
 
 1. Corre el seed de Sandra (crea su usuario y negocio con slug `sandra-empanadas`).
