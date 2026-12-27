@@ -2,7 +2,7 @@ import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
 import { getDb, isDuplicateKey, type Queryable } from "./db";
 import { HttpError } from "./http";
-import { DUMMY_HASH, verifyPassword } from "./password";
+import { DUMMY_HASH, NO_PASSWORD, verifyPassword } from "./password";
 import { scopedId, slugify } from "./catalog";
 import type { Role } from "./session-token";
 
@@ -62,7 +62,7 @@ export async function updateBusiness(
   ]);
 }
 
-export type NewAccount = { fullName: string; businessName: string; email: string; passwordHash: string; currencySymbol: string };
+export type NewAccount = { fullName: string; businessName: string; email: string; currencySymbol: string; passwordHash: string | null; googleSub?: string | null };
 
 /**
  * Registro: usuario + negocio + membresía OWNER + categorías de gastos de arranque. Se llama dentro de UNA transacción
@@ -73,14 +73,16 @@ export async function createAccount(conn: Queryable, input: NewAccount): Promise
   const businessId = crypto.randomUUID();
   const baseSlug = slugify(input.businessName).slice(0, 50);
   try {
-    await conn.query(`INSERT INTO users (id, full_name, email, password_hash, email_verified_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP())`, [
+    await conn.query(`INSERT INTO users (id, full_name, email, password_hash, google_sub, email_verified_at) VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP())`, [
       userId,
       input.fullName,
       input.email,
-      input.passwordHash,
+      input.passwordHash ?? NO_PASSWORD,
+      input.googleSub ?? null,
     ]);
   } catch (error) {
     if (isDuplicateKey(error, "uq_users_email")) throw new HttpError(409, "Ya existe una cuenta con ese correo. Inicia sesión.");
+    if (isDuplicateKey(error, "uq_users_google_sub")) throw new HttpError(409, "Esa cuenta de Google ya tiene un negocio. Entra con «Continuar con Google».");
     throw error;
   }
   let slug = baseSlug;
@@ -117,8 +119,10 @@ export async function authenticate(email: string, password: string): Promise<str
   const db = await getDb();
   const [users] = await db.query<RowDataPacket[]>(`SELECT id, password_hash FROM users WHERE email = ? LIMIT 1`, [email]);
   const user = users[0];
-  const ok = await verifyPassword(password, user ? String(user.password_hash) : DUMMY_HASH);
-  if (!user || !ok) throw new HttpError(401, "Correo o contraseña incorrectos.");
+  // Sin cuenta o sin contraseña se compara con el hash de relleno, para tardar lo mismo.
+  const hash = user && user.password_hash !== NO_PASSWORD ? String(user.password_hash) : null;
+  const ok = await verifyPassword(password, hash ?? DUMMY_HASH);
+  if (!user || !hash || !ok) throw new HttpError(401, "Correo o contraseña incorrectos.");
   return String(user.id);
 }
 
@@ -168,4 +172,14 @@ export async function isManagerPassword(db: Queryable, businessId: string, passw
     if (await verifyPassword(password, String(r.password_hash))) match = true;
   }
   return match;
+}
+
+/** ¿Algún OWNER o ADMIN del negocio tiene contraseña? Quien se registró con Google puede no tenerla todavía. */
+export async function hasManagerPassword(db: Queryable, businessId: string): Promise<boolean> {
+  const [rows] = await db.query<RowDataPacket[]>(
+    `SELECT 1 FROM business_members m INNER JOIN users u ON u.id = m.user_id
+      WHERE m.business_id = ? AND m.role IN ('OWNER', 'ADMIN') AND u.password_hash <> ? LIMIT 1`,
+    [businessId, NO_PASSWORD],
+  );
+  return rows.length > 0;
 }

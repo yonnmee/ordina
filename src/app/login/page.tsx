@@ -1,15 +1,35 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { googleReady, pendingGoogle } from "@/lib/google";
 import { pageSession } from "@/lib/session";
-import { LoginForm } from "./login-form";
+import { LoginForm, type LoginNotice } from "./login-form";
 
 export const metadata: Metadata = { title: "Iniciar sesión · Ordina" };
 
-export default async function LoginPage() {
+/** Qué pasó al volver de Google (/login?google=…). Solo se muestran estos textos, nunca lo que traiga la dirección. */
+const GOOGLE_NOTICES: Record<string, LoginNotice> = {
+  cancelado: { tone: "info", text: "No se completó la entrada con Google. Puedes intentarlo de nuevo o usar tu contraseña." },
+  vencido: { tone: "error", text: "Pasó mucho tiempo o se abrió en otra ventana. Vuelve a tocar «Continuar con Google»." },
+  error: { tone: "error", text: "No se pudo entrar con Google. Intenta de nuevo o usa tu contraseña." },
+  "otra-cuenta": { tone: "error", text: "Ese correo ya está conectado a otra cuenta de Google. Entra con tu contraseña." },
+  "sin-negocio": { tone: "error", text: "Tu cuenta no tiene ningún negocio activo." },
+  "no-disponible": { tone: "error", text: "La entrada con Google no está disponible en este momento. Usa tu contraseña." },
+};
+
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ google?: string | string[] }> }) {
   if (await pageSession()) redirect("/venta");
+  const { google } = await searchParams;
+  const result = typeof google === "string" ? google : "";
+  const connect = result === "conectar" ? await pendingGoogle() : null;
+  const notice: LoginNotice | null = connect
+    ? {
+        tone: "info",
+        text: `Ya hay una cuenta de Ordina con ${connect.email}. Entra una vez con su contraseña y queda conectada con Google. Si no la recuerdas, usa «¿Olvidaste tu contraseña?».`,
+      }
+    : (GOOGLE_NOTICES[result === "conectar" ? "vencido" : result] ?? null);
   return (
     <main className="flex min-h-dvh items-center justify-center p-4">
-      <LoginForm />
+      <LoginForm google={googleReady()} notice={notice} initialEmail={connect?.email ?? ""} />
     </main>
   );
 }

@@ -1,9 +1,9 @@
-import { after } from "next/server";
 import { changePassword } from "@/lib/accounts";
 import { forgetSessionVersion } from "@/lib/auth";
 import { notifyPasswordChanged } from "@/lib/auth-emails";
 import { withTransaction } from "@/lib/db";
 import { checkCode, redeemCode } from "@/lib/email-codes";
+import { connectPendingGoogle } from "@/lib/google";
 import { handleError, readJson } from "@/lib/http";
 import { hashPassword, newPassword } from "@/lib/password";
 import { startSession } from "@/lib/sign-in";
@@ -23,8 +23,9 @@ export async function POST(request: Request) {
       return changePassword(conn, email, passwordHash);
     });
     forgetSessionVersion(userId);
-    after(() => notifyPasswordChanged(email));
+    notifyPasswordChanged(email);
     await startSession(userId);
+    await connectPendingGoogle(userId);
     return Response.json({ ok: true, redirect: "/venta" });
   } catch (error) {
     return handleError(error, "POST /api/auth/password/reset");

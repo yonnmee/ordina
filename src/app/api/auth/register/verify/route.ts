@@ -1,6 +1,7 @@
 import { createAccount } from "@/lib/accounts";
 import { withTransaction } from "@/lib/db";
 import { checkCode, redeemCode } from "@/lib/email-codes";
+import { clearPendingGoogle } from "@/lib/google";
 import { handleError, HttpError, readJson } from "@/lib/http";
 import { startSession } from "@/lib/sign-in";
 
@@ -17,6 +18,7 @@ export async function POST(request: Request) {
       await redeemCode(conn, id);
       return createAccount(conn, { ...registration, email });
     });
+    await clearPendingGoogle();
     await startSession(userId);
     return Response.json({ ok: true, redirect: "/dashboard" }, { status: 201 });
   } catch (error) {

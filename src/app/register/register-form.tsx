@@ -5,9 +5,10 @@ import { useState } from "react";
 import { Alert, Button, Field, Input } from "@/components/ui";
 import { AuthShell } from "@/components/auth-shell";
 import { CodeStep, type IssuedCode } from "@/components/code-step";
+import { GoogleOption } from "@/components/google-button";
 import { api } from "@/lib/client";
 
-export function RegisterForm() {
+export function RegisterForm({ google }: { google: boolean }) {
   const [fullName, setFullName] = useState("");
   const [businessName, setBusinessName] = useState("");
   const [email, setEmail] = useState("");
@@ -41,6 +42,7 @@ export function RegisterForm() {
 
   return (
     <AuthShell title="Registra tu negocio" text="Crea tu cuenta y empieza a vender en minutos.">
+      {google && <GoogleOption divider="o llena tus datos" />}
       <form
         className="flex flex-col gap-4 p-6 sm:px-8"
         onSubmit={async (e) => {

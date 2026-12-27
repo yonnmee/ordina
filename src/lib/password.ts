@@ -35,6 +35,9 @@ export async function verifyPassword(password: string, stored: string): Promise<
   }
 }
 
+/** Marca de una cuenta creada con Google que todavía no tiene contraseña: no coincide con ninguna. */
+export const NO_PASSWORD = "sin-contraseña";
+
 /** Hash de relleno: gasta el mismo tiempo cuando el correo no existe, para no revelar qué correos están registrados. */
 export const DUMMY_HASH = `scrypt$${N}$${R}$${P}$AAAAAAAAAAAAAAAAAAAAAA==$${"A".repeat(86)}==`;
 

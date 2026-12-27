@@ -26,7 +26,8 @@ export function CodeStep({
   ready?: boolean;
   /** Lanza un error con el mensaje para mostrar. Si termina bien, la página cambia. */
   onSubmit: (verificationId: string, code: string) => Promise<void>;
-  onBack: () => void;
+  /** Volver a escribir el correo. Sin esto no hay botón (con Google el correo no se puede cambiar). */
+  onBack?: () => void;
   children?: ReactNode;
 }) {
   const [issued, setIssued] = useState(first);
@@ -97,9 +98,11 @@ export function CodeStep({
         {busy ? busyLabel : submitLabel}
       </Button>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={onBack} disabled={busy}>
-          Cambiar el correo
-        </Button>
+        {onBack && (
+          <Button type="button" variant="ghost" size="sm" onClick={onBack} disabled={busy}>
+            Cambiar el correo
+          </Button>
+        )}
         <Button type="button" variant="ghost" size="sm" onClick={resend} disabled={busy || wait > 0}>
           {wait > 0 ? `Enviar otro código en ${wait} s` : "Enviar otro código"}
         </Button>

@@ -18,8 +18,8 @@ import { sessionSecret } from "./session-token";
  */
 export type CodePurpose = "register" | "reset";
 
-/** Registro a la espera del código. La contraseña ya va con scrypt. */
-export type PendingRegistration = { fullName: string; businessName: string; currencySymbol: string; passwordHash: string };
+/** Registro a la espera del código. La contraseña ya va con scrypt; con Google no hay contraseña y va google_sub. */
+export type PendingRegistration = { fullName: string; businessName: string; currencySymbol: string; passwordHash: string | null; googleSub?: string };
 
 const MAX_ATTEMPTS = 5;
 const RESEND_SECONDS = 60;

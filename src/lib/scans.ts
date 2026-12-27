@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { networkInterfaces } from "node:os";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import type { Queryable } from "./db";
+import { requestOrigin } from "./request-info";
 import type { ScanResult, ScanSessionState, ScanStatus, ScanTarget } from "./scan-types";
 
 /**
@@ -137,16 +138,14 @@ const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 export function publicBaseUrl(request: Request): { url: string; lanFallback: boolean } {
   const configured = process.env.PUBLIC_APP_URL?.trim().replace(/\/+$/, "");
   if (configured) return { url: configured, lanFallback: false };
-  // Detrás de Cloudflare y Azure estos encabezados pueden traer varios valores ("a, b"): vale el primero.
-  const first = (name: string) => request.headers.get(name)?.split(",")[0]?.trim() || null;
-  const host = first("x-forwarded-host") ?? first("host") ?? "localhost:3000";
-  const proto = first("x-forwarded-proto") ?? new URL(request.url).protocol.replace(":", "");
+  const origin = requestOrigin(request);
+  const [proto, host] = origin.split("://");
   const [hostname, port] = splitHost(host);
   if (LOCAL.has(hostname)) {
     const ip = lanAddress();
     if (ip) return { url: `${proto}://${ip}${port ? `:${port}` : ""}`, lanFallback: true };
   }
-  return { url: `${proto}://${host}`, lanFallback: false };
+  return { url: origin, lanFallback: false };
 }
 
 function splitHost(host: string): [string, string | null] {

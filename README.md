@@ -14,12 +14,14 @@ db/
   migrations/010_cliente_ventas.sql  Nombre del cliente en las ventas (obligatorio en Mostrador)
   migrations/012_facturacion_fiscal.sql  Tablas fiscales: NCF, e-CF, compras y reportes (también se aplica al arrancar)
   migrations/014_codigos_correo.sql  Códigos por correo, correo confirmado y versión de sesión (también se aplica al arrancar)
+  migrations/015_google.sql        Cuenta de Google conectada a cada usuario (también se aplica al arrancar)
   seeds/demo_sandra_empanadas.sql  Sandra como primer usuario/negocio, con su catálogo
 scripts/hash-password.mjs          Hash scrypt para el seed
 src/
   proxy.ts                         Protege páginas y /api/* (cookie firmada)
   lib/session-token.ts · password.ts · auth.ts   Sesión (JWT HS256) y requireBusinessSession(request)
   lib/email-codes.ts · auth-emails.ts · email.ts   Códigos de 6 dígitos y correos con Resend
+  lib/google.ts · google-id-token.ts   "Continuar con Google" (OpenID Connect en el servidor)
   lib/business.ts · integrations.ts · settings.ts   Negocio, llaves de pedidos web y ajustes por negocio
   lib/schema.ts                    Crea y migra tablas al arrancar (idempotente)
   lib/{catalog,sales,orders,queries,...}.ts   Consultas: todas reciben businessId
@@ -55,6 +57,22 @@ y con él se crea una contraseña nueva; las sesiones que estaban abiertas se ci
 - La pantalla responde lo mismo exista o no la cuenta. Si alguien intenta registrar un correo que ya tiene cuenta, el aviso
   le llega por correo a su dueño.
 - Las cuentas creadas antes de esto siguen entrando igual, sin confirmar nada.
+**Continuar con Google.** Sirve para entrar y para registrar un negocio (solo falta escribir su nombre). El servidor cambia el
+código por el `id_token` y comprueba firma, emisor, destinatario, fecha y `nonce`; usa `state` y PKCE. La cuenta se reconoce por
+`google_sub`, no por el correo. Qué pasa según el correo de Google:
+
+| Caso | Resultado |
+|---|---|
+| Google ya conectado a una cuenta | Entra. |
+| El correo no tiene cuenta | Pide el nombre del negocio y crea la cuenta. Si no es Gmail ni Google Workspace, antes confirma el correo con un código. |
+| Ya hay una cuenta que confirmó su correo con un código, y es Gmail o Workspace | Se conecta sola, entra y avisa por correo. |
+| Ya hay una cuenta sin correo confirmado (las de antes), o el correo no es de Gmail ni Workspace | Pide **una vez** la contraseña de esa cuenta (o recuperarla por correo) y ahí se conecta. |
+| La cuenta ya está conectada a otro Google | No entra con ese; hay que usar la contraseña. |
+
+Así, si alguien se registró antes con un correo ajeno, el dueño del correo no termina dentro de esa cuenta: al recuperar la
+contraseña se queda con ella y saca al otro. Quien se registra con Google no tiene contraseña; si la necesita (por ejemplo, para
+autorizar descuentos de más de 5 %) la crea en `/recuperar`.
+
 - La IP sale de `cf-connecting-ip` (Cloudflare). Para que nadie la invente entrando directo a `*.azurewebsites.net`, limita
   el App Service a las IPs de Cloudflare (Azure → App Service → Redes → Restricciones de acceso).
 
@@ -70,6 +88,19 @@ Las claves van en Azure → App Service → Configuración → Variables de ento
 3. En **API Keys** crea una con permiso **Sending access** y ponla en `RESEND_API_KEY`.
 4. Pon `AUTH_FROM_EMAIL=Ordina <acceso@ordinapos.com>`. Con el remitente de prueba `onboarding@resend.dev` los códigos no
    llegan a los clientes: hace falta el dominio verificado.
+
+**Google** (<https://console.cloud.google.com>):
+
+1. Crea un proyecto y, en **Google Auth Platform → Branding**, pon el nombre Ordina, el correo de soporte y el dominio
+   autorizado `ordinapos.com`. En **Audience** elige **External** y publica la app (**In production**); en modo de prueba solo
+   entran los usuarios de la lista. Los permisos que usa (`openid`, `email`, `profile`) no son sensibles.
+2. En **Clients → Create client → Web application** agrega estas URI de redirección, exactas:
+   - `https://ordinapos.com/api/auth/google/callback`
+   - `http://localhost:3000/api/auth/google/callback` (para probar en local)
+
+   No hace falta "Authorized JavaScript origins".
+3. Pon `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`, y en producción `PUBLIC_APP_URL=https://ordinapos.com` (sin barra final):
+   de ahí sale la dirección de vuelta. Sin las dos claves de Google, el botón no aparece.
 
 Sin `RESEND_API_KEY`, en producción el registro y la recuperación responden que no están disponibles; en `npm run dev` el
 código sale en la consola del servidor.
@@ -203,6 +234,7 @@ Todas las rutas piden sesión (`requireBusinessSession`), salvo `/api/auth/*` y 
 | `POST /api/auth/login` · `POST /api/auth/logout` | Entrada y salida (cookie `HttpOnly` firmada, 7 días). |
 | `POST /api/auth/register` · `POST /api/auth/register/verify` | Alta de negocio: envía el código · con el código crea la cuenta y entra. |
 | `POST /api/auth/password/forgot` · `POST /api/auth/password/reset` | Recuperar contraseña: envía el código · con el código guarda la nueva y entra. |
+| `GET /api/auth/google` · `GET /api/auth/google/callback` · `POST /api/auth/google/register` | Manda a Google · vuelta de Google · nombre del negocio para crear la cuenta. |
 | `POST /api/auth/code/resend` | Otro código para el mismo registro o recuperación (anula el anterior). |
 | `GET/PUT /api/business` · `GET/POST /api/business/integration` | Datos del negocio · llave de pedidos web (el secreto se muestra una sola vez). |
 | `GET /api/shifts` · `POST /api/shifts` | Lista de turnos · abrir turno. |

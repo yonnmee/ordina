@@ -19,12 +19,14 @@ CREATE TABLE IF NOT EXISTS users (
   id CHAR(36) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
   full_name VARCHAR(120) NOT NULL,
   email VARCHAR(254) NOT NULL,
-  password_hash VARCHAR(255) NOT NULL,            -- scrypt$N$r$p$sal$hash (ver src/lib/password.ts)
+  password_hash VARCHAR(255) NOT NULL,            -- scrypt$N$r$p$sal$hash, o 'sin-contraseña' (ver src/lib/password.ts)
   email_verified_at DATETIME NULL,                -- cuándo se confirmó el correo con un código
   session_version INT NOT NULL DEFAULT 0,         -- sube al cambiar la contraseña: cierra las sesiones abiertas
+  google_sub VARCHAR(255) COLLATE utf8mb4_bin NULL, -- cuenta de Google conectada (identificador fijo, no el correo)
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  UNIQUE KEY uq_users_email (email)
+  UNIQUE KEY uq_users_email (email),
+  UNIQUE KEY uq_users_google_sub (google_sub)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS businesses (

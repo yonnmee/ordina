@@ -1,7 +1,7 @@
 import type { RowDataPacket } from "mysql2/promise";
 import { requireBusinessSession } from "@/lib/auth";
 import { getDb, num, withTransaction } from "@/lib/db";
-import { isManagerPassword } from "@/lib/accounts";
+import { hasManagerPassword, isManagerPassword } from "@/lib/accounts";
 import { afterIssue } from "@/lib/fiscal/contingency";
 import type { Receipt } from "@/lib/fiscal/receipts";
 import { issueForSale, resolveSaleFiscal } from "@/lib/fiscal/saleReceipts";
@@ -76,7 +76,11 @@ export async function POST(request: Request) {
     if (discountAuthorized) {
       const password = typeof body.admin_password === "string" ? body.admin_password : "";
       if (!password) throw new HttpError(403, "Un descuento de más de 5 % necesita la autorización del admin.");
-      if (password.length > 200 || !(await isManagerPassword(await getDb(), businessId, password))) {
+      const db = await getDb();
+      if (password.length > 200 || !(await isManagerPassword(db, businessId, password))) {
+        if (!(await hasManagerPassword(db, businessId))) {
+          throw new HttpError(403, "El dueño entra con Google y todavía no tiene contraseña. Puede crearla en la página /recuperar.");
+        }
         throw new HttpError(403, "Contraseña de admin incorrecta. El descuento no se autorizó.");
       }
     }

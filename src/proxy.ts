@@ -9,7 +9,7 @@ import { verifySession } from "@/lib/session-token";
 const COOKIE = "ordina_session";
 
 /** Pantallas y APIs que no necesitan sesión (integraciones y cron traen su propia llave). */
-const PUBLIC_PAGES = ["/login", "/register"];
+const PUBLIC_PAGES = ["/login", "/register", "/register/google"];
 const PUBLIC_API = ["/api/auth/", "/api/integrations/", "/api/fiscal/cron", "/api/public/"];
 /**
  * Páginas abiertas con o sin sesión: /subir/<token> es el enlace del QR que se abre en el teléfono, y /recuperar

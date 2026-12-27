@@ -4,16 +4,25 @@ import Link from "next/link";
 import { useState } from "react";
 import { Alert, Button, Field, Input } from "@/components/ui";
 import { AuthShell } from "@/components/auth-shell";
+import { GoogleOption } from "@/components/google-button";
 import { api } from "@/lib/client";
 
-export function LoginForm() {
-  const [email, setEmail] = useState("");
+export type LoginNotice = { tone: "info" | "error"; text: string };
+
+export function LoginForm({ google, notice, initialEmail }: { google: boolean; notice: LoginNotice | null; initialEmail: string }) {
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   return (
     <AuthShell title="Inicia sesión">
+      {notice && (
+        <div className="px-6 pt-5 sm:px-8">
+          <Alert tone={notice.tone}>{notice.text}</Alert>
+        </div>
+      )}
+      {google && <GoogleOption divider="o con tu correo" />}
       <form
         className="flex flex-col gap-4 p-6 sm:px-8"
         onSubmit={async (e) => {
@@ -31,12 +40,12 @@ export function LoginForm() {
       >
         <Field label="Correo">
           {(id) => (
-            <Input id={id} type="email" inputMode="email" autoComplete="email" autoFocus required value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} />
+            <Input id={id} type="email" inputMode="email" autoComplete="email" autoFocus={!initialEmail} required value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} />
           )}
         </Field>
         <Field label="Contraseña">
           {(id) => (
-            <Input id={id} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} maxLength={200} />
+            <Input id={id} type="password" autoComplete="current-password" autoFocus={!!initialEmail} required value={password} onChange={(e) => setPassword(e.target.value)} maxLength={200} />
           )}
         </Field>
         <Link href="/recuperar" className="-mt-1 self-end text-sm font-semibold text-pos-link underline-offset-2 hover:underline">

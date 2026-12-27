@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import { emailReady, sendEmail } from "./email";
 import { HttpError, logServerError } from "./http";
 
@@ -59,14 +60,25 @@ export function sendAlreadyRegistered(to: string): Promise<void> {
   ]);
 }
 
-/** Aviso que no debe frenar lo que ya se hizo: si falla, solo queda en los logs. */
-async function notify(name: string, send: Promise<void>): Promise<void> {
-  await send.catch((error) => logServerError(`correo: ${name}`, error));
+/** Avisos: salen después de responder y, si fallan, solo queda en los logs. */
+function notify(name: string, send: () => Promise<void>): void {
+  after(() => send().catch((error) => logServerError(`correo: ${name}`, error)));
 }
 
-export function notifyPasswordChanged(to: string): Promise<void> {
-  return notify("contraseña cambiada", deliver(to, "Tu contraseña de Ordina cambió", "Tu contraseña cambió", [
-    "La contraseña de tu cuenta se acaba de cambiar y se cerraron las sesiones que estaban abiertas.",
-    "Si no fuiste tú, entra a Ordina, usa «¿Olvidaste tu contraseña?» y cambia también la contraseña de tu correo.",
-  ]));
+export function notifyPasswordChanged(to: string): void {
+  notify("contraseña cambiada", () =>
+    deliver(to, "Tu contraseña de Ordina cambió", "Tu contraseña cambió", [
+      "La contraseña de tu cuenta se acaba de cambiar y se cerraron las sesiones que estaban abiertas.",
+      "Si no fuiste tú, entra a Ordina, usa «¿Olvidaste tu contraseña?» y cambia también la contraseña de tu correo.",
+    ]),
+  );
+}
+
+export function notifyGoogleConnected(to: string): void {
+  notify("Google conectado", () =>
+    deliver(to, "Conectaste Google a tu cuenta de Ordina", "Google conectado", [
+      "Desde ahora puedes entrar a Ordina con «Continuar con Google» usando este correo. Tu contraseña sigue funcionando.",
+      "Si no fuiste tú, cambia la contraseña de tu cuenta de Google y la de Ordina.",
+    ]),
+  );
 }

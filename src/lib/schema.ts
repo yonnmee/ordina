@@ -21,6 +21,7 @@ import { DOCUMENT_SCANS_TABLE } from "./scans";
  * 11. db/migrations/012_facturacion_fiscal.sql: comprobantes fiscales NCF y e-CF (si falla, la app sigue sin facturación fiscal).
  * 12. db/migrations/013_document_scans.sql: sesiones para subir facturas desde el teléfono (si falla, la app sigue; la subida desde la computadora funciona igual).
  * 13. db/migrations/014_codigos_correo.sql: correo confirmado, versión de sesión y códigos de 6 dígitos (obligatorio: el acceso depende de esto).
+ * 14. db/migrations/015_google.sql: cuenta de Google conectada a cada usuario (obligatorio, igual que 014).
  * Las tablas que ya existen no se vuelven a declarar. Nunca borra tablas ni datos.
  */
 
@@ -140,9 +141,11 @@ const TENANCY_TABLES = [
     password_hash VARCHAR(255) NOT NULL,
     email_verified_at DATETIME NULL,
     session_version INT NOT NULL DEFAULT 0,
+    google_sub VARCHAR(255) COLLATE utf8mb4_bin NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_users_email (email)
+    UNIQUE KEY uq_users_email (email),
+    UNIQUE KEY uq_users_google_sub (google_sub)
   ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS businesses (
     id CHAR(36) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
@@ -299,6 +302,15 @@ async function migrate(pool: mysql.Pool): Promise<void> {
   await required("users.email_verified_at", () => addColumn(pool, "users", "email_verified_at", "DATETIME NULL"));
   await required("users.session_version", () => addColumn(pool, "users", "session_version", "INT NOT NULL DEFAULT 0"));
   if (!tables.has("email_codes")) await required("crear email_codes", () => pool.query(EMAIL_CODES_TABLE));
+  // 015: Google.
+  await required("users.google_sub", () => addColumn(pool, "users", "google_sub", "VARCHAR(255) COLLATE utf8mb4_bin NULL"));
+  await required("índice uq_users_google_sub", async () => {
+    const [index] = await pool.query<RowDataPacket[]>(
+      `SELECT 1 FROM information_schema.STATISTICS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND INDEX_NAME = 'uq_users_google_sub' LIMIT 1`,
+    );
+    if (index.length === 0) await pool.query(`ALTER TABLE users ADD UNIQUE INDEX uq_users_google_sub (google_sub)`);
+  });
 
   // Multi-negocio: business_id (todavía aceptando NULL) en cada tabla. Los índices y el NOT NULL van al final.
   await required("business_id en las tablas", () => addTenantColumns(pool, tables));
