@@ -1,14 +1,14 @@
-import { cookies } from "next/headers";
-import { createSessionToken, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
-import { createAccount } from "@/lib/accounts";
-import { getDb } from "@/lib/db";
+import { requireAuthEmail } from "@/lib/auth-emails";
+import { issueCode } from "@/lib/email-codes";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
+import { hashPassword, newPassword } from "@/lib/password";
 import { isEmail } from "@/lib/settings";
 
 const CURRENCY_PATTERN = /^[^\s<>"'&\\]{1,8}$/;
 
 /**
- * Registro: crea usuario + negocio + membresía OWNER en una transacción, inicia sesión y manda al dashboard.
+ * Registro, paso 1: guarda los datos pendientes y envía un código de 6 dígitos al correo. Todavía no crea la cuenta;
+ * eso pasa en POST /api/auth/register/verify. La respuesta es la misma si el correo ya tiene cuenta (se le avisa por correo).
  * Cuerpo: { full_name, business_name, email, password (mínimo 8), currency_symbol? (por defecto RD$) }
  */
 export async function POST(request: Request) {
@@ -18,15 +18,16 @@ export async function POST(request: Request) {
     const businessName = text(body.business_name, "el nombre del negocio", { max: 120 })!;
     const email = text(body.email, "el correo", { max: 254 })!.toLowerCase();
     if (!isEmail(email)) throw new HttpError(400, "Ese correo no es válido.");
-    const password = typeof body.password === "string" ? body.password : "";
-    if (password.length < 8) throw new HttpError(400, "La contraseña debe tener al menos 8 caracteres.");
-    if (password.length > 200) throw new HttpError(400, "La contraseña es muy larga (máximo 200 caracteres).");
-    const currency = text(body.currency_symbol, "la moneda", { max: 8, required: false }) ?? "RD$";
-    if (!CURRENCY_PATTERN.test(currency)) throw new HttpError(400, "La moneda no es válida (por ejemplo RD$, US$ o €).");
-    await getDb();
-    const account = await createAccount({ fullName, businessName, email, password, currencySymbol: currency });
-    (await cookies()).set(SESSION_COOKIE, await createSessionToken(account.userId, account.businessId, account.role), sessionCookieOptions());
-    return Response.json({ ok: true, redirect: "/dashboard" }, { status: 201 });
+    const password = newPassword(body.password);
+    const currencySymbol = text(body.currency_symbol, "la moneda", { max: 8, required: false }) ?? "RD$";
+    if (!CURRENCY_PATTERN.test(currencySymbol)) throw new HttpError(400, "La moneda no es válida (por ejemplo RD$, US$ o €).");
+    requireAuthEmail();
+    const issued = await issueCode(request, {
+      purpose: "register",
+      email,
+      registration: { fullName, businessName, currencySymbol, passwordHash: await hashPassword(password) },
+    });
+    return Response.json(issued, { status: 201 });
   } catch (error) {
     return handleError(error, "POST /api/auth/register");
   }

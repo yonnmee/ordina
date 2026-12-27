@@ -1,5 +1,6 @@
 import "server-only";
 import { randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from "node:crypto";
+import { HttpError } from "./http";
 
 // scrypt con N=2^14: rápido en funciones serverless y todavía costoso para un ataque de fuerza bruta.
 const N = 16384;
@@ -36,3 +37,11 @@ export async function verifyPassword(password: string, stored: string): Promise<
 
 /** Hash de relleno: gasta el mismo tiempo cuando el correo no existe, para no revelar qué correos están registrados. */
 export const DUMMY_HASH = `scrypt$${N}$${R}$${P}$AAAAAAAAAAAAAAAAAAAAAA==$${"A".repeat(86)}==`;
+
+/** Reglas de una contraseña nueva (registro y recuperación). */
+export function newPassword(value: unknown): string {
+  const password = typeof value === "string" ? value : "";
+  if (password.length < 8) throw new HttpError(400, "La contraseña debe tener al menos 8 caracteres.");
+  if (password.length > 200) throw new HttpError(400, "La contraseña es muy larga (máximo 200 caracteres).");
+  return password;
+}

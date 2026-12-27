@@ -1,6 +1,7 @@
 import "server-only";
 import type mysql from "mysql2/promise";
 import type { RowDataPacket } from "mysql2/promise";
+import { EMAIL_CODES_TABLE } from "./email-codes-ddl";
 import { FISCAL_COLUMNS, FISCAL_LINKS, FISCAL_TABLE_NAMES, FISCAL_TABLES } from "./fiscal/ddl";
 import { logServerError } from "./http";
 import { DOCUMENT_SCANS_TABLE } from "./scans";
@@ -19,6 +20,7 @@ import { DOCUMENT_SCANS_TABLE } from "./scans";
  * 10. db/migrations/010_cliente_ventas.sql: nombre del cliente en cada venta (si falla, la app sigue sin guardarlo).
  * 11. db/migrations/012_facturacion_fiscal.sql: comprobantes fiscales NCF y e-CF (si falla, la app sigue sin facturación fiscal).
  * 12. db/migrations/013_document_scans.sql: sesiones para subir facturas desde el teléfono (si falla, la app sigue; la subida desde la computadora funciona igual).
+ * 13. db/migrations/014_codigos_correo.sql: correo confirmado, versión de sesión y códigos de 6 dígitos (obligatorio: el acceso depende de esto).
  * Las tablas que ya existen no se vuelven a declarar. Nunca borra tablas ni datos.
  */
 
@@ -136,6 +138,8 @@ const TENANCY_TABLES = [
     full_name VARCHAR(120) NOT NULL,
     email VARCHAR(254) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
+    email_verified_at DATETIME NULL,
+    session_version INT NOT NULL DEFAULT 0,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uq_users_email (email)
@@ -290,6 +294,11 @@ async function migrate(pool: mysql.Pool): Promise<void> {
     if (!tables.has(name)) await required(`crear ${name}`, () => pool.query(sql));
   }
   tables = await existingTables(pool);
+
+  // 014: acceso. Correo confirmado, versión de sesión y códigos por correo (solo agrega).
+  await required("users.email_verified_at", () => addColumn(pool, "users", "email_verified_at", "DATETIME NULL"));
+  await required("users.session_version", () => addColumn(pool, "users", "session_version", "INT NOT NULL DEFAULT 0"));
+  if (!tables.has("email_codes")) await required("crear email_codes", () => pool.query(EMAIL_CODES_TABLE));
 
   // Multi-negocio: business_id (todavía aceptando NULL) en cada tabla. Los índices y el NOT NULL van al final.
   await required("business_id en las tablas", () => addTenantColumns(pool, tables));

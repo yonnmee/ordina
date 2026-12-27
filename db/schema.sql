@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS users (
   full_name VARCHAR(120) NOT NULL,
   email VARCHAR(254) NOT NULL,
   password_hash VARCHAR(255) NOT NULL,            -- scrypt$N$r$p$sal$hash (ver src/lib/password.ts)
+  email_verified_at DATETIME NULL,                -- cuándo se confirmó el correo con un código
+  session_version INT NOT NULL DEFAULT 0,         -- sube al cambiar la contraseña: cierra las sesiones abiertas
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_users_email (email)
@@ -336,6 +338,23 @@ CREATE TABLE IF NOT EXISTS document_scans (
   UNIQUE KEY uq_document_scans_token (token_hash),
   INDEX idx_document_scans_business (business_id, created_at),
   CONSTRAINT fk_document_scans_business FOREIGN KEY (business_id) REFERENCES businesses(id)
+) ENGINE=InnoDB;
+
+-- Códigos de 6 dígitos por correo (registro y recuperación). Del código solo se guarda un HMAC (src/lib/email-codes.ts).
+CREATE TABLE IF NOT EXISTS email_codes (
+  id CHAR(36) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
+  purpose VARCHAR(20) NOT NULL,
+  email VARCHAR(254) NOT NULL,
+  code_hash CHAR(64) NOT NULL,
+  payload_json TEXT NULL,
+  attempts INT NOT NULL DEFAULT 0,
+  ip_hash CHAR(64) NULL,
+  expires_at DATETIME NOT NULL,
+  used_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_email_codes_email (email, created_at),
+  INDEX idx_email_codes_ip (ip_hash, created_at),
+  INDEX idx_email_codes_created (created_at)
 ) ENGINE=InnoDB;
 
 -- ───────────── Facturación fiscal (generado: npm run fiscal:sql) ─────────────

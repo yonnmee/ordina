@@ -13,17 +13,19 @@ db/
   migrations/009_multitenant.sql   Paso de una base de un solo negocio a multi-negocio
   migrations/010_cliente_ventas.sql  Nombre del cliente en las ventas (obligatorio en Mostrador)
   migrations/012_facturacion_fiscal.sql  Tablas fiscales: NCF, e-CF, compras y reportes (también se aplica al arrancar)
+  migrations/014_codigos_correo.sql  Códigos por correo, correo confirmado y versión de sesión (también se aplica al arrancar)
   seeds/demo_sandra_empanadas.sql  Sandra como primer usuario/negocio, con su catálogo
 scripts/hash-password.mjs          Hash scrypt para el seed
 src/
   proxy.ts                         Protege páginas y /api/* (cookie firmada)
   lib/session-token.ts · password.ts · auth.ts   Sesión (JWT HS256) y requireBusinessSession(request)
+  lib/email-codes.ts · auth-emails.ts · email.ts   Códigos de 6 dígitos y correos con Resend
   lib/business.ts · integrations.ts · settings.ts   Negocio, llaves de pedidos web y ajustes por negocio
   lib/schema.ts                    Crea y migra tablas al arrancar (idempotente)
   lib/{catalog,sales,orders,queries,...}.ts   Consultas: todas reciben businessId
   lib/dgii.ts                      Catálogos de la DGII (funciones puras)
   lib/fiscal/                      Facturación fiscal: NCF, e-CF, 606/607/608, IT-1 y cierre Z (docs/impuestos-dgii.md)
-  app/register · login             Alta de negocio e inicio de sesión
+  app/register · login · recuperar Alta de negocio, inicio de sesión y recuperar contraseña
   app/(panel)/{dashboard,venta,gastos,pedidos,inventario,reporte,catalogo,impuestos,ajustes}
   app/api/...                      Rutas; el business_id sale SOLO de la cookie verificada
 ```
@@ -41,6 +43,36 @@ src/
 - Nombre, teléfono, dirección, moneda (por defecto `RD$`), canales activos y pie de recibo se leen del negocio en sesión.
 - Pedidos web: cada negocio genera su `api_key` y su secreto en AJUSTES; el sitio manda `x-ordina-api-key` y
   `x-orders-webhook-secret` a `POST /api/integrations/app-orders` (y `GET /api/integrations/app-catalog`).
+
+## Acceso y seguridad
+
+**Registro.** `/register` guarda los datos pendientes y envía un código de 6 dígitos al correo; la cuenta y el negocio se
+crean solo cuando se escribe el código. **Recuperar contraseña.** "¿Olvidaste tu contraseña?" (`/recuperar`) envía un código
+y con él se crea una contraseña nueva; las sesiones que estaban abiertas se cierran.
+
+- El código vence en 10 minutos, admite 5 intentos y un solo uso, y solo sirve en el navegador que lo pidió. En la base
+  (`email_codes`) queda un HMAC, nunca el código. Límites: uno por minuto, 5 por hora y 10 por día por correo, 20 por hora por IP.
+- La pantalla responde lo mismo exista o no la cuenta. Si alguien intenta registrar un correo que ya tiene cuenta, el aviso
+  le llega por correo a su dueño.
+- Las cuentas creadas antes de esto siguen entrando igual, sin confirmar nada.
+- La IP sale de `cf-connecting-ip` (Cloudflare). Para que nadie la invente entrando directo a `*.azurewebsites.net`, limita
+  el App Service a las IPs de Cloudflare (Azure → App Service → Redes → Restricciones de acceso).
+
+### Qué hay que crear
+
+Las claves van en Azure → App Service → Configuración → Variables de entorno (y en `.env.local` para probar). Nunca en el repositorio.
+
+**Resend** (correos):
+
+1. Crea la cuenta en <https://resend.com> y en **Domains → Add Domain** agrega `ordinapos.com`.
+2. Copia en Cloudflare → DNS los registros que muestra Resend (SPF, DKIM y el MX de rebotes), como **DNS only** (nube gris), y
+   espera a que el dominio diga **Verified**.
+3. En **API Keys** crea una con permiso **Sending access** y ponla en `RESEND_API_KEY`.
+4. Pon `AUTH_FROM_EMAIL=Ordina <acceso@ordinapos.com>`. Con el remitente de prueba `onboarding@resend.dev` los códigos no
+   llegan a los clientes: hace falta el dominio verificado.
+
+Sin `RESEND_API_KEY`, en producción el registro y la recuperación responden que no están disponibles; en `npm run dev` el
+código sale en la consola del servidor.
 
 ## Subir documentos en vez de escribir (OCR)
 
@@ -159,7 +191,7 @@ cobrado y ámbar `#E6A23C` para stock bajo. Letra Segoe UI (Arial donde no exist
 ## Limitaciones conocidas
 
 Sin invitaciones ni gestión de miembros (solo el dueño que se registra), sin límite de intentos de login, la zona horaria es
-fija (`America/Santo_Domingo`) y la membresía solo se comprueba al iniciar sesión.
+fija (`America/Santo_Domingo`) y la membresía solo se comprueba al iniciar sesión (la contraseña cambiada sí cierra las sesiones).
 Se usa `scrypt` de `node:crypto` y un JWT HS256 propio en lugar de `bcrypt`/`argon2`/`jose`, para no añadir dependencias.
 
 ## API
@@ -168,7 +200,10 @@ Todas las rutas piden sesión (`requireBusinessSession`), salvo `/api/auth/*` y 
 
 | Método y ruta | Uso |
 |---|---|
-| `POST /api/auth/register` · `POST /api/auth/login` · `POST /api/auth/logout` | Alta de negocio, entrada y salida (cookie `HttpOnly` firmada, 7 días). |
+| `POST /api/auth/login` · `POST /api/auth/logout` | Entrada y salida (cookie `HttpOnly` firmada, 7 días). |
+| `POST /api/auth/register` · `POST /api/auth/register/verify` | Alta de negocio: envía el código · con el código crea la cuenta y entra. |
+| `POST /api/auth/password/forgot` · `POST /api/auth/password/reset` | Recuperar contraseña: envía el código · con el código guarda la nueva y entra. |
+| `POST /api/auth/code/resend` | Otro código para el mismo registro o recuperación (anula el anterior). |
 | `GET/PUT /api/business` · `GET/POST /api/business/integration` | Datos del negocio · llave de pedidos web (el secreto se muestra una sola vez). |
 | `GET /api/shifts` · `POST /api/shifts` | Lista de turnos · abrir turno. |
 | `GET /api/shifts/current` | Turno abierto con su cuadre en vivo. |

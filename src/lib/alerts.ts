@@ -1,6 +1,7 @@
 import "server-only";
 import { getBusiness } from "./accounts";
 import { getDb } from "./db";
+import { emailReady, escapeHtml, sendEmail } from "./email";
 import { logServerError } from "./http";
 import { formatRD } from "./money";
 import { getSettings } from "./settings";
@@ -13,10 +14,6 @@ export function needsClosingAlert(differenceCents: number): boolean {
   return Math.abs(differenceCents) > CLOSING_ALERT_THRESHOLD_CENTS;
 }
 
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-}
-
 /**
  * Alerta silenciosa: si el cierre tiene un descuadre mayor a 100.00, envía un correo al admin DE ESE NEGOCIO
  * (el correo se guarda en AJUSTES). Usa Resend con RESEND_API_KEY y ALERT_FROM_EMAIL.
@@ -25,9 +22,8 @@ function escapeHtml(value: string): string {
 export async function sendClosingAlert(businessId: string, closing: ShiftClosing, businessDate: string): Promise<void> {
   try {
     if (!needsClosingAlert(closing.difference_cents)) return;
-    const apiKey = process.env.RESEND_API_KEY;
     const from = process.env.ALERT_FROM_EMAIL || "Ordina <onboarding@resend.dev>";
-    if (!apiKey) {
+    if (!emailReady()) {
       console.warn("[ordina] Alerta de cierre sin enviar: falta RESEND_API_KEY.");
       return;
     }
@@ -62,22 +58,13 @@ export async function sendClosingAlert(businessId: string, closing: ShiftClosing
 </div>`;
     const textBody = rows.map(([k, v]) => `${k}: ${v}`).join("\n");
 
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        from,
-        to: [to],
-        subject: `Ordina · ${business.name} · ${kind} de ${amount} en el cierre del ${businessDate}`,
-        html,
-        text: textBody,
-      }),
-      signal: AbortSignal.timeout(10_000),
+    await sendEmail({
+      from,
+      to,
+      subject: `Ordina · ${business.name} · ${kind} de ${amount} en el cierre del ${businessDate}`,
+      html,
+      text: textBody,
     });
-    if (!res.ok) {
-      const detail = await res.text().catch(() => "");
-      console.error(`[ordina] Resend respondió ${res.status} al enviar la alerta de cierre: ${detail.slice(0, 300)}`);
-    }
   } catch (error) {
     logServerError("alerta de cierre por correo", error);
   }

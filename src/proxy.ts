@@ -10,8 +10,12 @@ const COOKIE = "ordina_session";
 
 /** Pantallas y APIs que no necesitan sesión (integraciones y cron traen su propia llave). */
 const PUBLIC_PAGES = ["/login", "/register"];
-const PUBLIC_API = ["/api/auth/login", "/api/auth/register", "/api/auth/logout", "/api/integrations/", "/api/fiscal/cron", "/api/public/"];
-/** Páginas abiertas con o sin sesión: /subir/<token> es el enlace del QR que se abre en el teléfono. */
+const PUBLIC_API = ["/api/auth/", "/api/integrations/", "/api/fiscal/cron", "/api/public/"];
+/**
+ * Páginas abiertas con o sin sesión: /subir/<token> es el enlace del QR que se abre en el teléfono, y /recuperar
+ * también sirve con la sesión abierta, para crear o cambiar la contraseña.
+ */
+const OPEN_PAGES = ["/recuperar"];
 const OPEN_PAGE_PREFIXES = ["/subir/"];
 
 const isPublicApi = (path: string) => PUBLIC_API.some((p) => (p.endsWith("/") ? path.startsWith(p) : path === p));
@@ -25,7 +29,7 @@ export async function proxy(request: NextRequest) {
     return Response.json({ error: "Sesión no iniciada o vencida." }, { status: 401 });
   }
 
-  if (OPEN_PAGE_PREFIXES.some((p) => pathname.startsWith(p))) return NextResponse.next();
+  if (OPEN_PAGES.includes(pathname) || OPEN_PAGE_PREFIXES.some((p) => pathname.startsWith(p))) return NextResponse.next();
 
   const isPublicPage = PUBLIC_PAGES.includes(pathname);
   if (isPublicPage) {

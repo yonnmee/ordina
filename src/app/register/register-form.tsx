@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Alert, Button, Field, Input } from "@/components/ui";
 import { AuthShell } from "@/components/auth-shell";
+import { CodeStep, type IssuedCode } from "@/components/code-step";
 import { api } from "@/lib/client";
 
 export function RegisterForm() {
@@ -14,6 +15,29 @@ export function RegisterForm() {
   const [currency, setCurrency] = useState("RD$");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [issued, setIssued] = useState<IssuedCode | null>(null);
+
+  if (issued) {
+    return (
+      <AuthShell title="Confirma tu correo">
+        <CodeStep
+          issued={issued}
+          intro={
+            <>
+              Enviamos un correo a <b className="break-all text-pos-ink">{email.trim()}</b>. Escribe el código que trae para terminar de crear tu cuenta.
+            </>
+          }
+          submitLabel="Confirmar y entrar"
+          busyLabel="Creando tu cuenta…"
+          onBack={() => setIssued(null)}
+          onSubmit={async (verification_id, code) => {
+            const d = await api<{ redirect?: string }>("/api/auth/register/verify", { body: { verification_id, code } });
+            window.location.href = d.redirect ?? "/dashboard";
+          }}
+        />
+      </AuthShell>
+    );
+  }
 
   return (
     <AuthShell title="Registra tu negocio" text="Crea tu cuenta y empieza a vender en minutos.">
@@ -25,14 +49,15 @@ export function RegisterForm() {
           if (password.length < 8) return setError("La contraseña debe tener al menos 8 caracteres.");
           setBusy(true);
           try {
-            const d = await api<{ redirect?: string }>("/api/auth/register", {
-              body: { full_name: fullName.trim(), business_name: businessName.trim(), email: email.trim(), password, currency_symbol: currency.trim() || "RD$" },
-            });
-            window.location.href = d.redirect ?? "/dashboard";
+            setIssued(
+              await api<IssuedCode>("/api/auth/register", {
+                body: { full_name: fullName.trim(), business_name: businessName.trim(), email: email.trim(), password, currency_symbol: currency.trim() || "RD$" },
+              }),
+            );
           } catch (err) {
             setError((err as Error).message);
-            setBusy(false);
           }
+          setBusy(false);
         }}
       >
         <Field label="Tu nombre completo">
@@ -52,7 +77,7 @@ export function RegisterForm() {
         </Field>
         {error && <Alert tone="error">{error}</Alert>}
         <Button type="submit" variant="primary" size="lg" disabled={busy || !fullName || !businessName || !email || !password}>
-          {busy ? "Creando tu cuenta…" : "Crear cuenta"}
+          {busy ? "Enviando el código…" : "Crear cuenta"}
         </Button>
         <p className="text-center text-sm text-pos-slate">
           ¿Ya tienes cuenta?{" "}

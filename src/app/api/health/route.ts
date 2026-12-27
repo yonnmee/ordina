@@ -1,6 +1,6 @@
-import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
+import { MANAGER_ROLES, requireRole, signedSession } from "@/lib/auth";
 import { getDb, getPool } from "@/lib/db";
-import { describeServerError, errorDetails, handleError, logServerError } from "@/lib/http";
+import { describeServerError, errorDetails, handleError, HttpError, logServerError } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +10,9 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(request: Request) {
   try {
-    requireRole(await requireBusinessSession(request), MANAGER_ROLES);
+    const session = await signedSession(request);
+    if (!session) throw new HttpError(401, "Sesión no iniciada o vencida.");
+    requireRole(session, MANAGER_ROLES);
   } catch (error) {
     return handleError(error, "GET /api/health");
   }

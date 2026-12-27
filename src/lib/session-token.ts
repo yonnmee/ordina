@@ -4,12 +4,15 @@
 export const ROLES = ["OWNER", "ADMIN", "CASHIER"] as const;
 export type Role = (typeof ROLES)[number];
 
-/** uid = usuario, bid = negocio activo, role = rol en ese negocio. */
-export type SessionPayload = { uid: string; bid: string; role: Role; exp: number };
+/**
+ * uid = usuario, bid = negocio activo, role = rol en ese negocio, sv = versión de sesión del usuario
+ * (users.session_version; las cookies de antes no la traen y valen como 0).
+ */
+export type SessionPayload = { uid: string; bid: string; role: Role; sv: number; exp: number };
 
 const encoder = new TextEncoder();
 
-function secret(): string {
+export function sessionSecret(): string {
   const value = process.env.SESSION_SECRET ?? process.env.ADMIN_SESSION_SECRET;
   if (!value || value.length < 16) {
     throw new Error("SESSION_SECRET falta o es muy corto (mínimo 16 caracteres).");
@@ -32,13 +35,13 @@ function fromBase64Url(value: string): Uint8Array<ArrayBuffer> {
 }
 
 async function hmacKey(usage: "sign" | "verify"): Promise<CryptoKey> {
-  return crypto.subtle.importKey("raw", encoder.encode(secret()), { name: "HMAC", hash: "SHA-256" }, false, [usage]);
+  return crypto.subtle.importKey("raw", encoder.encode(sessionSecret()), { name: "HMAC", hash: "SHA-256" }, false, [usage]);
 }
 
 const HEADER = toBase64Url(encoder.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
 
 export async function signSession(
-  data: { uid: string; bid: string; role: Role },
+  data: { uid: string; bid: string; role: Role; sv: number },
   ttlSeconds: number,
   now = Date.now(),
 ): Promise<string> {
@@ -67,11 +70,12 @@ export async function verifySession(token: string | undefined | null, now = Date
       typeof data.bid !== "string" ||
       !ROLES.includes(data.role as Role) ||
       typeof data.exp !== "number" ||
+      (data.sv !== undefined && typeof data.sv !== "number") ||
       data.exp * 1000 <= now
     ) {
       return null;
     }
-    return data as SessionPayload;
+    return { ...data, sv: data.sv ?? 0 } as SessionPayload;
   } catch {
     return null;
   }

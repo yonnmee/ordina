@@ -39,6 +39,9 @@ export function LoginForm() {
             <Input id={id} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} maxLength={200} />
           )}
         </Field>
+        <Link href="/recuperar" className="-mt-1 self-end text-sm font-semibold text-pos-link underline-offset-2 hover:underline">
+          ¿Olvidaste tu contraseña?
+        </Link>
         {error && <Alert tone="error">{error}</Alert>}
         <Button type="submit" variant="primary" size="lg" disabled={busy || !email || !password}>
           {busy ? "Entrando…" : "Entrar"}
