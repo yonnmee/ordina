@@ -94,7 +94,7 @@ export function ReceiptPicker({ fiscal, value, onChange, totalCents }: { fiscal:
           role="switch"
           checked={asked}
           onChange={(e) => onChange(e.target.checked ? { ...NO_RECEIPT, kind: "CREDITO_FISCAL" } : NO_RECEIPT)}
-          className="relative h-7 w-12 shrink-0 cursor-pointer appearance-none rounded-full bg-pos-muted transition-colors before:absolute before:top-0.5 before:left-0.5 before:h-6 before:w-6 before:rounded-full before:bg-white before:shadow before:transition-transform checked:bg-pos-brand checked:before:translate-x-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pos-brand"
+          className="relative h-7 w-12 shrink-0 cursor-pointer appearance-none rounded-full bg-pos-switch transition-colors before:absolute before:top-0.5 before:left-0.5 before:h-6 before:w-6 before:rounded-full before:bg-white before:shadow before:transition-transform checked:bg-pos-brand checked:before:translate-x-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pos-brand"
         />
       </label>
       {asked && !info && <SetupNotice>Faltan los datos fiscales del negocio (RNC, razón social y secuencias de la DGII).</SetupNotice>}

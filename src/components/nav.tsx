@@ -139,7 +139,7 @@ export function Sidebar() {
       >
         <span
           aria-hidden
-          className={cx("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors", active ? "bg-pos-brand text-white" : "bg-pos-soft text-pos-brand group-hover:bg-pos-brand-soft")}
+          className={cx("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors", active ? "bg-pos-brand text-white" : "bg-pos-soft text-pos-link group-hover:bg-pos-brand-soft")}
         >
           <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
         </span>

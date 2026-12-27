@@ -297,7 +297,7 @@ export function VentaView() {
                         onClick={() => addItem(item)}
                         className={cx(
                           "relative flex min-h-28 flex-col justify-between rounded-card border p-4 text-left shadow-card transition-[border-color,box-shadow,background-color] hover:border-pos-brand hover:shadow-hover active:bg-pos-brand-soft",
-                          inCart ? "border-pos-brand bg-pos-brand-soft/60 ring-1 ring-pos-brand" : "border-pos-edge bg-pos-card",
+                          inCart ? "border-pos-brand bg-pos-brand-soft/60 ring-1 ring-pos-brand" : "border-pos-edge bg-pos-input",
                         )}
                       >
                         <span>

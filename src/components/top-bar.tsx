@@ -13,6 +13,7 @@ import { NewMenu } from "./new-menu";
 import { Notifications } from "./notifications";
 import { Popover } from "./popover";
 import { useShift } from "./shift-context";
+import { ThemeToggle } from "./theme-toggle";
 import { SupportButton } from "./support";
 import { cx } from "./ui";
 
@@ -32,7 +33,7 @@ export function TopBar() {
         !continues && "border-b",
       )}
     >
-      <div className="mx-auto flex h-15 max-w-[1600px] items-center gap-2 px-4 sm:px-6 md:h-topbar md:gap-3 lg:px-8 xl:px-10">
+      <div className="mx-auto flex h-15 max-w-[1600px] items-center gap-1 px-4 sm:gap-2 sm:px-6 md:h-topbar md:gap-3 lg:px-8 xl:px-10">
         <OrdinaMark className="hidden h-7 w-7 shrink-0 sm:block md:hidden" />
         <h1 className="min-w-0 flex-1 truncate text-xl font-bold tracking-tight text-pos-ink md:hidden">{title}</h1>
         <div className="hidden min-w-0 flex-1 items-center gap-3 md:flex">
@@ -41,6 +42,7 @@ export function TopBar() {
         </div>
         <StatusChip />
         <Notifications />
+        <ThemeToggle />
         <p className="hidden max-w-56 truncate border-l border-pos-field pl-5 text-base font-semibold text-pos-ink lg:block">{business.name}</p>
         <UserMenu />
       </div>
@@ -62,7 +64,7 @@ function QuickSearch() {
         setText("");
       }}
     >
-      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-pos-brand" strokeWidth={2.2} />
+      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-pos-link" strokeWidth={2.2} />
       <input
         aria-label="Buscar en transacciones"
         placeholder="Buscar ventas y gastos…"
@@ -101,7 +103,10 @@ function StatusChip() {
     <Link
       href="/flujo-de-caja"
       title={error ?? (shift ? `Turno del ${formatBusinessDate(shift.business_date)}, abrió ${shift.opened_by}` : "Turno")}
-      className="flex h-9 shrink-0 items-center gap-2 rounded-full border border-pos-edge bg-pos-fill px-3 text-[0.8125rem] font-medium whitespace-nowrap text-pos-ink transition-colors hover:border-pos-field md:h-11 md:px-4 md:text-sm"
+      className={cx(
+        "flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-full border border-pos-edge px-3 text-[0.8125rem] font-medium whitespace-nowrap text-pos-ink transition-colors hover:border-pos-field md:justify-start md:px-4 md:text-sm",
+        shift && online ? "bg-pos-shift" : "bg-pos-fill",
+      )}
     >
       <span aria-hidden className={cx("h-2.5 w-2.5 rounded-full", online ? "bg-pos-ok" : "bg-pos-expense")} />
       {!online ? (
@@ -111,7 +116,8 @@ function StatusChip() {
           <span className="hidden xl:inline">En línea</span>
           <span aria-hidden className="hidden h-4 w-px bg-pos-field xl:block" />
           <span className={cx("max-sm:sr-only", !shift && "text-pos-slate")}>{label}</span>
-          <span aria-hidden className="hidden min-[360px]:inline sm:hidden">
+          {/* Con el turno abierto, en teléfonos angostos basta el punto: así cabe el título junto a los botones. */}
+          <span aria-hidden className={cx("hidden sm:hidden", shift ? "min-[400px]:inline" : "min-[360px]:inline")}>
             {loading ? "…" : shift ? "Abierto" : "Sin turno"}
           </span>
         </>

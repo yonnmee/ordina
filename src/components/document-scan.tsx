@@ -175,7 +175,7 @@ function FileUpload({ target, onResult }: { target: ScanTarget; onResult: (r: Sc
           dragging ? "border-pos-brand bg-pos-brand-soft" : "border-pos-field bg-pos-soft",
         )}
       >
-        <span aria-hidden className="flex h-12 w-12 items-center justify-center rounded-full bg-pos-brand-soft text-pos-brand">
+        <span aria-hidden className="flex h-12 w-12 items-center justify-center rounded-full bg-pos-brand-soft text-pos-link">
           <FileUp className="h-5 w-5" />
         </span>
         <div>
@@ -202,7 +202,7 @@ function FileUpload({ target, onResult }: { target: ScanTarget; onResult: (r: Sc
 function Reading({ fileName, text = "Ordina está leyendo tu documento…" }: { fileName?: string | null; text?: string }) {
   return (
     <div role="status" className="flex flex-col items-center gap-3 rounded-2xl bg-pos-soft px-6 py-12 text-center">
-      <LoaderCircle aria-hidden className="h-8 w-8 animate-spin text-pos-brand" />
+      <LoaderCircle aria-hidden className="h-8 w-8 animate-spin text-pos-link" />
       <p className="font-semibold text-pos-ink">{text}</p>
       <p className="text-[13px] text-pos-slate">{fileName ? `${fileName} · ` : ""}Suele tardar entre 10 y 30 segundos.</p>
     </div>
@@ -341,7 +341,7 @@ function PhoneUpload({ target, onResult }: { target: ScanTarget; onResult: (r: S
 
 function Step({ n }: { n: number }) {
   return (
-    <span aria-hidden className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-pos-brand-soft text-[11px] font-bold text-pos-brand">
+    <span aria-hidden className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-pos-brand-soft text-[11px] font-bold text-pos-link">
       {n}
     </span>
   );

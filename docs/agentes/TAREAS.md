@@ -22,6 +22,10 @@ en su informe; no lo arregla por su cuenta.
 
 ## Disi — diseño y UI
 
+- [x] **D7. Apariencia: tonos y modo oscuro.** Ajustes → Apariencia (Blanco Ordina por defecto, Piedra, Gris pizarra,
+  Salvia) y un interruptor sol/luna junto a la campana. Se guarda en el dispositivo (`localStorage`, `src/lib/appearance.ts`),
+  solo cambia el panel con sesión y lo impreso sale siempre en blanco. En teléfono, la píldora del turno ya no dice
+  "Abierto" por debajo de 400 px (queda el punto) para que quepa el título.
 - [x] **D6. Nuevo aspecto y página de entrada con planes.** `/login` es ahora la bienvenida (acceso, funciones, tres planes en `src/lib/plans.ts`, comparativa y preguntas) y el panel pasó a fondo claro con menú blanco.
 - [ ] **D1. Auditoría visual completa.** Recorrer todas las vistas de `src/app/(panel)` y las de acceso (`login`,
   `register`, `recuperar`, `subir`) en 375 px, 768 px y 1280 px. Lista de inconsistencias con el sistema de diseño

@@ -34,7 +34,7 @@ function Panel({ title, icon: Icon, action, link, className, children }: { title
       </div>
       <div className="flex flex-1 flex-col gap-4 p-5">{children}</div>
       {link && (
-        <Link href={link.href} className="flex h-11 items-center justify-center gap-1 border-t border-pos-line text-sm font-semibold text-pos-link hover:text-pos-brand-hover">
+        <Link href={link.href} className="flex h-11 items-center justify-center gap-1 border-t border-pos-line text-sm font-semibold text-pos-link hover:text-pos-brand-ink">
           {link.label}
           <ChevronRight aria-hidden className="h-4 w-4" />
         </Link>
@@ -83,7 +83,7 @@ export function DashboardView() {
         <PeriodSelect value={period} onChange={setPeriod} />
       </PageAction>
       <div className="grid grid-cols-2 gap-3 sm:flex">
-        <Link href="/venta" className={cx(QUICK_ACTION, "bg-pos-ok-ink")}>
+        <Link href="/venta" className={cx(QUICK_ACTION, "bg-pos-ok-solid")}>
           <Plus aria-hidden className="h-5 w-5" strokeWidth={2.4} /> Venta
         </Link>
         <Link href="/gastos" className={cx(QUICK_ACTION, "bg-pos-rose")}>
@@ -277,7 +277,7 @@ function AccountRow({ icon, name, detail, value }: { icon: "cash" | "bank"; name
   const Icon = icon === "cash" ? Banknote : Landmark;
   return (
     <li className="flex items-center gap-3 py-3">
-      <span aria-hidden className={cx("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", icon === "cash" ? "bg-pos-ok-soft text-pos-ok-ink" : "bg-pos-brand-soft text-pos-brand")}>
+      <span aria-hidden className={cx("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", icon === "cash" ? "bg-pos-ok-soft text-pos-ok-ink" : "bg-pos-brand-soft text-pos-link")}>
         <Icon className="h-[18px] w-[18px]" strokeWidth={1.9} />
       </span>
       <span className="min-w-0 flex-1">
