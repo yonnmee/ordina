@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertSettings } from "./alert-settings";
+import { AppearanceSettings } from "./appearance-settings";
 import { BankManager } from "./banks";
 import { useBusiness } from "./business-context";
 import { BusinessSettings } from "./business-settings";
@@ -21,6 +22,8 @@ export function ConfigView() {
         </div>
       )}
       <div className="flex min-w-0 flex-col gap-4">
+        {/* Es de este dispositivo: la ve cualquier usuario. */}
+        <AppearanceSettings />
         {canManage ? (
           <>
             <BusinessSettings />

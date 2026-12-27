@@ -40,7 +40,7 @@ export function Button({ variant = "outline", size = "md", className, ...rest }:
         size === "lg" && "h-12 px-5 text-base",
         variant === "primary" && "bg-pos-brand font-semibold text-white shadow-[0_2px_6px_rgb(8_102_232/0.24)] hover:bg-pos-brand-hover active:shadow-none disabled:shadow-none",
         variant === "soft" && "bg-pos-brand-soft font-semibold text-pos-brand-ink hover:bg-pos-field",
-        variant === "danger" && "bg-pos-rose font-semibold text-white hover:bg-pos-rose-ink",
+        variant === "danger" && "bg-pos-rose font-semibold text-white hover:bg-pos-rose-hover",
         variant === "outline" && "border border-pos-field bg-pos-card text-pos-ink hover:border-pos-brand hover:text-pos-brand-ink",
         variant === "ghost" && "text-pos-slate hover:bg-pos-fill hover:text-pos-brand-ink",
         className,
@@ -65,7 +65,7 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
 
 // 16 px en móvil: con letra más pequeña, el iPhone acerca la página al escribir.
 export const inputClass =
-  "h-11 w-full rounded-xl border border-pos-field bg-pos-card px-3.5 text-base text-pos-ink placeholder:text-pos-muted transition-[border-color,box-shadow] hover:border-pos-brand/50 focus:border-pos-brand focus:outline-none focus:ring-3 focus:ring-pos-brand/15 disabled:bg-pos-soft sm:h-10 sm:text-sm";
+  "h-11 w-full rounded-xl border border-pos-field bg-pos-input px-3.5 text-base text-pos-ink placeholder:text-pos-muted transition-[border-color,box-shadow] hover:border-pos-brand/50 focus:border-pos-brand focus:outline-none focus:ring-3 focus:ring-pos-brand/15 disabled:bg-pos-soft sm:h-10 sm:text-sm";
 
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(inputClass, props.className)} />;
@@ -270,7 +270,7 @@ export function Kpi({
       <span className="min-w-0 flex-1">
         <span className="block text-[0.9375rem] leading-snug font-medium text-pos-slate">{label}</span>
         {/* La cifra se ajusta al ancho de la tarjeta, para que un monto de millones no se salga. */}
-        <span className={cx("mt-1 block text-[clamp(1.125rem,8cqi,1.75rem)] leading-tight font-bold", accent ? "text-pos-brand" : "text-pos-ink")}>
+        <span className={cx("mt-1 block text-[clamp(1.125rem,8cqi,1.75rem)] leading-tight font-bold", accent ? "text-pos-link" : "text-pos-ink")}>
           <Amount value={value} />
         </span>
         {(sub || (trend !== null && trend !== undefined)) && (
@@ -395,7 +395,7 @@ export function Modal({
       }}
       className={cx(
         // En móvil sube desde abajo, como una hoja de iPhone; en pantallas grandes va al centro.
-        "m-auto mb-0 max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-panel bg-pos-card p-0 text-pos-ink shadow-float backdrop:bg-pos-navy/45 backdrop:backdrop-blur-[3px] sm:mb-auto sm:rounded-panel",
+        "m-auto mb-0 max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-panel bg-pos-card p-0 text-pos-ink shadow-float backdrop:bg-pos-scrim/45 backdrop:backdrop-blur-[3px] sm:mb-auto sm:rounded-panel",
         size === "lg" ? "sm:w-[min(94vw,720px)]" : "sm:w-[min(92vw,440px)]",
       )}
     >

@@ -11,15 +11,15 @@
   --ordina-cyan: #16BCEB;
   --ordina-ice: #E8F3FF;
   /* Fondos y superficies */
-  --background: #F5F8FD;
-  --surface: #FFFFFF;
+  --background: var(--tone-blanco-bg);
+  --surface: var(--tone-blanco-card);
   --surface-secondary: #F6F9FE;
   /* Texto. El atenuado también cumple 4.5:1 sobre blanco: se usa en los textos de ayuda de los campos. */
   --text-primary: #082347;
   --text-secondary: #38577E;
   --text-muted: #5A7194;
   /* Bordes y sombras */
-  --border: #E1E9F5;
+  --border: var(--tone-blanco-edge);
   --border-strong: #CBD9EE;
   --shadow-card: 0 1px 2px rgb(3 27 58 / 0.04), 0 6px 18px -10px rgb(3 27 58 / 0.14);
   --shadow-hover: 0 2px 4px rgb(3 27 58 / 0.05), 0 14px 28px -12px rgb(8 74 170 / 0.24);
@@ -36,6 +36,26 @@
   --warning: #E6A23C;
   --warning-bg: #FFF7E7;
   --warning-ink: #85540B;
+  /* Tonos de Apariencia: lienzo, tarjetas, bordes y campos. La muestra de Ajustes usa estas mismas variables. */
+  --tone-blanco-bg: #F5F8FD;
+  --tone-blanco-card: #FFFFFF;
+  --tone-blanco-edge: #E1E9F5;
+  --tone-blanco-input: #FFFFFF;
+  --tone-piedra-bg: #EAE6DF;
+  --tone-piedra-card: #F7F5F0;
+  --tone-piedra-edge: #DCD6CC;
+  --tone-piedra-input: #F7F5F0;
+  --tone-pizarra-bg: #DFE4EC;
+  --tone-pizarra-card: #F1F4F8;
+  --tone-pizarra-edge: #CBD3DF;
+  --tone-pizarra-input: #FFFFFF;
+  --tone-salvia-bg: #E2E8E5;
+  --tone-salvia-card: #F2F6F4;
+  --tone-salvia-edge: #C9D4CE;
+  --tone-salvia-input: #FBFDFC;
+  --field-bg: var(--surface);
+  --shadow-float: 0 4px 12px rgb(3 27 58 / 0.08), 0 20px 48px -12px rgb(3 27 58 / 0.28);
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2338577E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 /* Nombres que usan los componentes (bg-pos-card, text-pos-slate…), siempre a partir de los de arriba. */
@@ -46,7 +66,9 @@
   --pos-bg: var(--background);
   --pos-card: var(--surface);
   --pos-soft: var(--surface-secondary);
+  --pos-input: var(--field-bg); /* campos y tarjetas de producto */
   --pos-fill: var(--ordina-ice);
+  --pos-shift: var(--ordina-ice); /* píldora con el turno abierto */
   --pos-edge: var(--border);
   --pos-field: var(--border-strong);
   --pos-line: #EBF0F8; /* divisores dentro de una tarjeta */
@@ -58,12 +80,16 @@
   --pos-cyan: var(--ordina-cyan);
   --pos-navy: var(--ordina-navy);
   --pos-navy-2: var(--ordina-navy-secondary);
+  --pos-scrim: var(--ordina-navy); /* fondo detrás de una ventana */
+  --pos-switch: var(--text-muted); /* interruptor apagado */
   --pos-ok: var(--success);
   --pos-ok-soft: var(--success-bg);
   --pos-ok-ink: var(--success-ink);
+  --pos-ok-solid: #05704F; /* botón relleno con texto blanco */
   --pos-expense: var(--danger);
   --pos-expense-soft: var(--danger-bg);
   --pos-rose: #D93643; /* botón de anular: texto blanco legible */
+  --pos-rose-hover: #BF2734;
   --pos-rose-soft: var(--danger-bg);
   --pos-rose-ink: var(--danger-ink);
   --pos-warn: var(--warning);
@@ -86,7 +112,9 @@
   --color-pos-bg: var(--pos-bg);
   --color-pos-card: var(--pos-card);
   --color-pos-soft: var(--pos-soft);
+  --color-pos-input: var(--pos-input);
   --color-pos-fill: var(--pos-fill);
+  --color-pos-shift: var(--pos-shift);
   --color-pos-edge: var(--pos-edge);
   --color-pos-field: var(--pos-field);
   --color-pos-line: var(--pos-line);
@@ -98,12 +126,16 @@
   --color-pos-cyan: var(--pos-cyan);
   --color-pos-navy: var(--pos-navy);
   --color-pos-navy-2: var(--pos-navy-2);
+  --color-pos-scrim: var(--pos-scrim);
+  --color-pos-switch: var(--pos-switch);
   --color-pos-ok: var(--pos-ok);
   --color-pos-ok-soft: var(--pos-ok-soft);
   --color-pos-ok-ink: var(--pos-ok-ink);
+  --color-pos-ok-solid: var(--pos-ok-solid);
   --color-pos-expense: var(--pos-expense);
   --color-pos-expense-soft: var(--pos-expense-soft);
   --color-pos-rose: var(--pos-rose);
+  --color-pos-rose-hover: var(--pos-rose-hover);
   --color-pos-rose-soft: var(--pos-rose-soft);
   --color-pos-rose-ink: var(--pos-rose-ink);
   --color-pos-warn: var(--pos-warn);
@@ -117,7 +149,7 @@
   --radius-lg: 10px;
   --shadow-card: var(--shadow-card);
   --shadow-hover: var(--shadow-hover);
-  --shadow-float: 0 4px 12px rgb(3 27 58 / 0.08), 0 20px 48px -12px rgb(3 27 58 / 0.28);
+  --shadow-float: var(--shadow-float);
   --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
   /* Titulares de la bienvenida: crecen con la pantalla. */
   --text-display: clamp(2rem, 1.2rem + 2.6vw, 3.25rem);
@@ -127,6 +159,106 @@
   --spacing-sidebar: 15.375rem;
   --spacing-topbar: 5rem;
 }
+
+/* Apariencia (Ajustes y el interruptor de arriba). Solo cambia el panel con sesión ([data-panel]), así las páginas
+   sin sesión quedan igual; y solo en pantalla, así todo lo impreso sale en blanco con letra oscura.
+   El tono se guarda aparte del modo: en oscuro no se aplica, pero vuelve al regresar al claro. */
+@media screen {
+  :root[data-tone]:not([data-theme="dark"]):has([data-panel]) {
+    --text-muted: #48607F; /* más oscuro para leerse sobre fondos con color */
+    --pos-brand-ink: #064BAC;
+    --pos-link: #0756C7;
+    --success-ink: #045C41;
+    --danger-ink: #A81F2B;
+    --warning-ink: #704507;
+  }
+  :root[data-tone="piedra"]:not([data-theme="dark"]):has([data-panel]) {
+    --background: var(--tone-piedra-bg);
+    --surface: var(--tone-piedra-card);
+    --border: var(--tone-piedra-edge);
+    --field-bg: var(--tone-piedra-input);
+    --border-strong: #CBC3B6;
+    --surface-secondary: #F0EDE6;
+    --pos-line: #E6E1D8;
+    --pos-fill: #E6E7E8;
+    --pos-shift: var(--pos-fill);
+    --pos-brand-soft: #E1E8F3;
+  }
+  :root[data-tone="pizarra"]:not([data-theme="dark"]):has([data-panel]) {
+    --background: var(--tone-pizarra-bg);
+    --surface: var(--tone-pizarra-card);
+    --border: var(--tone-pizarra-edge);
+    --field-bg: var(--tone-pizarra-input);
+    --border-strong: #B9C4D4;
+    --surface-secondary: #E9EDF3;
+    --pos-line: #DCE2EB;
+    --pos-fill: #DEE7F3;
+    --pos-shift: #CDEFDD;
+    --pos-brand-soft: #D8E6FA;
+  }
+  :root[data-tone="salvia"]:not([data-theme="dark"]):has([data-panel]) {
+    --background: var(--tone-salvia-bg);
+    --surface: var(--tone-salvia-card);
+    --border: var(--tone-salvia-edge);
+    --field-bg: var(--tone-salvia-input);
+    --border-strong: #B7C5BE;
+    --surface-secondary: #EAF0ED;
+    --pos-line: #DCE4E0;
+    --pos-fill: #DEE9EA;
+    --pos-shift: #CFEBDC;
+    --pos-brand-soft: #DBE8F6;
+  }
+  /* Oscuro: azul marino, no negro. */
+  :root[data-theme="dark"]:has([data-panel]) {
+    color-scheme: dark;
+    --background: #0A1628;
+    --surface: #12233F;
+    --surface-secondary: #172B4B;
+    --field-bg: #0E1D36;
+    --border: #263C61;
+    --border-strong: #3A5480;
+    --text-primary: #EAF1FC;
+    --text-secondary: #B7C8E4;
+    --text-muted: #96ACCF;
+    --ordina-ice: #1C345B;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 18px -10px rgb(0 0 0 / 0.6);
+    --shadow-hover: 0 2px 4px rgb(0 0 0 / 0.35), 0 14px 28px -12px rgb(0 0 0 / 0.7);
+    --shadow-float: 0 4px 12px rgb(0 0 0 / 0.4), 0 20px 48px -12px rgb(0 0 0 / 0.75);
+    --success-bg: #0E3A34;
+    --success-ink: #5FE0B8;
+    --danger: #FF6B76;
+    --danger-bg: #43212F;
+    --danger-ink: #FF9CA4;
+    --warning-bg: #3D3020;
+    --warning-ink: #F5C577;
+    --pos-line: #213759;
+    --pos-brand-soft: #173560;
+    --pos-brand-ink: #9DCAFF;
+    --pos-link: #7AB8FF;
+    --pos-navy: #2D4B7C; /* avatar y avisos: se distingue del fondo con letra blanca */
+    --pos-navy-2: #395B91;
+    --pos-scrim: #020914;
+    --pos-switch: #5F7DB0;
+    --pos-chart-3: #D5E3FA;
+    --pos-chart-4: #6C8FC4;
+    --pos-chart-5: #3A5480;
+    --pos-age-1: #3D6FB5;
+    --pos-age-2: #62A8F8;
+    --pos-age-3: #CBE2FF;
+    --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B7C8E4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+  /* El autocompletado del navegador pinta el campo de claro: se cubre con el color del campo. */
+  :root[data-theme="dark"]:has([data-panel]) input:autofill {
+    -webkit-text-fill-color: var(--text-primary);
+    box-shadow: inset 0 0 0 100px var(--field-bg);
+  }
+}
+
+/* Muestra de cada tono en Ajustes: se ve con sus colores aunque haya otro puesto. */
+[data-swatch="blanco"] { --sw-bg: var(--tone-blanco-bg); --sw-card: var(--tone-blanco-card); --sw-edge: var(--tone-blanco-edge); --sw-input: var(--tone-blanco-input); }
+[data-swatch="piedra"] { --sw-bg: var(--tone-piedra-bg); --sw-card: var(--tone-piedra-card); --sw-edge: var(--tone-piedra-edge); --sw-input: var(--tone-piedra-input); }
+[data-swatch="pizarra"] { --sw-bg: var(--tone-pizarra-bg); --sw-card: var(--tone-pizarra-card); --sw-edge: var(--tone-pizarra-edge); --sw-input: var(--tone-pizarra-input); }
+[data-swatch="salvia"] { --sw-bg: var(--tone-salvia-bg); --sw-card: var(--tone-salvia-card); --sw-edge: var(--tone-salvia-edge); --sw-input: var(--tone-salvia-input); }
 
 html {
   background: var(--background);
@@ -191,7 +323,7 @@ body {
     appearance: none;
     padding-right: 2.25rem !important; /* gana al px de inputClass */
     text-overflow: ellipsis;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2338577E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-image: var(--select-arrow);
     background-repeat: no-repeat;
     background-position: right 0.75rem center;
     background-size: 1.1rem;

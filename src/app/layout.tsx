@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { APPEARANCE_SCRIPT } from "@/lib/appearance";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,7 +15,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es-DO">
+    // El script pone data-tone y data-theme antes del primer pintado; por eso se ignora esa diferencia.
+    <html lang="es-DO" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: APPEARANCE_SCRIPT }} />
+      </head>
       <body className="min-h-dvh text-pos-ink">{children}</body>
     </html>
   );
