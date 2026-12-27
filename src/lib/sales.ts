@@ -10,16 +10,18 @@ function iso(value: unknown): string {
 }
 
 export async function listSales(db: Queryable, businessId: string, shiftId: string): Promise<Sale[]> {
-  const [rows] = await db.query<RowDataPacket[]>(
+  const salesQuery = db.query<RowDataPacket[]>(
     `SELECT * FROM sales WHERE business_id = ? AND shift_id = ? ORDER BY created_at DESC, id`,
     [businessId, shiftId],
   );
-  if (rows.length === 0) return [];
-  const [items] = await db.query<RowDataPacket[]>(
+  const itemsQuery = db.query<RowDataPacket[]>(
     `SELECT si.* FROM sale_items si INNER JOIN sales s ON s.id = si.sale_id
       WHERE s.business_id = ? AND si.business_id = ? AND s.shift_id = ?`,
     [businessId, businessId, shiftId],
   );
+  // A la vez: así la demora de red con la base se paga una sola vez.
+  const [[rows], [items]] = await Promise.all([salesQuery, itemsQuery]);
+  if (rows.length === 0) return [];
   const bySale = new Map<string, Sale["items"]>();
   for (const it of items) {
     const list = bySale.get(it.sale_id) ?? [];

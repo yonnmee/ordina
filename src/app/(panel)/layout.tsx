@@ -15,9 +15,9 @@ const loadPanelContext = cache(async () => {
   const session = await pageSession();
   if (!session) return null;
   const db = await getDb();
-  const business = await getBusiness(db, session.businessId);
+  const [business, settings] = await Promise.all([getBusiness(db, session.businessId), getSettings(db, session.businessId)]);
   if (!business || !business.is_active) return null;
-  return { session, business, settings: await getSettings(db, session.businessId) };
+  return { session, business, settings };
 });
 
 export async function generateMetadata(): Promise<Metadata> {

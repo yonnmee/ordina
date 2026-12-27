@@ -74,12 +74,12 @@ async function listShiftsInRange(db: Queryable, businessId: string, from: string
  */
 async function computeTotals(db: Queryable, businessId: string, shifts: Shift[]): Promise<ShiftTotals[]> {
   const ids = shifts.map((s) => s.id);
-  const [salesRows] = await db.query<RowDataPacket[]>(
+  const salesQuery = db.query<RowDataPacket[]>(
     `SELECT shift_id, COUNT(*) AS n, SUM(cash_cents) AS cash, SUM(transfer_cents) AS transfer, SUM(total_cents) AS total
        FROM sales WHERE business_id = ? AND shift_id IN (?) AND status = 'paid' GROUP BY shift_id`,
     [businessId, ids],
   );
-  const [expenseRows] = await db.query<RowDataPacket[]>(
+  const expenseQuery = db.query<RowDataPacket[]>(
     `SELECT shift_id,
             SUM(CASE WHEN payment_source = 'cash_drawer' THEN amount_cents ELSE 0 END) AS cash,
             SUM(CASE WHEN payment_source = 'transfer' THEN amount_cents ELSE 0 END) AS transfer,
@@ -87,6 +87,7 @@ async function computeTotals(db: Queryable, businessId: string, shifts: Shift[])
        FROM expenses WHERE business_id = ? AND shift_id IN (?) AND status = 'active' GROUP BY shift_id`,
     [businessId, ids],
   );
+  const [[salesRows], [expenseRows]] = await Promise.all([salesQuery, expenseQuery]);
   const sales = new Map(salesRows.map((r) => [r.shift_id, r]));
   const expenses = new Map(expenseRows.map((r) => [r.shift_id, r]));
   return shifts.map((shift) => {
@@ -143,13 +144,12 @@ function toClosing(r: RowDataPacket): ShiftClosing {
 
 /** Reporte de un turno elegido, con filtro de canal opcional para las ventas. */
 export async function buildReport(db: Queryable, businessId: string, shift: Shift, channel: Channel | null): Promise<ShiftReport> {
-  return {
-    kind: "shift",
-    shift,
-    totals: await computeShiftTotals(db, businessId, shift),
-    closing: await getClosing(db, businessId, shift.id),
-    ...(await buildReportData(db, businessId, [shift.id], channel)),
-  };
+  const [totals, closing, data] = await Promise.all([
+    computeShiftTotals(db, businessId, shift),
+    getClosing(db, businessId, shift.id),
+    buildReportData(db, businessId, [shift.id], channel),
+  ]);
+  return { kind: "shift", shift, totals, closing, ...data };
 }
 
 /** Reporte con la suma de todos los turnos de un rango de fechas; null si no hay turnos en esas fechas. */
@@ -157,14 +157,18 @@ export async function buildRangeReport(db: Queryable, businessId: string, from: 
   const shifts = await listShiftsInRange(db, businessId, from, to);
   if (shifts.length === 0) return null;
   const ids = shifts.map((s) => s.id);
-  const totals = await computeTotals(db, businessId, shifts);
-  const closings = new Map((await listClosings(db, businessId, ids)).map((c) => [c.shift_id, c]));
-  const [salesByShift] = await db.query<RowDataPacket[]>(
-    `SELECT shift_id, SUM(total_cents) AS total
-       FROM sales WHERE business_id = ? AND shift_id IN (?) AND status = 'paid'${channel ? " AND channel = ?" : ""}
-      GROUP BY shift_id`,
-    channel ? [businessId, ids, channel] : [businessId, ids],
-  );
+  const [totals, closingRows, [salesByShift], data] = await Promise.all([
+    computeTotals(db, businessId, shifts),
+    listClosings(db, businessId, ids),
+    db.query<RowDataPacket[]>(
+      `SELECT shift_id, SUM(total_cents) AS total
+         FROM sales WHERE business_id = ? AND shift_id IN (?) AND status = 'paid'${channel ? " AND channel = ?" : ""}
+        GROUP BY shift_id`,
+      channel ? [businessId, ids, channel] : [businessId, ids],
+    ),
+    buildReportData(db, businessId, ids, channel),
+  ]);
+  const closings = new Map(closingRows.map((c) => [c.shift_id, c]));
   const filteredSales = new Map(salesByShift.map((r) => [r.shift_id, num(r.total)]));
 
   const days = new Map<string, RangeReport["daily"][number]>();
@@ -192,31 +196,34 @@ export async function buildRangeReport(db: Queryable, businessId: string, from: 
     },
     shifts: shifts.map((shift, i) => ({ ...shift, totals: totals[i], closing: closings.get(shift.id) ?? null })),
     daily: [...days.values()],
-    ...(await buildReportData(db, businessId, ids, channel)),
+    ...data,
   };
 }
 
-/** Ventas, gastos, productos y horas sumados de los turnos dados. */
+/**
+ * Ventas, gastos, productos y horas sumados de los turnos dados. Las consultas salen a la vez (el pool usa varias
+ * conexiones): una detrás de otra, cada una sumaría la demora de red entre la app y la base.
+ */
 async function buildReportData(db: Queryable, businessId: string, shiftIds: string[], channel: Channel | null) {
   const channelSql = channel ? " AND channel = ?" : "";
   const channelSqlS = channel ? " AND s.channel = ?" : "";
   const params = () => [businessId, shiftIds, ...(channel ? [channel] : [])];
 
-  const [filtered] = await db.query<RowDataPacket[]>(
+  const filteredQuery = db.query<RowDataPacket[]>(
     `SELECT COUNT(*) AS n, COALESCE(SUM(cash_cents), 0) AS cash,
             COALESCE(SUM(transfer_cents), 0) AS transfer, COALESCE(SUM(total_cents), 0) AS total
        FROM sales WHERE business_id = ? AND shift_id IN (?) AND status = 'paid'${channelSql}`,
     params(),
   );
 
-  const [byChannel] = await db.query<RowDataPacket[]>(
+  const byChannelQuery = db.query<RowDataPacket[]>(
     `SELECT channel, COUNT(*) AS n, SUM(cash_cents) AS cash, SUM(transfer_cents) AS transfer, SUM(total_cents) AS total
        FROM sales WHERE business_id = ? AND shift_id IN (?) AND status = 'paid'${channelSql}
       GROUP BY channel ORDER BY total DESC`,
     params(),
   );
 
-  const [byCategory] = await db.query<RowDataPacket[]>(
+  const byCategoryQuery = db.query<RowDataPacket[]>(
     `SELECT e.category, COALESCE(MAX(ec.name), e.category) AS category_name, e.payment_source,
             COUNT(*) AS n, SUM(e.amount_cents) AS total
        FROM expenses e LEFT JOIN expense_categories ec ON ec.id = e.category AND ec.business_id = e.business_id
@@ -225,7 +232,7 @@ async function buildReportData(db: Queryable, businessId: string, shiftIds: stri
     [businessId, shiftIds],
   );
 
-  const [top] = await db.query<RowDataPacket[]>(
+  const topQuery = db.query<RowDataPacket[]>(
     `SELECT si.item_name, SUM(si.quantity) AS units, SUM(si.line_total_cents) AS total
        FROM sale_items AS si
        INNER JOIN sales AS s ON s.id = si.sale_id
@@ -236,31 +243,38 @@ async function buildReportData(db: Queryable, businessId: string, shiftIds: stri
   );
 
   // Clientes de las ventas de VENTA (010). Las ventas de pedidos no llevan cliente: ese sale de orders.
-  const customers: RowDataPacket[] = schemaFeatures().salesCustomer
-    ? (
-        await db.query<RowDataPacket[]>(
-          `SELECT customer_name, SUM(total_cents) AS total
-             FROM sales WHERE business_id = ? AND shift_id IN (?) AND status = 'paid' AND customer_name IS NOT NULL${channelSql}
-            GROUP BY customer_name ORDER BY total DESC`,
-          params(),
-        )
-      )[0]
-    : [];
+  const customersQuery = schemaFeatures().salesCustomer
+    ? db.query<RowDataPacket[]>(
+        `SELECT customer_name, SUM(total_cents) AS total
+           FROM sales WHERE business_id = ? AND shift_id IN (?) AND status = 'paid' AND customer_name IS NOT NULL${channelSql}
+          GROUP BY customer_name ORDER BY total DESC`,
+        params(),
+      )
+    : Promise.resolve([[] as RowDataPacket[]] as const);
 
   // Horas en Santo Domingo (UTC−4 fijo; no depende de las tablas de zonas de MySQL).
   const hourExpr = `HOUR(CONVERT_TZ(created_at, '+00:00', '${BUSINESS_UTC_OFFSET}'))`;
-  const [salesByHour] = await db.query<RowDataPacket[]>(
+  const salesByHourQuery = db.query<RowDataPacket[]>(
     `SELECT ${hourExpr} AS h, SUM(total_cents) AS total
        FROM sales WHERE business_id = ? AND shift_id IN (?) AND status = 'paid'${channelSql}
       GROUP BY h ORDER BY h`,
     params(),
   );
-  const [expensesByHour] = await db.query<RowDataPacket[]>(
+  const expensesByHourQuery = db.query<RowDataPacket[]>(
     `SELECT ${hourExpr} AS h, SUM(amount_cents) AS total
        FROM expenses WHERE business_id = ? AND shift_id IN (?) AND status = 'active'
       GROUP BY h ORDER BY h`,
     [businessId, shiftIds],
   );
+  const [[filtered], [byChannel], [byCategory], [top], [customers], [salesByHour], [expensesByHour]] = await Promise.all([
+    filteredQuery,
+    byChannelQuery,
+    byCategoryQuery,
+    topQuery,
+    customersQuery,
+    salesByHourQuery,
+    expensesByHourQuery,
+  ]);
   const hours = new Map<number, { hour: number; sales_cents: number; expenses_cents: number }>();
   const slot = (h: number) => {
     if (!hours.has(h)) hours.set(h, { hour: h, sales_cents: 0, expenses_cents: 0 });

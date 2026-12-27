@@ -33,10 +33,16 @@ export async function listOrders(db: Queryable, businessId: string, limit = 300)
   if (rows.length === 0) return [];
 
   const ids = rows.map((r) => String(r.id));
-  const [items] = await db.query<RowDataPacket[]>(
+  const itemsQuery = db.query<RowDataPacket[]>(
     `SELECT id, order_id, catalog_item_id, item_name, qty, unit_price_cents FROM order_items WHERE business_id = ? AND order_id IN (?)`,
     [businessId, ids],
   );
+  const saleIds = rows.map((r) => r.sale_id).filter((v): v is string => typeof v === "string" && v !== "");
+  const salesQuery =
+    saleIds.length > 0
+      ? db.query<RowDataPacket[]>(`SELECT id, status FROM sales WHERE business_id = ? AND id IN (?)`, [businessId, saleIds])
+      : Promise.resolve([[] as RowDataPacket[]] as const);
+  const [[items], [sales]] = await Promise.all([itemsQuery, salesQuery]);
   const byOrder = new Map<string, Order["items"]>();
   for (const it of items) {
     const list = byOrder.get(it.order_id) ?? [];
@@ -50,12 +56,7 @@ export async function listOrders(db: Queryable, businessId: string, limit = 300)
     byOrder.set(it.order_id, list);
   }
 
-  const saleIds = rows.map((r) => r.sale_id).filter((v): v is string => typeof v === "string" && v !== "");
-  const saleStatus = new Map<string, "paid" | "voided">();
-  if (saleIds.length > 0) {
-    const [sales] = await db.query<RowDataPacket[]>(`SELECT id, status FROM sales WHERE business_id = ? AND id IN (?)`, [businessId, saleIds]);
-    for (const s of sales) saleStatus.set(String(s.id), s.status);
-  }
+  const saleStatus = new Map<string, "paid" | "voided">(sales.map((r) => [String(r.id), r.status]));
 
   return rows.map((r) => {
     const saleState = r.sale_id ? (saleStatus.get(String(r.sale_id)) ?? null) : null;
