@@ -1,63 +1,27 @@
 "use client";
 
 import { CalendarDays } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { PERIODS, periodRange, previousRange, type Period } from "@/lib/business";
-import { api } from "@/lib/client";
 import { businessDateToday } from "@/lib/time";
 import type { PeriodTotals, RangeReport } from "@/lib/types";
 import { dailyPoints, hourlyPoints, type ChartPoint } from "./charts";
 import { cx, inputClass } from "./ui";
+import { useApi } from "./use-api";
 
 /** Reporte de los turnos de un período. `report` es null si no hubo turnos en esas fechas. Se vuelve a pedir si cambia `reloadKey`. */
 export function usePeriodReport(initial: Period = "month", reloadKey?: string) {
   const [period, setPeriod] = useState<Period>(initial);
-  const [report, setReport] = useState<RangeReport | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let current = true; // al cambiar rápido de período solo cuenta la última respuesta
-    const { from, to } = periodRange(period, businessDateToday());
-    setLoading(true);
-    api<{ report: RangeReport | null }>(`/api/reports?from=${from}&to=${to}`)
-      .then((d) => {
-        if (!current) return;
-        setReport(d.report);
-        setError(null);
-      })
-      .catch((e) => {
-        if (!current) return;
-        setReport(null);
-        setError((e as Error).message);
-      })
-      .finally(() => {
-        if (current) setLoading(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, [period, reloadKey]);
-
-  return { period, setPeriod, report, loading, error };
+  const { from, to } = periodRange(period, businessDateToday());
+  const { data, loading, error } = useApi<{ report: RangeReport | null }>(`/api/reports?from=${from}&to=${to}`, { keepPrevious: true, reloadKey });
+  return { period, setPeriod, report: error ? null : (data?.report ?? null), loading, error };
 }
 
 /** Totales del período anterior comparable, o null si no hay (o no se pudieron cargar: solo sirven para la tendencia). */
 export function usePreviousTotals(period: Period): PeriodTotals | null {
-  const [totals, setTotals] = useState<PeriodTotals | null>(null);
-  useEffect(() => {
-    let current = true;
-    setTotals(null);
-    const range = previousRange(period, businessDateToday());
-    if (!range) return;
-    api<{ report: RangeReport | null }>(`/api/reports?from=${range.from}&to=${range.to}`)
-      .then((d) => current && setTotals(d.report?.totals ?? null))
-      .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, [period]);
-  return totals;
+  const range = previousRange(period, businessDateToday());
+  const { data } = useApi<{ report: RangeReport | null }>(range && `/api/reports?from=${range.from}&to=${range.to}`);
+  return data?.report?.totals ?? null;
 }
 
 /** Por hora si es un solo día; por día si es un rango. */

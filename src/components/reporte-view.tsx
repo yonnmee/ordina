@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeftRight, Banknote, Download, Lock, Printer, Scale, TrendingDown, TrendingUp, Wallet } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { api } from "@/lib/client";
 import { CHANNEL_LABEL, PAYMENT_SOURCE_LABEL, type Channel } from "@/lib/labels";
 import { describeDifference, formatRD, parseRdToCents } from "@/lib/money";
@@ -12,25 +12,25 @@ import { useBusiness } from "./business-context";
 import { ChannelBars, IncomeExpenseChart, TopProductsDonut } from "./charts";
 import { useShift } from "./shift-context";
 import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, inputClass, Kpi, MoneyInput, Segmented, Textarea, useToast } from "./ui";
+import { useApi } from "./use-api";
 
 type ChannelFilter = "all" | Exclude<Channel, "whatsapp">;
 type Mode = "shift" | "range";
+
+const NO_SHIFTS: Shift[] = [];
 
 export function ReporteView() {
   const { refresh: refreshShift, shift: openShift } = useShift();
   const { business, receiptFooter } = useBusiness();
   const toast = useToast();
-  const [shifts, setShifts] = useState<Shift[]>([]);
+  const { data: shiftsData, reload: loadShifts } = useApi<{ shifts: Shift[] }>("/api/shifts", { reloadKey: openShift?.id });
+  const shifts = shiftsData?.shifts ?? NO_SHIFTS;
   const [shiftId, setShiftId] = useState<string>("");
   const [mode, setMode] = useState<Mode>("shift");
   // Rango inicial: del primer día del mes a hoy.
   const [from, setFrom] = useState(() => `${businessDateToday().slice(0, 8)}01`);
   const [to, setTo] = useState(() => businessDateToday());
   const [channel, setChannel] = useState<ChannelFilter>("all");
-  const [report, setReport] = useState<Report | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
   const rangeError = mode === "range" ? dateRangeError(from, to) : null;
 
   const query = new URLSearchParams();
@@ -41,42 +41,14 @@ export function ReporteView() {
   if (channel !== "all") query.set("channel", channel);
   const qs = query.toString();
 
-  const loadShifts = useCallback(async () => {
-    const d = await api<{ shifts: Shift[] }>("/api/shifts");
-    setShifts(d.shifts);
-  }, []);
-
-  // Al cambiar rápido de fecha o turno, solo cuenta la última respuesta pedida.
-  const lastRequest = useRef(0);
-  const loadReport = useCallback(async () => {
-    const request = ++lastRequest.current;
-    if (rangeError) {
-      setReport(null);
-      setError(null);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    try {
-      const d = await api<{ report: Report | null }>(`/api/reports${qs ? `?${qs}` : ""}`);
-      if (request !== lastRequest.current) return;
-      setReport(d.report);
-      setError(null);
-    } catch (e) {
-      if (request !== lastRequest.current) return;
-      setReport(null);
-      setError((e as Error).message);
-    } finally {
-      if (request === lastRequest.current) setLoading(false);
-    }
-  }, [qs, rangeError]);
-
-  useEffect(() => {
-    loadShifts().catch(() => {});
-  }, [loadShifts, openShift?.id]);
-  useEffect(() => {
-    loadReport();
-  }, [loadReport]);
+  // Mientras se actualiza, lo que se ve puede ser viejo: se atenúa y no se puede imprimir ni cerrar el turno con eso.
+  const {
+    data,
+    error,
+    refreshing: loading,
+    reload: loadReport,
+  } = useApi<{ report: Report | null }>(rangeError ? null : `/api/reports${qs ? `?${qs}` : ""}`, { keepPrevious: true });
+  const report = error ? null : (data?.report ?? null);
 
   const t = report?.totals;
   const f = report?.filtered_sales;
@@ -146,7 +118,7 @@ export function ReporteView() {
           >
             <Download aria-hidden className="h-4 w-4" /> Exportar CSV
           </a>
-          <Button variant="soft" onClick={() => window.print()} disabled={!report}>
+          <Button variant="soft" onClick={() => window.print()} disabled={!report || loading}>
             <Printer aria-hidden /> Imprimir cierre
           </Button>
         </div>
@@ -285,7 +257,9 @@ export function ReporteView() {
               <RangeShifts report={report} />
             ) : report.shift.status === "open" ? (
               <CloseShiftForm
+                key={report.shift.id}
                 report={report}
+                updating={loading}
                 onClosed={async () => {
                   toast.show("Turno cerrado");
                   await Promise.all([refreshShift(), loadShifts(), loadReport()]);
@@ -330,7 +304,7 @@ function RangeShifts({ report }: { report: RangeReport }) {
 
 const LETTERS_ONLY = "En “Cierra” escribe un nombre: solo letras, sin números.";
 
-function CloseShiftForm({ report, onClosed }: { report: ShiftReport; onClosed: () => Promise<void> }) {
+function CloseShiftForm({ report, updating, onClosed }: { report: ShiftReport; updating: boolean; onClosed: () => Promise<void> }) {
   const [closedBy, setClosedBy] = useState("");
   const [counted, setCounted] = useState("");
   const [note, setNote] = useState("");
@@ -394,7 +368,7 @@ function CloseShiftForm({ report, onClosed }: { report: ShiftReport; onClosed: (
         <Field label="Nota de cierre (opcional)">{(id) => <Textarea id={id} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />}</Field>
         {error && <Alert tone="error">{error}</Alert>}
         <p className="text-xs text-pos-slate">Al cerrar, el turno ya no acepta ventas, gastos ni anulaciones.</p>
-        <Button type="submit" variant="primary" size="lg" disabled={busy} className="w-full">
+        <Button type="submit" variant="primary" size="lg" disabled={busy || updating} className="w-full">
           <Lock aria-hidden /> {busy ? "Cerrando…" : "Confirmar cierre"}
         </Button>
       </form>

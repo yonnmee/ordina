@@ -79,7 +79,7 @@ export function MobileTabBar() {
             const active = isActive(pathname, href) || (href === HOME.href && isActive(pathname, TRANSACTIONS.href));
             return (
               <li key={href}>
-                <Link href={href} aria-current={isActive(pathname, href) ? "page" : undefined} className={item(active)}>
+                <Link href={href} prefetch aria-current={isActive(pathname, href) ? "page" : undefined} className={item(active)}>
                   <span className={chip}>
                     <Icon aria-hidden className="h-5 w-5" strokeWidth={active ? 2.2 : 1.8} />
                   </span>
@@ -106,6 +106,7 @@ export function MobileTabBar() {
               <li key={href}>
                 <Link
                   href={href}
+                  prefetch
                   aria-current={active ? "page" : undefined}
                   onClick={() => setMore(false)}
                   className={cx("flex h-12 items-center gap-3 rounded-xl px-3 text-[15px]", active ? "bg-pos-brand-soft font-semibold text-pos-brand-ink" : "font-medium hover:bg-pos-soft")}
@@ -133,6 +134,7 @@ export function Sidebar() {
       <Link
         key={href}
         href={href}
+        prefetch
         title={label}
         aria-current={active ? "page" : undefined}
         className={cx(SIDE_ITEM, active ? "bg-pos-brand-soft font-bold text-pos-brand-ink" : "font-medium text-pos-slate hover:bg-pos-soft hover:text-pos-ink")}
@@ -149,7 +151,7 @@ export function Sidebar() {
   };
   return (
     <aside className="no-print fixed inset-y-0 left-0 z-40 hidden w-rail flex-col border-r border-pos-edge bg-pos-card md:flex lg:w-sidebar">
-      <Link href="/dashboard" aria-label="Ordina · ir a Inicio" className="flex h-topbar shrink-0 items-center justify-center rounded-xl lg:justify-start lg:px-6">
+      <Link href="/dashboard" prefetch aria-label="Ordina · ir a Inicio" className="flex h-topbar shrink-0 items-center justify-center rounded-xl lg:justify-start lg:px-6">
         <OrdinaLogo className="hidden h-10 w-auto lg:block" />
         <OrdinaMark className="h-10 w-10 lg:hidden" />
       </Link>

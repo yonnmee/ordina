@@ -2,7 +2,7 @@
 
 import { ArrowLeftRight, Ban, Check, Receipt, Wallet } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 import { PAYMENT_SOURCE_LABEL, type PaymentSource } from "@/lib/labels";
 import { centsToPlain, formatRD, getCurrencySymbol, parseRdToCents } from "@/lib/money";
@@ -13,13 +13,17 @@ import { CategoryDialog, useCategories } from "./categories";
 import { ScanButton, ScanWarnings, useScanEnabled } from "./document-scan";
 import { useShift } from "./shift-context";
 import { Alert, Badge, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, MoneyInput, QtyInput, Segmented, Select, useToast, VoidDialog, Amount, SearchInput } from "./ui";
+import { useApi } from "./use-api";
 
 type SourceFilter = "all" | PaymentSource;
+
+const NO_EXPENSES: Expense[] = [];
 
 export function GastosView() {
   const { shift, refresh: refreshShift } = useShift();
   const toast = useToast();
-  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const { data, reload: load } = useApi<{ expenses: Expense[] }>(shift && `/api/expenses?shift_id=${shift.id}`);
+  const expenses = data?.expenses ?? NO_EXPENSES;
   const [search, setSearch] = useState("");
   const [source, setSource] = useState<SourceFilter>("all");
   const [voiding, setVoiding] = useState<Expense | null>(null);
@@ -53,19 +57,6 @@ export function GastosView() {
     if (r.category_id && categories.some((c) => c.id === r.category_id)) setCategory(r.category_id);
     toast.show(r.total_cents !== null ? "Factura leída: revisa los datos y guarda" : "Factura leída: escribe el monto, no se leyó con claridad");
   }
-
-  const load = useCallback(async () => {
-    if (!shift) {
-      setExpenses([]);
-      return;
-    }
-    const d = await api<{ expenses: Expense[] }>(`/api/expenses?shift_id=${shift.id}`);
-    setExpenses(d.expenses);
-  }, [shift]);
-
-  useEffect(() => {
-    load().catch(() => {});
-  }, [load]);
 
   const active = expenses.filter((e) => e.status === "active");
   const sum = (list: Expense[]) => list.reduce((s, e) => s + e.amount_cents, 0);
@@ -104,7 +95,9 @@ export function GastosView() {
       setAmount("");
       setQty(1);
       setScanned(null);
-      await Promise.all([load(), refreshShift()]);
+      // El gasto ya quedó guardado: la lista y los totales se actualizan por detrás.
+      void load();
+      void refreshShift();
     } catch (err) {
       setError((err as Error).message);
     } finally {

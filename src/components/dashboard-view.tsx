@@ -2,9 +2,8 @@
 
 import { Banknote, ChartColumn, ChartPie, ChevronRight, CircleDollarSign, HandCoins, Landmark, Minus, Plus, ReceiptText, ShoppingBag, TrendingUp, Users, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { accruedDaily, accruedHourly, customerTotals, orderBalance, orderDate, PERIODS, periodRange, receivablesByMonth, trendPercent, withSalesCustomers } from "@/lib/business";
-import { api } from "@/lib/client";
 import { formatRD } from "@/lib/money";
 import { businessDateToday } from "@/lib/time";
 import type { Order, RangeReport, Sale } from "@/lib/types";
@@ -16,6 +15,7 @@ import { PeriodSelect, usePeriodReport, usePreviousTotals } from "./period-repor
 import { GettingStarted } from "./getting-started";
 import { useShift } from "./shift-context";
 import { Alert, Card, cx, IconTile, Kpi, PageAction, Segmented } from "./ui";
+import { useApi } from "./use-api";
 
 /** /api/orders devuelve los pedidos activos y los más recientes, hasta este número. */
 const ORDERS_LIMIT = 300;
@@ -50,13 +50,8 @@ function Nothing({ children }: { children: ReactNode }) {
 export function DashboardView() {
   const { period, setPeriod, report, loading, error } = usePeriodReport();
   const previous = usePreviousTotals(period);
-  const [orders, setOrders] = useState<Order[] | null>(null);
-  const [ordersError, setOrdersError] = useState<string | null>(null);
-  useEffect(() => {
-    api<{ orders: Order[] }>("/api/orders")
-      .then((d) => setOrders(d.orders))
-      .catch((e) => setOrdersError((e as Error).message));
-  }, []);
+  const { data: ordersData, error: ordersError } = useApi<{ orders: Order[] }>("/api/orders");
+  const orders = ordersData?.orders ?? null;
 
   const today = businessDateToday();
   const { from, to } = periodRange(period, today);
@@ -83,10 +78,10 @@ export function DashboardView() {
         <PeriodSelect value={period} onChange={setPeriod} />
       </PageAction>
       <div className="grid grid-cols-2 gap-3 sm:flex">
-        <Link href="/venta" className={cx(QUICK_ACTION, "bg-pos-ok-solid")}>
+        <Link href="/venta" prefetch className={cx(QUICK_ACTION, "bg-pos-ok-solid")}>
           <Plus aria-hidden className="h-5 w-5" strokeWidth={2.4} /> Venta
         </Link>
-        <Link href="/gastos" className={cx(QUICK_ACTION, "bg-pos-rose")}>
+        <Link href="/gastos" prefetch className={cx(QUICK_ACTION, "bg-pos-rose")}>
           <Minus aria-hidden className="h-5 w-5" strokeWidth={2.4} /> Gasto
         </Link>
       </div>
@@ -240,17 +235,8 @@ function ExpenseRing({ report }: { report: RangeReport }) {
 function AccountsPanel() {
   const { shift, totals, loading } = useShift();
   const { banks, error: banksError } = useBanks();
-  const [sales, setSales] = useState<Sale[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const shiftId = shift?.id;
-  useEffect(() => {
-    setSales(null);
-    setError(null);
-    if (!shiftId) return;
-    api<{ sales: Sale[] }>(`/api/sales?shift_id=${shiftId}`)
-      .then((d) => setSales(d.sales.filter((s) => s.status === "paid" && s.transfer_cents > 0)))
-      .catch((e) => setError((e as Error).message));
-  }, [shiftId]);
+  const { data, error } = useApi<{ sales: Sale[] }>(shift && `/api/sales?shift_id=${shift.id}`);
+  const sales = data?.sales.filter((s) => s.status === "paid" && s.transfer_cents > 0) ?? null;
 
   const received = (bank: string | null) => (sales ?? []).filter((s) => s.transfer_bank === bank).reduce((sum, s) => sum + s.transfer_cents, 0);
   const noBank = received(null);

@@ -1,34 +1,19 @@
 "use client";
 
 import { Pencil } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import type { BankAccount } from "@/lib/types";
 import { Alert, Badge, Button, Card, CardTitle, cx, Empty, Field, Input, Modal, Select, useToast } from "./ui";
+import { useApi } from "./use-api";
 
 const TYPE_LABEL: Record<string, string> = { ahorro: "Ahorro", corriente: "Corriente" };
 
+const NO_BANKS: BankAccount[] = [];
+
 export function useBanks() {
-  const [banks, setBanks] = useState<BankAccount[]>([]);
-  const [editable, setEditable] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const reload = useCallback(async () => {
-    try {
-      const d = await api<{ banks: BankAccount[]; editable: boolean }>("/api/banks");
-      setBanks(d.banks);
-      setEditable(d.editable);
-      setError(null);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-  useEffect(() => {
-    reload();
-  }, [reload]);
-  return { banks, editable, error, loading, reload };
+  const { data, error, loading, reload } = useApi<{ banks: BankAccount[]; editable: boolean }>("/api/banks");
+  return { banks: data?.banks ?? NO_BANKS, editable: data?.editable ?? true, error, loading, reload };
 }
 
 /** Una línea con los datos de la cuenta, para dictarla al cliente. */

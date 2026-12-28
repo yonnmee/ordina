@@ -1,32 +1,22 @@
 "use client";
 
 import { Pencil, Plus } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import type { Category, CategoryKind } from "@/lib/types";
 import { Alert, Badge, Button, Card, CardTitle, cx, Empty, Field, Input, Modal, useToast } from "./ui";
+import { useApi } from "./use-api";
 
 const KIND_TEXT: Record<CategoryKind, { title: string; usage: (n: number) => string }> = {
   product: { title: "Categorías de productos", usage: (n) => `${n} ${n === 1 ? "producto" : "productos"}` },
   expense: { title: "Categorías de gastos", usage: (n) => `${n} ${n === 1 ? "gasto" : "gastos"}` },
 };
 
+const NO_CATEGORIES: Category[] = [];
+
 export function useCategories(kind: CategoryKind, { onlyActive = false } = {}) {
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const reload = useCallback(async () => {
-    try {
-      const d = await api<{ categories: Category[] }>(`/api/categories/${kind}${onlyActive ? "?active=1" : ""}`);
-      setCategories(d.categories);
-      setError(null);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }, [kind, onlyActive]);
-  useEffect(() => {
-    reload();
-  }, [reload]);
-  return { categories, error, reload };
+  const { data, error, reload } = useApi<{ categories: Category[] }>(`/api/categories/${kind}${onlyActive ? "?active=1" : ""}`);
+  return { categories: data?.categories ?? NO_CATEGORIES, error, reload };
 }
 
 /** Crear o renombrar una categoría. */

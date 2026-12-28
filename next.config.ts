@@ -16,6 +16,9 @@ function lanHosts(): string[] {
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   allowedDevOrigins: lanHosts(),
+  // Las secciones del panel no llevan datos propios (los piden a /api al abrir), así que el navegador puede guardar
+  // la pantalla ya descargada y abrirla al toque durante una hora.
+  experimental: { staleTimes: { static: 3600 } },
   // CONFIGURACIÓN ahora se llama AJUSTES; los enlaces guardados siguen funcionando.
   async redirects() {
     return [

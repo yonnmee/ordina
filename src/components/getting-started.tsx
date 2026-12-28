@@ -2,28 +2,21 @@
 
 import { Check } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { api } from "@/lib/client";
 import type { CatalogItem, Shift } from "@/lib/types";
 import { useBusiness } from "./business-context";
 import { useShift } from "./shift-context";
 import { Card, CardTitle, cx, EmptyState, linkButtonClass } from "./ui";
+import { useApi } from "./use-api";
 
 /** Primeros pasos de un negocio nuevo, con estados vacíos accionables. No se muestra cuando ya está en marcha. */
 export function GettingStarted() {
   const { canManage } = useBusiness();
   const { shift, totals, loading: shiftLoading } = useShift();
-  const [products, setProducts] = useState<number | null>(null);
-  const [shiftsEver, setShiftsEver] = useState<number | null>(null);
-
-  useEffect(() => {
-    api<{ items: CatalogItem[] }>("/api/catalog?active=1")
-      .then((d) => setProducts(d.items.length))
-      .catch(() => setProducts(1));
-    api<{ shifts: Shift[] }>("/api/shifts")
-      .then((d) => setShiftsEver(d.shifts.length))
-      .catch(() => setShiftsEver(1));
-  }, [shift?.id]);
+  const catalog = useApi<{ items: CatalogItem[] }>("/api/catalog?active=1", { reloadKey: shift?.id });
+  const history = useApi<{ shifts: Shift[] }>("/api/shifts", { reloadKey: shift?.id });
+  // Si no se pudo leer, se supone que el negocio ya está en marcha.
+  const products = catalog.data ? catalog.data.items.length : catalog.error ? 1 : null;
+  const shiftsEver = history.data ? history.data.shifts.length : history.error ? 1 : null;
 
   if (products === null || shiftsEver === null || shiftLoading) return null;
   const hasShift = !!shift || shiftsEver > 0;

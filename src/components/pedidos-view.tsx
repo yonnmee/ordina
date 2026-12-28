@@ -2,7 +2,7 @@
 
 import { Check, Clock, HandCoins, Plus, RefreshCw, Truck } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNewParam } from "./new-menu";
 import { api } from "@/lib/client";
 import {
@@ -27,6 +27,7 @@ import { ColumnResizer, useColumnWidths, type ColumnDef } from "./column-resize"
 import { effectiveChoice, type IssuedReceipt, IssuedNotice, NO_RECEIPT, receiptBody, ReceiptPicker, receiptProblem, useSaleFiscal } from "./fiscal-sale";
 import { useShift } from "./shift-context";
 import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, Modal, MoneyInput, QtyInput, SearchInput, Segmented, Textarea, useToast, Amount } from "./ui";
+import { updateApi, useApi } from "./use-api";
 
 type StatusFilter = OrderState | "unpaid" | "all";
 /** WhatsApp ya no es un origen de pedidos; los que se guardaron así se conservan y salen en "Todos". */
@@ -153,13 +154,15 @@ function CellSelect<T extends string>({
 
 const STATE_TONE: Record<OrderState, "amber" | "green" | "rose"> = { pending: "amber", delivered: "green", cancelled: "rose" };
 
+const NO_ORDERS: Order[] = [];
+const NO_ITEMS: CatalogItem[] = [];
+
 export function PedidosView() {
   const { shift, refresh: refreshShift } = useShift();
   const toast = useToast();
   const columns = useColumnWidths("ordina.pedidos.columnas", COLUMNS);
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const { data, loading, error: loadError, reload: load } = useApi<{ orders: Order[] }>("/api/orders");
+  const orders = data?.orders ?? NO_ORDERS;
   const [status, setStatus] = useState<StatusFilter>("pending");
   const [channel, setChannel] = useState<ChannelFilter>("all");
   const [search, setSearch] = useState("");
@@ -172,22 +175,6 @@ export function PedidosView() {
   const [issued, setIssued] = useState<IssuedReceipt | null>(null);
   const [cancelling, setCancelling] = useState<Order | null>(null);
   const [detail, setDetail] = useState<Order | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      const d = await api<{ orders: Order[] }>("/api/orders");
-      setOrders(d.orders);
-      setLoadError(null);
-    } catch (e) {
-      setLoadError((e as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
 
   const byChannel = useMemo(() => orders.filter((o) => channel === "all" || o.channel === channel), [orders, channel]);
   const counts = useMemo(() => {
@@ -234,7 +221,7 @@ export function PedidosView() {
     setBusyId(order.id);
     setRowError(null);
     // Se ve el cambio al instante; si falla, la lista se vuelve a leer.
-    setOrders((list) => list.map((o) => (o.id === order.id ? { ...o, payment_method: method } : o)));
+    updateApi<{ orders: Order[] }>("/api/orders", (d) => ({ ...d, orders: d.orders.map((o) => (o.id === order.id ? { ...o, payment_method: method } : o)) }));
     try {
       await api(`/api/orders/${order.id}/method`, { body: { method } });
     } catch (e) {
@@ -668,9 +655,8 @@ function NewOrderDialog({
   onClose: () => void;
   onSaved: (name: string, total: number) => Promise<void>;
 }) {
-  const [catalog, setCatalog] = useState<CatalogItem[]>([]);
-  const [catalogError, setCatalogError] = useState<string | null>(null);
-  const [catalogLoading, setCatalogLoading] = useState(false);
+  const { data, error: catalogError, loading: catalogLoading } = useApi<{ items: CatalogItem[] }>(open ? "/api/catalog?active=1" : null);
+  const catalog = data?.items ?? NO_ITEMS;
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [when, setWhen] = useState("");
@@ -693,14 +679,6 @@ function NewOrderDialog({
     setSearch("");
     setQty({});
     setError(null);
-    setCatalogLoading(true);
-    api<{ items: CatalogItem[] }>("/api/catalog?active=1")
-      .then((d) => {
-        setCatalog(d.items);
-        setCatalogError(null);
-      })
-      .catch((e) => setCatalogError(e.message))
-      .finally(() => setCatalogLoading(false));
   }, [open]);
 
   const visible = useMemo(() => {

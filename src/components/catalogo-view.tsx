@@ -1,7 +1,7 @@
 "use client";
 
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { centsToPlain, formatRD, getCurrencySymbol, parseRdToCents } from "@/lib/money";
 import type { Indicator } from "@/lib/fiscal/tax";
@@ -14,18 +14,21 @@ import { useSaleFiscal } from "./fiscal-sale";
 import { ITBIS_LABEL, ItbisSelect } from "./impuestos/shared";
 import { CatalogScanReview } from "./scan-review";
 import { Alert, Badge, Button, Card, CardTitle, cx, EmptyState, Field, Input, Modal, MoneyInput, useToast } from "./ui";
+import { useApi } from "./use-api";
 
 type Draft = { id: string | null; name: string; category: string; sku: string; price: string; is_active: boolean; billing_indicator: Indicator };
 
 const EMPTY_DRAFT: Draft = { id: null, name: "", category: "", sku: "", price: "", is_active: true, billing_indicator: 1 };
+
+const NO_ITEMS: CatalogItem[] = [];
 
 /** CATÁLOGO: productos del negocio (crear, editar, activar/desactivar y borrar los que nunca se vendieron). */
 export function CatalogoView() {
   const { canManage } = useBusiness();
   const toast = useToast();
   const { info: fiscal } = useSaleFiscal();
-  const [items, setItems] = useState<CatalogItem[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data, error, reload: load } = useApi<{ items: CatalogItem[] }>("/api/catalog");
+  const items = data?.items ?? (error ? NO_ITEMS : null);
   const [showInactive, setShowInactive] = useState(true);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [version, setVersion] = useState(0);
@@ -34,20 +37,6 @@ export function CatalogoView() {
   const onScan = (r: ScanResult) => {
     if (r.target === "catalog") setScanned(r);
   };
-
-  const load = useCallback(async () => {
-    try {
-      const d = await api<{ items: CatalogItem[] }>("/api/catalog");
-      setItems(d.items);
-      setError(null);
-    } catch (e) {
-      setError((e as Error).message);
-      setItems((prev) => prev ?? []);
-    }
-  }, []);
-  useEffect(() => {
-    load();
-  }, [load]);
 
   const categories: string[] = Array.from(new Set<string>((items ?? []).map((i) => i.category_name))).sort((a, b) => a.localeCompare(b));
   const visible = (items ?? []).filter((i) => showInactive || i.is_active);
