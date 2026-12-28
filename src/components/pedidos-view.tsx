@@ -7,7 +7,6 @@ import { useNewParam } from "./new-menu";
 import { api } from "@/lib/client";
 import {
   appOrderReference,
-  CHANNEL_LABEL,
   formatOrderNumber,
   FULFILLMENT_LABEL,
   ORDER_STATE_LABEL,
@@ -15,7 +14,6 @@ import {
   orderState,
   PAYMENT_METHOD_LABEL,
   PAYMENT_METHODS,
-  type Channel,
   type OrderState,
   type PaymentMethod,
 } from "@/lib/labels";
@@ -30,10 +28,8 @@ import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, Modal, Mo
 import { updateApi, useApi } from "./use-api";
 
 type StatusFilter = OrderState | "unpaid" | "all";
-/** WhatsApp ya no es un origen de pedidos; los que se guardaron así se conservan y salen en "Todos". */
-type ChannelFilter = "all" | Exclude<Channel, "whatsapp">;
 
-type ColumnKey = "number" | "customer" | "created" | "delivery" | "qty" | "item" | "price" | "channel" | "total" | "payment" | "method" | "state";
+type ColumnKey = "number" | "customer" | "created" | "delivery" | "qty" | "item" | "price" | "taken_by" | "total" | "payment" | "method" | "state";
 const COLUMNS: readonly ColumnDef<ColumnKey>[] = [
   { key: "number", label: "No. Orden", width: 80, min: 60 },
   { key: "customer", label: "Cliente", width: 104, min: 70 },
@@ -42,7 +38,7 @@ const COLUMNS: readonly ColumnDef<ColumnKey>[] = [
   { key: "qty", label: "Cant.", width: 50, min: 50, align: "right" },
   { key: "item", label: "Descripción", width: 120, min: 80 },
   { key: "price", label: "Precio", width: 84, min: 70, align: "right" },
-  { key: "channel", label: "Origen", width: 90, min: 60 },
+  { key: "taken_by", label: "Tomado por", width: 90, min: 60 },
   { key: "total", label: "Total", width: 108, min: 80, align: "right" },
   { key: "payment", label: "Pago", width: 112, min: 80 },
   { key: "method", label: "Método de pago", width: 132, min: 90 },
@@ -164,7 +160,6 @@ export function PedidosView() {
   const { data, loading, error: loadError, reload: load } = useApi<{ orders: Order[] }>("/api/orders");
   const orders = data?.orders ?? NO_ORDERS;
   const [status, setStatus] = useState<StatusFilter>("pending");
-  const [channel, setChannel] = useState<ChannelFilter>("all");
   const [search, setSearch] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
@@ -176,15 +171,14 @@ export function PedidosView() {
   const [cancelling, setCancelling] = useState<Order | null>(null);
   const [detail, setDetail] = useState<Order | null>(null);
 
-  const byChannel = useMemo(() => orders.filter((o) => channel === "all" || o.channel === channel), [orders, channel]);
   const counts = useMemo(() => {
     const map = new Map<StatusFilter, number>();
-    for (const f of STATUS_FILTERS) map.set(f.value, byChannel.filter((o) => matchesStatus(o, f.value)).length);
+    for (const f of STATUS_FILTERS) map.set(f.value, orders.filter((o) => matchesStatus(o, f.value)).length);
     return map;
-  }, [byChannel]);
+  }, [orders]);
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return byChannel.filter(
+    return orders.filter(
       (o) =>
         matchesStatus(o, status) &&
         (!q ||
@@ -194,10 +188,10 @@ export function PedidosView() {
           (orderLabel(o) ?? "").toLowerCase().includes(q) ||
           o.items.some((i) => i.item_name.toLowerCase().includes(q))),
     );
-  }, [byChannel, status, search]);
+  }, [orders, status, search]);
 
-  const pending = byChannel.filter((o) => orderState(o.status) === "pending");
-  const unpaid = byChannel.filter((o) => o.status !== "cancelled" && !o.paid);
+  const pending = orders.filter((o) => orderState(o.status) === "pending");
+  const unpaid = orders.filter((o) => o.status !== "cancelled" && !o.paid);
   const deliveredUnpaid = unpaid.filter((o) => o.status === "delivered");
   const unpaidCents = unpaid.reduce((s, o) => s + o.total_cents - o.deposit_cents, 0);
 
@@ -310,25 +304,11 @@ export function PedidosView() {
       )}
       {issued && <IssuedNotice receipt={issued} />}
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <SearchInput label="Buscar pedidos" placeholder="Cliente, teléfono, No. Orden o producto" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="sm:w-72">
-            <Segmented<ChannelFilter>
-              label="Filtrar por origen"
-              value={channel}
-              onChange={setChannel}
-              options={[
-                { value: "all", label: "Todos" },
-                { value: "counter", label: CHANNEL_LABEL.counter },
-                { value: "app", label: CHANNEL_LABEL.app },
-              ]}
-            />
-          </div>
-          <Button variant="primary" onClick={() => setCreating(true)} className="whitespace-nowrap">
-            <Plus aria-hidden /> Nuevo pedido
-          </Button>
-        </div>
+        <Button variant="primary" onClick={() => setCreating(true)} className="whitespace-nowrap">
+          <Plus aria-hidden /> Nuevo pedido
+        </Button>
       </div>
 
       <div role="radiogroup" aria-label="Filtrar por estado" className="-mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
@@ -407,7 +387,7 @@ export function PedidosView() {
                       <button type="button" onClick={() => setDetail(o)} className="text-left text-base leading-snug font-semibold break-words text-pos-link underline-offset-2">
                         {o.customer_name}
                       </button>
-                      <p className="mt-0.5 text-[13px] text-pos-slate">{[label, CHANNEL_LABEL[o.channel], o.taken_by].filter(Boolean).join(" · ")}</p>
+                      <p className="mt-0.5 text-[13px] text-pos-slate">{[label, o.taken_by].filter(Boolean).join(" · ")}</p>
                     </div>
                     <div className="shrink-0 text-right">
                       <p className={cx("text-lg font-bold", cancelled ? "line-through" : "text-pos-ink")}>
@@ -516,8 +496,7 @@ export function PedidosView() {
                         {i === 0 && (
                           <>
                             <td rowSpan={span} className="px-2 py-3">
-                              <span className={cx("inline-block max-w-full truncate rounded-full px-2 py-0.5 align-top text-[11px] font-semibold", "bg-pos-brand-soft text-pos-brand-ink")}>{CHANNEL_LABEL[o.channel]}</span>
-                              {o.taken_by && <p className="text-xs break-words text-pos-slate">{o.taken_by}</p>}
+                              {o.taken_by ? <span className="break-words">{o.taken_by}</span> : <span className="text-pos-slate">—</span>}
                             </td>
                             <td rowSpan={span} className="px-2 py-3 text-right tabular-nums">
                               <p className={cx("truncate font-semibold text-pos-ink", state === "cancelled" && "text-pos-slate line-through")}>{formatRD(o.total_cents)}</p>
@@ -595,7 +574,7 @@ function DetailDialog({ order: o, onClose }: { order: Order | null; onClose: () 
   const rows: [string, string | null][] = [
     ["No. Orden", label],
     ["Teléfono", o.customer_phone],
-    ["Origen", CHANNEL_LABEL[o.channel] + (o.taken_by ? ` · ${o.taken_by}` : "")],
+    ["Tomado por", o.taken_by],
     [
       "Entrega",
       o.fulfillment
