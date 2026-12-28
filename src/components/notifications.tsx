@@ -3,12 +3,11 @@
 import { Bell } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
 import { isLow, isOverdue } from "@/lib/business";
-import { api } from "@/lib/client";
 import type { InventoryItem, Order } from "@/lib/types";
 import { Popover } from "./popover";
 import { useShift } from "./shift-context";
+import { useApi } from "./use-api";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -16,18 +15,11 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export function Notifications() {
   const { shift, loading, error } = useShift();
   const pathname = usePathname();
-  const [overdue, setOverdue] = useState(0);
-  const [low, setLow] = useState(0);
-
-  // Se actualiza al cambiar de sección. Si falla, se queda con lo último que se supo.
-  useEffect(() => {
-    api<{ orders: Order[] }>("/api/orders")
-      .then((d) => setOverdue(d.orders.filter((o) => isOverdue(o, Date.now())).length))
-      .catch(() => {});
-    api<{ items: InventoryItem[] }>("/api/inventory")
-      .then((d) => setLow(d.items.filter(isLow).length))
-      .catch(() => {});
-  }, [pathname]);
+  // Se actualiza al cambiar de sección, si lo que se sabe tiene más de medio minuto. Si falla, se queda con lo último.
+  const { data: orders } = useApi<{ orders: Order[] }>("/api/orders", { maxAge: 30_000, reloadKey: pathname });
+  const { data: inventory } = useApi<{ items: InventoryItem[] }>("/api/inventory", { maxAge: 30_000, reloadKey: pathname });
+  const overdue = orders?.orders.filter((o) => isOverdue(o, Date.now())).length ?? 0;
+  const low = inventory?.items.filter(isLow).length ?? 0;
 
   const items = [
     ...(!loading && !error && !shift ? [{ href: "/flujo-de-caja", title: "No hay turno abierto", detail: "Ábrelo para registrar ventas y gastos." }] : []),

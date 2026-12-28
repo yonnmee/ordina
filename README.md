@@ -33,6 +33,15 @@ src/
   app/api/...                      Rutas; el business_id sale SOLO de la cookie verificada
 ```
 
+## Velocidad del panel
+
+- `useApi(url)` (`src/components/use-api.ts`, sobre `src/lib/cache.ts`) muestra de una vez lo último que se supo de una ruta y la
+  vuelve a leer por detrás. Vive en la memoria de la pestaña: al recargar o cerrar sesión se borra y no queda nada en el equipo.
+- Después de guardar algo, llama `reload()` (no se une a una lectura anterior al cambio).
+- Las páginas de `(panel)` no deben traer datos del servidor: el menú las descarga completas por adelantado (`prefetch`) y se
+  reutilizan hasta una hora (`staleTimes` en `next.config.ts`). Los datos van siempre por `/api`.
+- En Reportes no se puede imprimir ni confirmar el cierre mientras las cifras se actualizan.
+
 ## Cómo funciona el multi-negocio
 
 - Tablas: `users`, `businesses`, `business_members` (roles `OWNER` / `ADMIN` / `CASHIER`), `business_settings`,

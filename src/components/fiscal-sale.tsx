@@ -1,7 +1,7 @@
 "use client";
 
 import { Printer } from "lucide-react";
-import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useState } from "react";
+import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 import { isLargeConsumerSale } from "@/lib/fiscal/rules";
 import { exemptUnitPrice, type Indicator } from "@/lib/fiscal/tax";
@@ -9,6 +9,7 @@ import { type FiscalMode, RECEIPT_KINDS, type SaleKind } from "@/lib/fiscal/type
 import { useBusiness } from "./business-context";
 import { type Party, PartyFields } from "./impuestos/shared";
 import { Alert, Field, Select } from "./ui";
+import { useApi } from "./use-api";
 
 /** Lo que VENTA y PEDIDOS necesitan saber de la facturación fiscal. */
 type SaleProfile = { fiscal_mode: FiscalMode; auto_issue: boolean; contingency_source: string | null };
@@ -22,19 +23,16 @@ export type SaleFiscal = {
 };
 
 export function useSaleFiscal(): SaleFiscal {
-  const [state, setState] = useState<SaleFiscal>({ available: false, info: null, ready: [] });
+  const { data, reload } = useApi<{ available: boolean; profile: SaleProfile | null; ready_kinds?: SaleKind[] }>("/api/fiscal/profile");
   useEffect(() => {
-    const load = () =>
-      api<{ available: boolean; profile: SaleProfile | null; ready_kinds?: SaleKind[] }>("/api/fiscal/profile")
-        .then((d) => setState({ available: d.available, info: d.profile, ready: d.ready_kinds ?? [] }))
-        .catch(() => {});
-    load();
     // Al volver de completar los datos en Impuestos (otra pestaña), la venta a medias sigue aquí.
-    const back = () => document.visibilityState === "visible" && load();
+    const back = () => {
+      if (document.visibilityState === "visible") reload();
+    };
     document.addEventListener("visibilitychange", back);
     return () => document.removeEventListener("visibilitychange", back);
-  }, []);
-  return state;
+  }, [reload]);
+  return useMemo(() => ({ available: data?.available ?? false, info: data?.profile ?? null, ready: data?.ready_kinds ?? [] }), [data]);
 }
 
 type Customer = { customer_type: string; itbis_exempt: boolean };

@@ -2,7 +2,7 @@
 
 import { ArrowLeftRight, Ban, Banknote, Check, Plus, Printer, Trash2, TrendingUp, X } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 import { CHANNEL_LABEL, type Channel } from "@/lib/labels";
 import { DISCOUNT_OPTIONS, discountCents, discountNeedsAuthorization, FREE_DISCOUNT_PERCENT } from "@/lib/discount";
@@ -38,6 +38,7 @@ import {
   Textarea,
   useToast,
   VoidDialog, Amount, SearchInput } from "./ui";
+import { useApi } from "./use-api";
 
 type Line = {
   key: string;
@@ -58,13 +59,30 @@ function paymentLabel(s: Pick<Sale, "cash_cents" | "transfer_cents" | "card_cent
   return s.transfer_cents > 0 ? `Transferencia${bank}` : "Efectivo";
 }
 
+const NO_ITEMS: CatalogItem[] = [];
+const NO_SALES: Sale[] = [];
+
+/** Pone en cada línea el nombre, el precio y el ITBIS vigentes del catálogo. Devuelve la misma lista si nada cambió. */
+function syncLines(lines: Line[], catalog: CatalogItem[]): Line[] {
+  let changed = false;
+  const next = lines.map((l) => {
+    const item = catalog.find((c) => c.id === l.catalog_item_id);
+    if (!item) return l;
+    const indicator = item.billing_indicator ?? 1;
+    if (item.name === l.name && item.price_cents === l.unit_price_cents && indicator === l.billing_indicator) return l;
+    changed = true;
+    return { ...l, name: item.name, unit_price_cents: item.price_cents, billing_indicator: indicator };
+  });
+  return changed ? next : lines;
+}
+
 export function VentaView() {
   const { shift, totals, refresh: refreshShift } = useShift();
   const { channels, canManage } = useBusiness();
   const toast = useToast();
 
-  const [catalog, setCatalog] = useState<CatalogItem[]>([]);
-  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const { data: catalogData, error: catalogError } = useApi<{ items: CatalogItem[] }>("/api/catalog?active=1");
+  const catalog = catalogData?.items ?? NO_ITEMS;
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
 
@@ -88,27 +106,15 @@ export function VentaView() {
   const [saleError, setSaleError] = useState<string | null>(null);
 
   const [freeOpen, setFreeOpen] = useState(false);
-  const [sales, setSales] = useState<Sale[]>([]);
+  const { data: salesData, reload: loadSales } = useApi<{ sales: Sale[] }>(shift && `/api/sales?shift_id=${shift.id}`);
+  const sales = salesData?.sales ?? NO_SALES;
   const [voiding, setVoiding] = useState<Sale | null>(null);
 
+  // El catálogo se muestra de memoria y se actualiza por detrás: si cambió un precio, la venta a medias también cambia,
+  // para cobrar lo mismo que registra el servidor.
   useEffect(() => {
-    api<{ items: CatalogItem[] }>("/api/catalog?active=1")
-      .then((d) => setCatalog(d.items))
-      .catch((e) => setCatalogError(e.message));
-  }, []);
-
-  const loadSales = useCallback(async () => {
-    if (!shift) {
-      setSales([]);
-      return;
-    }
-    const d = await api<{ sales: Sale[] }>(`/api/sales?shift_id=${shift.id}`);
-    setSales(d.sales);
-  }, [shift]);
-
-  useEffect(() => {
-    loadSales().catch(() => {});
-  }, [loadSales]);
+    setLines((prev) => syncLines(prev, catalog));
+  }, [catalog]);
 
   const categories = useMemo(() => {
     const map = new Map<string, string>();
@@ -212,7 +218,9 @@ export function VentaView() {
       toast.show(`Venta registrada · ${formatRD(total)}`);
       setIssued(sale.receipt);
       resetCart();
-      await Promise.all([loadSales(), refreshShift()]);
+      // La venta ya quedó guardada: la lista y los totales se actualizan por detrás.
+      void loadSales();
+      void refreshShift();
     } catch (e) {
       setSaleError((e as Error).message);
       setAdminPassword("");

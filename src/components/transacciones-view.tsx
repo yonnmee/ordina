@@ -69,18 +69,21 @@ function dayLabel(date: string): string {
   return formatShortDate(date).replace(/\./g, "").toUpperCase();
 }
 
+/** Lo último que se mostró, para abrir la sección al instante mientras se vuelve a leer. Se borra al recargar la página. */
+let last: { transactions: Transaction[]; pending: Shift[]; loaded: number } | null = null;
+
 export function TransaccionesView() {
   const query = useSearchParams().get("q") ?? "";
   const [search, setSearch] = useState(query);
   useEffect(() => setSearch(query), [query]);
   const [filter, setFilter] = useState<Filter>("all");
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [pending, setPending] = useState<Shift[]>([]); // turnos que faltan por leer
-  const [loaded, setLoaded] = useState(0);
+  const [transactions, setTransactions] = useState<Transaction[]>(() => last?.transactions ?? []);
+  const [pending, setPending] = useState<Shift[]>(() => last?.pending ?? []); // turnos que faltan por leer
+  const [loaded, setLoaded] = useState(() => last?.loaded ?? 0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadMore = useCallback(async (shifts: Shift[]) => {
+  const loadMore = useCallback(async (shifts: Shift[], { restart = false } = {}) => {
     setLoading(true);
     try {
       const page = shifts.slice(0, PAGE);
@@ -93,12 +96,14 @@ export function TransaccionesView() {
           return [...a.sales.map(fromSale), ...b.expenses.map(fromExpense)];
         }),
       );
-      setTransactions((prev) => [...prev, ...lists.flat()].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)));
+      const sorted = (list: Transaction[]) => list.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+      if (restart) last = { transactions: sorted(lists.flat()), pending: shifts.slice(PAGE), loaded: page.length };
+      setTransactions((prev) => sorted([...(restart ? [] : prev), ...lists.flat()]));
       setPending(shifts.slice(PAGE));
-      setLoaded((n) => n + page.length);
+      setLoaded((n) => (restart ? 0 : n) + page.length);
       setError(null);
     } catch (e) {
-      setPending(shifts);
+      if (!restart) setPending(shifts);
       setError((e as Error).message);
     } finally {
       setLoading(false);
@@ -108,7 +113,7 @@ export function TransaccionesView() {
   const start = useCallback(async () => {
     setLoading(true);
     try {
-      await loadMore((await api<{ shifts: Shift[] }>("/api/shifts")).shifts);
+      await loadMore((await api<{ shifts: Shift[] }>("/api/shifts")).shifts, { restart: true });
     } catch (e) {
       setError((e as Error).message);
       setLoading(false);

@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, ClipboardCheck, Package, PackageX, Plus, RefreshCw, TriangleAlert } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNewParam } from "./new-menu";
 import { isLow } from "@/lib/business";
 import { api } from "@/lib/client";
@@ -14,6 +14,7 @@ import type { InventoryItem, InventoryMovement } from "@/lib/types";
 import { ScanButton, useScanEnabled } from "./document-scan";
 import { InventoryScanReview } from "./scan-review";
 import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, Modal, MoneyInput, Segmented, Select, useToast, SearchInput } from "./ui";
+import { useApi } from "./use-api";
 
 type Filter = "all" | "low";
 type Kind = "purchase" | "waste" | "adjustment";
@@ -48,12 +49,14 @@ function StockBar({ item }: { item: InventoryItem }) {
   );
 }
 
+const NO_ITEMS: InventoryItem[] = [];
+const NO_MOVEMENTS: InventoryMovement[] = [];
+
 export function InventarioView() {
   const toast = useToast();
-  const [items, setItems] = useState<InventoryItem[]>([]);
-  const [movements, setMovements] = useState<InventoryMovement[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const { data, loading, error: loadError, reload: load } = useApi<{ items: InventoryItem[]; movements: InventoryMovement[] }>("/api/inventory");
+  const items = data?.items ?? NO_ITEMS;
+  const movements = data?.movements ?? NO_MOVEMENTS;
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [moving, setMoving] = useState<{ item: InventoryItem; kind: Kind } | null>(null);
@@ -61,23 +64,6 @@ export function InventarioView() {
   const [scanned, setScanned] = useState<Extract<ScanResult, { target: "inventory" }> | null>(null);
   const scanEnabled = useScanEnabled();
   useNewParam(() => setCreating(true));
-
-  const load = useCallback(async () => {
-    try {
-      const d = await api<{ items: InventoryItem[]; movements: InventoryMovement[] }>("/api/inventory");
-      setItems(d.items);
-      setMovements(d.movements);
-      setLoadError(null);
-    } catch (e) {
-      setLoadError((e as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
 
   const activeItems = items.filter((i) => i.status === "active");
   const low = activeItems.filter(isLow);
