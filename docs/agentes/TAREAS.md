@@ -62,6 +62,11 @@ en su informe; no lo arregla por su cuenta.
 - [ ] **F4. Gasto en 3 toques:** categorías frecuentes primero, origen por defecto, foco en el monto.
 - [ ] **F5. Atajos de escritorio** (`/` buscar, `N` nuevo, `Esc` cerrar) y una ayuda que los muestre.
 
+- [x] **F6. Abrir o cerrar turno desde la barra.** La píldora del turno despliega «Abrir turno» o «Cerrar turno» (y
+  «Ver flujo de caja») y deja el formulario a la vista con el foco puesto. Clics hasta poder escribir, antes → después:
+  abrir, 2 (píldora y campo «Abre») → 2 (píldora y «Abrir turno»); cerrar, 3 (píldora, «Ir a Reportes» y campo
+  «Cierra», más desplazar) → 2, sin desplazar.
+
 ## Servi — servidor, datos y costos en Azure
 
 - [ ] **S1. Mapa de costos mensual.** Tabla por servicio: VM de Azure, disco, MySQL (cómputo, almacenamiento, backups,
