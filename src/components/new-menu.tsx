@@ -2,9 +2,8 @@
 
 import { ClipboardList, Package, Plus, Receipt, ShoppingBag } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef } from "react";
 import { Popover } from "./popover";
+import { useParamRequest } from "./url-request";
 
 const OPTIONS = [
   { href: "/venta", label: "Venta", icon: ShoppingBag },
@@ -38,14 +37,5 @@ export function NewMenu() {
 
 /** Abre el formulario de crear cuando se llega con ?nuevo=1 (desde "+ Nuevo") y limpia la dirección. */
 export function useNewParam(open: () => void) {
-  const requested = useSearchParams().get("nuevo") === "1";
-  const pathname = usePathname();
-  const router = useRouter();
-  const callback = useRef(open);
-  callback.current = open;
-  useEffect(() => {
-    if (!requested) return;
-    callback.current();
-    router.replace(pathname);
-  }, [requested, pathname, router]);
+  useParamRequest("nuevo", "1", open);
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeftRight, Banknote, Download, Lock, Printer, Scale, TrendingDown, TrendingUp, Wallet } from "lucide-react";
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import { api } from "@/lib/client";
 import { CHANNEL_LABEL, PAYMENT_SOURCE_LABEL, type Channel } from "@/lib/labels";
 import { describeDifference, formatRD, parseRdToCents } from "@/lib/money";
@@ -11,6 +11,7 @@ import type { RangeReport, Report, Shift, ShiftReport } from "@/lib/types";
 import { useBusiness } from "./business-context";
 import { ChannelBars, IncomeExpenseChart, TopProductsDonut } from "./charts";
 import { useShift } from "./shift-context";
+import { useTurnoRequest } from "./url-request";
 import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, inputClass, Kpi, MoneyInput, Segmented, Textarea, useToast } from "./ui";
 import { useApi } from "./use-api";
 
@@ -20,7 +21,7 @@ type Mode = "shift" | "range";
 const NO_SHIFTS: Shift[] = [];
 
 export function ReporteView() {
-  const { refresh: refreshShift, shift: openShift } = useShift();
+  const { refresh: refreshShift, shift: openShift, loading: shiftLoading } = useShift();
   const { business, receiptFooter } = useBusiness();
   const toast = useToast();
   const { data: shiftsData, reload: loadShifts } = useApi<{ shifts: Shift[] }>("/api/shifts", { reloadKey: openShift?.id });
@@ -52,6 +53,12 @@ export function ReporteView() {
 
   const t = report?.totals;
   const f = report?.filtered_sales;
+
+  // "Cerrar turno" desde la barra: se muestra el turno abierto y solo se enfoca su formulario, no el de otro reporte.
+  const closeForm = useTurnoRequest("cerrar", !shiftLoading && !loading, () => {
+    setMode("shift");
+    setShiftId("");
+  });
 
   return (
     <div className="flex flex-col gap-4">
@@ -258,6 +265,7 @@ export function ReporteView() {
             ) : report.shift.status === "open" ? (
               <CloseShiftForm
                 key={report.shift.id}
+                formRef={report.shift.id === openShift?.id ? closeForm : undefined}
                 report={report}
                 updating={loading}
                 onClosed={async () => {
@@ -304,7 +312,17 @@ function RangeShifts({ report }: { report: RangeReport }) {
 
 const LETTERS_ONLY = "En “Cierra” escribe un nombre: solo letras, sin números.";
 
-function CloseShiftForm({ report, updating, onClosed }: { report: ShiftReport; updating: boolean; onClosed: () => Promise<void> }) {
+function CloseShiftForm({
+  report,
+  updating,
+  onClosed,
+  formRef,
+}: {
+  report: ShiftReport;
+  updating: boolean;
+  onClosed: () => Promise<void>;
+  formRef?: Ref<HTMLFormElement>;
+}) {
   const [closedBy, setClosedBy] = useState("");
   const [counted, setCounted] = useState("");
   const [note, setNote] = useState("");
@@ -317,7 +335,8 @@ function CloseShiftForm({ report, updating, onClosed }: { report: ShiftReport; u
     <Card className="no-print">
       <CardTitle>Confirmar cierre del día</CardTitle>
       <form
-        className="flex flex-col gap-4 p-5"
+        ref={formRef}
+        className="flex scroll-mt-44 flex-col gap-4 p-5"
         onSubmit={async (e) => {
           e.preventDefault();
           setError(null);

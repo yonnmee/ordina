@@ -7,6 +7,7 @@ import { api } from "@/lib/client";
 import { formatRD, parseRdToCents } from "@/lib/money";
 import { formatBusinessDate, formatDateTime } from "@/lib/time";
 import { useShift } from "./shift-context";
+import { useTurnoRequest } from "./url-request";
 import { Alert, Button, Card, CardTitle, Empty, Field, Input, MoneyInput } from "./ui";
 
 /** Apertura y estado del turno actual, con cuadre en vivo. */
@@ -16,6 +17,7 @@ export function ShiftPanel() {
   const [cash, setCash] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const openForm = useTurnoRequest("abrir", !loading);
 
   if (loading) {
     return (
@@ -31,7 +33,8 @@ export function ShiftPanel() {
       <Card>
         <CardTitle>Abrir turno</CardTitle>
         <form
-          className="flex flex-col gap-4 p-5"
+          ref={openForm}
+          className="flex scroll-mt-44 flex-col gap-4 p-5"
           onSubmit={async (e) => {
             e.preventDefault();
             setError(null);
