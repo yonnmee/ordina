@@ -8,6 +8,7 @@ import { formatRD } from "@/lib/money";
 import { businessDateToday } from "@/lib/time";
 import type { DepositMovement, Order, RangeReport, Sale } from "@/lib/types";
 import { useBanks } from "./banks";
+import { useBusiness } from "./business-context";
 import { BusinessTabs } from "./business-tabs";
 import { AreaChart, dailyPoints, hourlyPoints, Legend, Ring, TopProductsDonut } from "./charts";
 import { AGES, ReceivablesChart } from "./dashboard-charts";
@@ -62,7 +63,8 @@ export function DashboardView() {
   const known = !!report || (!loading && !error);
   const money = (cents: number | undefined) => (known ? formatRD(cents ?? 0) : "—");
 
-  // Utilidades solo cuando se sabe lo que costó todo lo vendido; mientras tanto es el balance (ventas menos gastos).
+  const { productCosts } = useBusiness();
+  // Sin costo por producto (AJUSTES), las utilidades son ventas menos gastos. Con él, utilidades solo cuando se sabe lo que costó todo lo vendido; mientras tanto es el balance (ventas menos gastos).
   const profit = report?.profit?.complete ? report.profit : null;
   const uncosted = report?.profit?.missing_products.length ?? 0;
   const previousProfit = previousReport?.profit?.complete ? previousReport.profit : null;
@@ -116,9 +118,9 @@ export function DashboardView() {
             <Kpi
               href={uncosted > 0 ? "/catalogo" : "/reporte"}
               icon={CircleDollarSign}
-              label="Balance"
+              label={productCosts ? "Balance" : "Utilidades"}
               value={money(t?.net_balance_cents)}
-              sub={uncosted > 0 ? `Falta el costo de ${uncosted} ${uncosted === 1 ? "producto" : "productos"}` : sub}
+              sub={uncosted > 0 ? `Falta el costo de ${uncosted} ${uncosted === 1 ? "producto" : "productos"}` : productCosts ? sub : `Ventas menos gastos · ${sub}`}
               trend={t && trendPercent(t.net_balance_cents, previous?.net_balance_cents)}
             />
           )}

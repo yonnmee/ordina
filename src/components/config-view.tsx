@@ -7,6 +7,7 @@ import { useBusiness } from "./business-context";
 import { BusinessSettings } from "./business-settings";
 import { CategoryManager } from "./categories";
 import { IntegrationSettings } from "./integration-settings";
+import { ProfitSettings } from "./profit-settings";
 import { MobileHelp } from "./support";
 import { Alert, cx } from "./ui";
 
@@ -26,6 +27,7 @@ export function ConfigView() {
         <AppearanceSettings />
         {canManage ? (
           <>
+            <ProfitSettings />
             <BusinessSettings />
             <IntegrationSettings />
           </>

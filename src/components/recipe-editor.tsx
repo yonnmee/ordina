@@ -7,7 +7,7 @@ import { unitLabel } from "@/lib/labels";
 import { centsToPlain, formatRD, parseRdToCents } from "@/lib/money";
 import { formatQty, parseQty } from "@/lib/quantity";
 import type { InventoryItem, ProductCosts } from "@/lib/types";
-import { Alert, Button, Field, Input, MoneyInput, Select } from "./ui";
+import { Alert, Button, cx, Field, Input, MoneyInput, Select } from "./ui";
 import { useApi } from "./use-api";
 
 type Line = { key: string; itemId: string; qty: string; cost: string };
@@ -30,26 +30,26 @@ export function toCostDraft(costs?: ProductCosts): CostDraft {
 
 const parseYield = (text: string) => (/^[1-9]\d{0,3}$/.test(text.trim()) ? Number(text) : null);
 
-/** Lo que se manda al servidor, o el primer error para mostrar. Las líneas que quedaron vacías se ignoran. */
-export function costBody(draft: CostDraft): { error: string } | { body: Record<string, unknown> } {
-  const cost = draft.cost.trim() ? parseRdToCents(draft.cost) : null;
-  if (draft.cost.trim() && cost === null) return { error: "El costo por unidad no es un monto válido." };
+/** Lo que se manda al servidor, o el primer error para mostrar. Las líneas que quedaron vacías se ignoran. Sin costos solo va la receta y los que hubiera no cambian. */
+export function costBody(draft: CostDraft, withCosts: boolean): { error: string } | { body: Record<string, unknown> } {
+  const cost = withCosts && draft.cost.trim() ? parseRdToCents(draft.cost) : null;
+  if (withCosts && draft.cost.trim() && cost === null) return { error: "El costo por unidad no es un monto válido." };
   const lines = [];
   for (const l of draft.lines) {
     if (!l.itemId && !l.qty.trim()) continue;
     if (!l.itemId) return { error: "Elige el insumo en cada línea de la receta." };
     if (!parseQty(l.qty)) return { error: "Escribe la cantidad de cada insumo (mayor que cero, máximo 2 decimales)." };
-    const unitCost = l.cost.trim() ? parseRdToCents(l.cost) : null;
-    if (l.cost.trim() && !unitCost) return { error: "El costo de cada insumo debe ser un monto mayor que cero." };
+    const unitCost = withCosts && l.cost.trim() ? parseRdToCents(l.cost) : null;
+    if (withCosts && l.cost.trim() && !unitCost) return { error: "El costo de cada insumo debe ser un monto mayor que cero." };
     lines.push({ inventory_item_id: l.itemId, qty: l.qty.trim().replace(",", "."), unit_cost_cents: unitCost });
   }
   const recipeYield = parseYield(draft.yield);
   if (lines.length > 0 && recipeYield === null) return { error: "Escribe para cuántas unidades alcanza la receta (un número entero, desde 1)." };
-  return { body: { cost_cents: cost, recipe: { yield: recipeYield ?? 1, lines } } };
+  return { body: { ...(withCosts ? { cost_cents: cost } : {}), recipe: { yield: recipeYield ?? 1, lines } } };
 }
 
-/** Costo por unidad y receta de un producto. */
-export function RecipeEditor({ value, priceCents, onChange }: { value: CostDraft; priceCents: number | null; onChange: (v: CostDraft) => void }) {
+/** Receta de un producto y, si el negocio lo lleva, su costo por unidad. */
+export function RecipeEditor({ value, withCosts, priceCents, onChange }: { value: CostDraft; withCosts: boolean; priceCents: number | null; onChange: (v: CostDraft) => void }) {
   const { data, error } = useApi<{ items: InventoryItem[] }>("/api/inventory");
   const items = data?.items ?? [];
   const used = new Set(value.lines.map((l) => l.itemId));
@@ -65,7 +65,7 @@ export function RecipeEditor({ value, priceCents, onChange }: { value: CostDraft
 
   return (
     <>
-      <Field
+      {withCosts && <Field
         label="Costo por unidad (opcional)"
         hint={
           recipeCost !== null
@@ -76,7 +76,7 @@ export function RecipeEditor({ value, priceCents, onChange }: { value: CostDraft
         }
       >
         {(id) => <MoneyInput id={id} value={value.cost} placeholder={recipeCost !== null ? centsToPlain(recipeCost) : "0.00"} onChange={(e) => onChange({ ...value, cost: e.target.value })} />}
-      </Field>
+      </Field>}
       <fieldset className="flex min-w-0 flex-col gap-3 rounded-2xl border border-pos-edge p-4">
         <legend className="px-1 text-sm font-semibold">Receta (opcional)</legend>
         <p className="text-xs text-pos-slate">Los insumos que lleva este producto. Al venderlo se descuentan solos del inventario.</p>
@@ -95,8 +95,11 @@ export function RecipeEditor({ value, priceCents, onChange }: { value: CostDraft
               const item = items.find((i) => i.id === l.itemId);
               const unit = item ? unitLabel(item.unit) : "unidad";
               return (
-                <div key={l.key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)_2.25rem] items-end gap-2 border-b border-pos-line pb-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.3fr)_2.5rem] sm:border-0 sm:pb-0">
-                  <div className="col-span-3 sm:col-span-1">
+                <div key={l.key} className={cx(
+                    "grid items-end gap-2 border-b border-pos-line pb-3 sm:border-0 sm:pb-0",
+                    withCosts ? "grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)_2.25rem] sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.3fr)_2.5rem]" : "grid-cols-[minmax(0,1fr)_2.25rem] sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_2.5rem]",
+                  )}>
+                  <div className={cx(withCosts ? "col-span-3" : "col-span-2", "sm:col-span-1")}>
                     <Field label={`Insumo ${n + 1}`}>
                       {(id) => (
                         <Select
@@ -122,7 +125,7 @@ export function RecipeEditor({ value, priceCents, onChange }: { value: CostDraft
                   <Field label={item ? `Cantidad (${unit})` : "Cantidad"}>
                     {(id) => <Input id={id} inputMode="decimal" autoComplete="off" placeholder="0" value={l.qty} onChange={(e) => setLine(l.key, { qty: e.target.value })} className="tabular-nums" />}
                   </Field>
-                  <Field label={`Costo por ${unit}`}>{(id) => <MoneyInput id={id} value={l.cost} onChange={(e) => setLine(l.key, { cost: e.target.value })} />}</Field>
+                  {withCosts && <Field label={`Costo por ${unit}`}>{(id) => <MoneyInput id={id} value={l.cost} onChange={(e) => setLine(l.key, { cost: e.target.value })} />}</Field>}
                   <Button type="button" variant="ghost" className="px-0" aria-label={`Quitar ${item?.name ?? `insumo ${n + 1}`}`} onClick={() => onChange({ ...value, lines: value.lines.filter((x) => x.key !== l.key) })}>
                     <Trash2 aria-hidden />
                   </Button>
@@ -140,7 +143,7 @@ export function RecipeEditor({ value, priceCents, onChange }: { value: CostDraft
           </Field>
         )}
       </fieldset>
-      {margin !== null && (
+      {withCosts && margin !== null && (
         <p className="flex items-center justify-between gap-3 rounded-2xl bg-pos-soft px-4 py-3 text-sm">
           <span className="text-pos-slate">{margin < 0 ? "Pierdes por unidad" : "Ganas por unidad"}</span>
           <span className="font-semibold whitespace-nowrap tabular-nums">

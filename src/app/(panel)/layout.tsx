@@ -34,7 +34,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   if (!ctx) redirect("/api/auth/logout");
   const { session, business, settings } = ctx;
   return (
-    <BusinessProvider business={business} role={session.role} channels={settings.active_channels} receiptFooter={settings.receipt_footer}>
+    <BusinessProvider business={business} role={session.role} channels={settings.active_channels} receiptFooter={settings.receipt_footer} productCosts={settings.product_costs}>
     <ShiftProvider>
       {/* En móvil toda sección mide más que la pantalla. Si una casi cabe justa (Catálogo con pocos productos), el iPhone
           esconde la barra del navegador al abrirla y a veces deja la página corrida: los toques caen en otro botón. */}

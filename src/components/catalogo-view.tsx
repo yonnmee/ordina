@@ -25,7 +25,7 @@ const NO_ITEMS: CatalogItem[] = [];
 
 /** CATÁLOGO: productos del negocio (crear, editar, activar/desactivar y borrar los que nunca se vendieron). */
 export function CatalogoView() {
-  const { canManage } = useBusiness();
+  const { canManage, productCosts } = useBusiness();
   const toast = useToast();
   const { info: fiscal } = useSaleFiscal();
   const { data, error, reload: load } = useApi<{ items: CatalogItem[]; recipes?: boolean }>("/api/catalog");
@@ -40,7 +40,8 @@ export function CatalogoView() {
   };
 
   const categories: string[] = Array.from(new Set<string>((items ?? []).map((i) => i.category_name))).sort((a, b) => a.localeCompare(b));
-  const withCosts = !!data?.recipes;
+  const withRecipes = !!data?.recipes;
+  const withCosts = withRecipes && productCosts;
   const uncosted = withCosts ? (items ?? []).filter((i) => i.is_active && i.costs?.cost_cents == null).length : 0;
   const visible = (items ?? []).filter((i) => showInactive || i.is_active);
 
@@ -197,6 +198,7 @@ export function CatalogoView() {
         <ProductDialog
           draft={draft}
           withItbis={!!fiscal}
+          withRecipes={withRecipes}
           withCosts={withCosts}
           categories={categories}
           onClose={() => setDraft(null)}
@@ -229,6 +231,7 @@ function ProductDialog({
   draft,
   categories,
   withItbis,
+  withRecipes,
   withCosts,
   onClose,
   onSaved,
@@ -236,6 +239,7 @@ function ProductDialog({
   draft: Draft | null;
   categories: string[];
   withItbis: boolean;
+  withRecipes: boolean;
   withCosts: boolean;
   onClose: () => void;
   onSaved: (message: string) => Promise<void>;
@@ -249,7 +253,7 @@ function ProductDialog({
   }, [draft]);
 
   return (
-    <Modal open={!!draft} title={draft?.id ? "Editar producto" : "Nuevo producto"} onClose={onClose} size={withCosts ? "lg" : "md"}>
+    <Modal open={!!draft} title={draft?.id ? "Editar producto" : "Nuevo producto"} onClose={onClose} size={withRecipes ? "lg" : "md"}>
       {form && (
         <form
           className="flex flex-col gap-4"
@@ -260,7 +264,7 @@ function ProductDialog({
             if (!form.name.trim()) return setError("Escribe el nombre.");
             if (!form.category.trim()) return setError("Escribe una categoría (por ejemplo, Bebidas).");
             if (cents === null) return setError("Escribe un precio válido (máximo 2 decimales).");
-            const costs = withCosts ? costBody(form.costs) : { body: {} };
+            const costs = withRecipes ? costBody(form.costs, withCosts) : { body: {} };
             if ("error" in costs) return setError(costs.error);
             setBusy(true);
             try {
@@ -298,7 +302,7 @@ function ProductDialog({
           </Field>
           <Field label="Precio">{(id) => <MoneyInput id={id} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />}</Field>
           {withItbis && <Field label="ITBIS incluido en el precio">{(id) => <ItbisSelect id={id} value={form.billing_indicator} onChange={(billing_indicator) => setForm({ ...form, billing_indicator })} />}</Field>}
-          {withCosts && <RecipeEditor value={form.costs} priceCents={parseRdToCents(form.price)} onChange={(costs) => setForm({ ...form, costs })} />}
+          {withRecipes && <RecipeEditor withCosts={withCosts} value={form.costs} priceCents={parseRdToCents(form.price)} onChange={(costs) => setForm({ ...form, costs })} />}
           <Field label="SKU (opcional)">{(id) => <Input id={id} value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} maxLength={60} />}</Field>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} className="accent-pos-brand" />

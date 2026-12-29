@@ -285,6 +285,9 @@ Letra Segoe UI y, donde no exista, la del sistema; los montos llevan la clase `t
 - Al registrar una venta (VENTA o cobro de un pedido), `applySaleCosts` guarda en `sale_items.unit_cost_cents` lo que costaba el
   producto y descuenta los insumos en la misma transacción. **Nunca frena la venta**: si no alcanza, la existencia queda en negativo
   y INVENTARIO lo avisa. Sin receta no se descuenta nada. Las fracciones menores de 0.01 se acumulan en `inventory_items.pending_usage`.
+- **Cada negocio elige en AJUSTES → "Cómo calcular tus utilidades"** (`business_settings.product_costs`): **ventas menos gastos**, como
+  empieza todo negocio, o **con el costo de cada producto**. Con la primera no se piden ni se muestran costos, y las compras de insumos
+  se restan como cualquier gasto; las recetas siguen descontando inventario. Cambiar de opción no borra los costos. Lo que sigue es para la segunda.
 - Utilidades = ventas − costo de lo vendido − gastos, sin las categorías marcadas **Compra de insumos** (AJUSTES), que ya van en el
   costo. Si a algún producto vendido le falta el costo, INICIO muestra **Balance** (ventas − gastos) y dice cuántos faltan.
 - Las ventas sin costo guardado (de antes) usan el costo actual del producto. Los productos libres no llevan costo: se avisa cuánto suman.

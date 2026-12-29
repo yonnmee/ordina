@@ -20,6 +20,8 @@ export type BusinessState = {
   /** Canales de venta activos del negocio (siempre incluye "counter"). */
   channels: Channel[];
   receiptFooter: string | null;
+  /** Utilidades con el costo de cada producto (AJUSTES); si no, ventas menos gastos. */
+  productCosts: boolean;
   /** Puede cambiar catálogo, ajustes e integraciones. */
   canManage: boolean;
 };
@@ -31,18 +33,20 @@ export function BusinessProvider({
   role,
   channels,
   receiptFooter,
+  productCosts,
   children,
 }: {
   business: BusinessInfo;
   role: BusinessState["role"];
   channels: Channel[];
   receiptFooter: string | null;
+  productCosts: boolean;
   children: ReactNode;
 }) {
   // Antes de pintar a los hijos: formatRD() usa la moneda de este negocio.
   setCurrencySymbol(business.currency_symbol);
   return (
-    <BusinessContext.Provider value={{ business, role, channels, receiptFooter, canManage: role !== "CASHIER" }}>
+    <BusinessContext.Provider value={{ business, role, channels, receiptFooter, productCosts, canManage: role !== "CASHIER" }}>
       {children}
     </BusinessContext.Provider>
   );
