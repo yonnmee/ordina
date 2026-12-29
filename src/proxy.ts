@@ -38,6 +38,8 @@ export async function proxy(request: NextRequest) {
   }
   if (session) return NextResponse.next();
   const login = new URL("/login", request.url);
+  // La dirección principal muestra la página de entrada sin cambiar de dirección: es la que sale en Google.
+  if (pathname === "/") return NextResponse.rewrite(login);
   return NextResponse.redirect(login);
 }
 

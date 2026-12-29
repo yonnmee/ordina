@@ -5,6 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Ordina",
   description: "Ventas, gastos, turnos y cierre diario para tu negocio.",
+  // Nada sale en Google salvo la página que lo permita: hoy, solo la de entrada (login/page.tsx).
   robots: { index: false, follow: false },
 };
 
