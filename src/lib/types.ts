@@ -1,5 +1,5 @@
 import type { DgiiStatus } from "./fiscal/types";
-import type { Channel, MovementType, OrderStatus, PaymentSource } from "./labels";
+import type { Channel, MovementType, OrderStatus, PaymentMethod, PaymentSource } from "./labels";
 
 export type CategoryKind = "product" | "expense";
 
@@ -16,10 +16,16 @@ export type Shift = {
 
 export type ShiftTotals = {
   opening_cash_cents: number;
+  /** Efectivo que entró en el turno por ventas, sin lo que ya se había recibido como abono. */
   sales_cash_cents: number;
   sales_transfer_cents: number;
+  /** Parte de las ventas que ya se había recibido antes como abono: sales_total = cash + transfer + prepaid. */
+  sales_prepaid_cents: number;
   sales_total_cents: number;
   sales_count: number;
+  /** Abonos recibidos menos abonos devueltos en el turno (puede ser negativo). No son ventas todavía. */
+  deposits_cash_cents: number;
+  deposits_transfer_cents: number;
   expenses_cash_cents: number;
   expenses_transfer_cents: number;
   expenses_total_cents: number;
@@ -34,6 +40,8 @@ export type ShiftClosing = {
   closed_at: string;
   sales_cash_cents: number;
   sales_transfer_cents: number;
+  deposits_cash_cents: number;
+  deposits_transfer_cents: number;
   expenses_cash_cents: number;
   expenses_transfer_cents: number;
   expected_cash_cents: number;
@@ -72,6 +80,9 @@ export type Sale = {
   transfer_cents: number;
   /** Parte de transfer_cents cobrada con tarjeta. */
   card_cents: number;
+  /** Parte de cash_cents y de transfer_cents que ya había entrado antes como abono del pedido. */
+  prepaid_cash_cents: number;
+  prepaid_transfer_cents: number;
   total_cents: number;
   status: "paid" | "voided";
   void_reason: string | null;
@@ -121,7 +132,7 @@ export type PeriodTotals = Omit<ShiftTotals, "opening_cash_cents" | "expected_ca
 type ReportData = {
   channel: Channel | null;
   filtered_sales: { cash_cents: number; transfer_cents: number; total_cents: number; count: number };
-  by_channel: { channel: Channel; count: number; cash_cents: number; transfer_cents: number; total_cents: number }[];
+  by_channel: { channel: Channel; count: number; cash_cents: number; transfer_cents: number; prepaid_cents: number; total_cents: number }[];
   by_category: { category: string; category_name: string; payment_source: PaymentSource; count: number; total_cents: number }[];
   top_products: { item_name: string; units: number; total_cents: number }[];
   /** Ventas pagadas con cliente anotado (las de VENTA; las de pedidos no llevan cliente), por nombre. */
@@ -157,6 +168,29 @@ export type OrderItem = {
   unit_price_cents: number;
 };
 
+/** Abono vigente de un pedido. Sin método ni turno: se anotó antes de que los abonos entraran a la caja. */
+export type OrderDeposit = {
+  id: string;
+  method: PaymentMethod | null;
+  amount_cents: number;
+  created_at: string;
+  /** Todavía se puede anular: su turno sigue abierto, o es de antes y no tiene turno. */
+  can_void: boolean;
+};
+
+/** Abono recibido o devuelto en un turno, para TRANSACCIONES e INICIO. */
+export type DepositMovement = {
+  id: string;
+  kind: "deposit" | "refund";
+  method: PaymentMethod | null;
+  amount_cents: number;
+  transfer_bank: string | null;
+  voided: boolean;
+  customer_name: string;
+  order_number: number | null;
+  created_at: string;
+};
+
 export type Order = {
   id: string;
   channel: Channel;
@@ -165,7 +199,9 @@ export type Order = {
   scheduled_for: string | null;
   status: OrderStatus;
   total_cents: number;
+  /** Suma de los abonos vigentes. */
   deposit_cents: number;
+  deposits: OrderDeposit[];
   sale_id: string | null;
   /** Estado de la venta vinculada (si la hay): 'paid' o 'voided'. */
   sale_status: "paid" | "voided" | null;

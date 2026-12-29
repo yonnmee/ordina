@@ -9,13 +9,14 @@ import { exemptUnitPrice, type Indicator, isIndicator } from "@/lib/fiscal/tax";
 import { getSettings } from "@/lib/settings";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { resolveTransferBank } from "@/lib/banks";
+import { listDepositMovements } from "@/lib/deposits";
 import { discountCents, discountNeedsAuthorization, isValidDiscountPercent, MAX_DISCOUNT_PERCENT } from "@/lib/discount";
 import { isCents } from "@/lib/money";
 import { schemaFeatures } from "@/lib/schema";
 import { getOpenShift, isUuid } from "@/lib/queries";
 import { listSales } from "@/lib/sales";
 
-/** Ventas de un turno (?shift_id=...; por defecto el turno abierto). */
+/** Ventas de un turno, con los abonos de pedidos que entraron o salieron en él (?shift_id=...; por defecto el turno abierto). */
 export async function GET(request: Request) {
   try {
     const { businessId } = await requireBusinessSession(request);
@@ -28,7 +29,8 @@ export async function GET(request: Request) {
     } else {
       shiftId = (await getOpenShift(db, businessId))?.id ?? null;
     }
-    return Response.json({ sales: shiftId ? await listSales(db, businessId, shiftId) : [] });
+    const [sales, deposits] = shiftId ? await Promise.all([listSales(db, businessId, shiftId), listDepositMovements(db, businessId, shiftId)]) : [[], []];
+    return Response.json({ sales, deposits });
   } catch (error) {
     return handleError(error);
   }

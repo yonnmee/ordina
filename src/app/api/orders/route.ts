@@ -1,8 +1,10 @@
 import { requireBusinessSession } from "@/lib/auth";
 import { getDb, withTransaction } from "@/lib/db";
+import { addDeposit, readDepositMethod } from "@/lib/deposits";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { isCents } from "@/lib/money";
 import { listOrders, nextOrderNumber, resolveLines } from "@/lib/orders";
+import { getOpenShift } from "@/lib/queries";
 import { schemaFeatures } from "@/lib/schema";
 
 /** Pedidos recientes, con los activos primero. */
@@ -17,9 +19,9 @@ export async function GET(request: Request) {
 
 /**
  * Crea un pedido en estado 'pending' (pedido + líneas en una transacción).
- * Cuerpo: { channel, customer_name, customer_phone?, scheduled_for? (ISO), deposit_cents?, notes?, taken_by?,
+ * Cuerpo: { channel, customer_name, customer_phone?, scheduled_for? (ISO), deposit_cents?, deposit_method?, deposit_bank?, notes?, taken_by?,
  *           items: [{ catalog_item_id, quantity } | { catalog_item_id: null, item_name, unit_price_cents, quantity }] }
- * No registra dinero: el cobro se registra una sola vez, como venta, al entregar.
+ * Si trae abono, ese dinero entra en el turno abierto (hace falta uno). El resto se cobra después, y ahí sale la venta.
  */
 export async function POST(request: Request) {
   try {
@@ -46,7 +48,12 @@ export async function POST(request: Request) {
     const deposit = body.deposit_cents ?? 0;
     if (!isCents(deposit)) throw new HttpError(400, "El abono no es válido.");
 
+    const depositMethod = deposit > 0 ? readDepositMethod(body.deposit_method) : null;
+
     const id = await withTransaction(async (conn) => {
+      // El turno primero, como al cobrar.
+      const shift = depositMethod ? await getOpenShift(conn, businessId, { forUpdate: true }) : null;
+      if (depositMethod && !shift) throw new HttpError(409, "No hay turno abierto para recibir el abono. Abre uno en Flujo de caja o crea el pedido sin abono.");
       const lines = await resolveLines(conn, businessId, body.items, { maxName: 120 });
       const total = lines.reduce((sum, l) => sum + l.unit_price_cents * l.quantity, 0);
       if (!(total > 0)) throw new HttpError(400, "El total del pedido debe ser mayor que cero.");
@@ -59,13 +66,13 @@ export async function POST(request: Request) {
         await conn.query(
           `INSERT INTO orders (id, business_id, channel, customer_name, customer_phone, scheduled_for, status, total_cents, deposit_cents, notes, taken_by)
            VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)`,
-          [orderId, businessId, channel, customerName, phone, scheduledFor, total, deposit, notes, takenBy],
+          [orderId, businessId, channel, customerName, phone, scheduledFor, total, 0, notes, takenBy],
         );
       } else {
         await conn.query(
           `INSERT INTO orders (id, business_id, channel, customer_name, customer_phone, scheduled_for, status, total_cents, deposit_cents, notes)
            VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
-          [orderId, businessId, channel, customerName, phone, scheduledFor, total, deposit, notes],
+          [orderId, businessId, channel, customerName, phone, scheduledFor, total, 0, notes],
         );
       }
       if (orderNumber !== null) await conn.query(`UPDATE orders SET order_number = ? WHERE id = ? AND business_id = ?`, [orderNumber, orderId, businessId]);
@@ -76,6 +83,7 @@ export async function POST(request: Request) {
           [crypto.randomUUID(), businessId, orderId, l.catalog_item_id, l.item_name, l.quantity, l.unit_price_cents],
         );
       }
+      if (depositMethod && shift) await addDeposit(conn, businessId, orderId, deposit, { shiftId: shift.id, method: depositMethod, bank: body.deposit_bank });
       return orderId;
     });
     return Response.json({ id }, { status: 201 });

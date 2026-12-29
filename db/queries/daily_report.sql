@@ -19,13 +19,17 @@ SELECT
   ROUND(s.opening_cash_cents / 100, 2) AS fondo_inicial_rd,
   ROUND(COALESCE(v.sales_cash_cents, 0) / 100, 2) AS ventas_efectivo_rd,
   ROUND(COALESCE(v.sales_transfer_cents, 0) / 100, 2) AS ventas_transferencia_rd,
+  ROUND(COALESCE(v.sales_prepaid_cents, 0) / 100, 2) AS ventas_pagadas_antes_con_abono_rd,
   ROUND(COALESCE(v.sales_total_cents, 0) / 100, 2) AS ventas_totales_rd,
+  ROUND(COALESCE(a.deposits_cash_cents, 0) / 100, 2) AS abonos_efectivo_rd,
+  ROUND(COALESCE(a.deposits_transfer_cents, 0) / 100, 2) AS abonos_transferencia_rd,
   ROUND(COALESCE(g.expenses_cash_cents, 0) / 100, 2) AS gastos_gaveta_rd,
   ROUND(COALESCE(g.expenses_transfer_cents, 0) / 100, 2) AS gastos_transferencia_rd,
   ROUND(COALESCE(g.expenses_total_cents, 0) / 100, 2) AS gastos_totales_rd,
   ROUND(
     (s.opening_cash_cents
       + COALESCE(v.sales_cash_cents, 0)
+      + COALESCE(a.deposits_cash_cents, 0)
       - COALESCE(g.expenses_cash_cents, 0)) / 100,
     2
   ) AS efectivo_esperado_gaveta_rd,
@@ -36,8 +40,9 @@ FROM shifts AS s
 LEFT JOIN (
   SELECT
     shift_id,
-    SUM(cash_cents) AS sales_cash_cents,
-    SUM(transfer_cents) AS sales_transfer_cents,
+    SUM(cash_cents - prepaid_cash_cents) AS sales_cash_cents,
+    SUM(transfer_cents - prepaid_transfer_cents) AS sales_transfer_cents,
+    SUM(prepaid_cash_cents + prepaid_transfer_cents) AS sales_prepaid_cents,
     SUM(total_cents) AS sales_total_cents
   FROM sales
   WHERE shift_id = @target_shift_id
@@ -55,6 +60,16 @@ LEFT JOIN (
     AND status = 'active'
   GROUP BY shift_id
 ) AS g ON g.shift_id = s.id
+LEFT JOIN (
+  SELECT
+    shift_id,
+    SUM(CASE WHEN method = 'efectivo' THEN IF(kind = 'refund', -amount_cents, amount_cents) ELSE 0 END) AS deposits_cash_cents,
+    SUM(CASE WHEN method <> 'efectivo' THEN IF(kind = 'refund', -amount_cents, amount_cents) ELSE 0 END) AS deposits_transfer_cents
+  FROM order_deposits
+  WHERE shift_id = @target_shift_id
+    AND status <> 'voided'
+  GROUP BY shift_id
+) AS a ON a.shift_id = s.id
 LEFT JOIN shift_closings AS sc ON sc.shift_id = s.id
 WHERE s.id = @target_shift_id;
 
@@ -62,8 +77,9 @@ WHERE s.id = @target_shift_id;
 SELECT
   channel AS canal,
   COUNT(*) AS cantidad_ventas,
-  ROUND(SUM(cash_cents) / 100, 2) AS efectivo_rd,
-  ROUND(SUM(transfer_cents) / 100, 2) AS transferencia_rd,
+  ROUND(SUM(cash_cents - prepaid_cash_cents) / 100, 2) AS efectivo_rd,
+  ROUND(SUM(transfer_cents - prepaid_transfer_cents) / 100, 2) AS transferencia_rd,
+  ROUND(SUM(prepaid_cash_cents + prepaid_transfer_cents) / 100, 2) AS abono_anterior_rd,
   ROUND(SUM(total_cents) / 100, 2) AS total_rd
 FROM sales
 WHERE shift_id = @target_shift_id
