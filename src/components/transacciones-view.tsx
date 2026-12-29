@@ -1,14 +1,15 @@
 "use client";
 
-import { Globe, MessageCircle, Receipt, ShoppingBag, type LucideIcon } from "lucide-react";
+import { Globe, HandCoins, MessageCircle, Receipt, ShoppingBag, type LucideIcon } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/client";
-import { CHANNEL_LABEL, PAYMENT_SOURCE_LABEL, type Channel } from "@/lib/labels";
+import { CHANNEL_LABEL, formatOrderNumber, PAYMENT_METHOD_LABEL, PAYMENT_SOURCE_LABEL, type Channel } from "@/lib/labels";
 import { formatRD } from "@/lib/money";
 import { businessDateToday, formatShortDate, formatTime } from "@/lib/time";
-import type { Expense, Sale, Shift } from "@/lib/types";
+import type { DepositMovement, Expense, Sale, Shift } from "@/lib/types";
 import { BusinessTabs } from "./business-tabs";
+import { ReceiptButton } from "./sale-receipt";
 import { Alert, Badge, Button, Card, cx, Empty, SearchInput } from "./ui";
 
 type Transaction = {
@@ -22,6 +23,8 @@ type Transaction = {
   cents: number;
   voided: boolean;
   icon: LucideIcon;
+  /** Venta con recibo. */
+  saleId?: string;
 };
 type Filter = "all" | "income" | "expense";
 
@@ -35,17 +38,38 @@ const CHANNEL_ICON: Record<Channel, LucideIcon> = { counter: ShoppingBag, whatsa
 const PAGE = 7;
 
 function fromSale(s: Sale): Transaction {
+  // Aquí va el dinero que entró ese día: el abono de un pedido tiene su propia línea en la fecha en que se recibió.
+  const prepaid = s.prepaid_cash_cents + s.prepaid_transfer_cents;
+  const cash = s.cash_cents - s.prepaid_cash_cents;
+  const transfer = s.transfer_cents - s.prepaid_transfer_cents;
   return {
     id: s.id,
     kind: "income",
     at: s.created_at,
     title: s.items.map((i) => `${i.quantity}× ${i.item_name}`).join(", ") || "Venta",
     category: `Venta · ${CHANNEL_LABEL[s.channel]}${s.customer_name ? ` · ${s.customer_name}` : ""}`,
-    method: s.cash_cents > 0 && s.transfer_cents > 0 ? "Mixto" : s.transfer_cents > 0 ? "Transferencia" : "Efectivo",
-    note: s.note,
-    cents: s.total_cents,
+    method: cash > 0 && transfer > 0 ? "Mixto" : transfer > 0 ? "Transferencia" : cash > 0 ? "Efectivo" : "Abono",
+    note: prepaid > 0 ? [`Total ${formatRD(s.total_cents)}, con abono de ${formatRD(prepaid)}`, s.note].filter(Boolean).join(" · ") : s.note,
+    cents: s.total_cents - prepaid,
+    saleId: s.id,
     voided: s.status === "voided",
     icon: CHANNEL_ICON[s.channel],
+  };
+}
+
+function fromDeposit(d: DepositMovement): Transaction {
+  const refund = d.kind === "refund";
+  return {
+    id: d.id,
+    kind: refund ? "expense" : "income",
+    at: d.created_at,
+    title: `${refund ? "Devolución de abono" : "Abono"} · ${d.customer_name}`,
+    category: d.order_number === null ? "Pedido" : `Pedido ${formatOrderNumber(d.order_number)}`,
+    method: d.method ? PAYMENT_METHOD_LABEL[d.method] : "—",
+    note: null,
+    cents: d.amount_cents,
+    voided: d.voided,
+    icon: HandCoins,
   };
 }
 
@@ -90,10 +114,10 @@ export function TransaccionesView() {
       const lists = await Promise.all(
         page.map(async (s) => {
           const [a, b] = await Promise.all([
-            api<{ sales: Sale[] }>(`/api/sales?shift_id=${s.id}`),
+            api<{ sales: Sale[]; deposits: DepositMovement[] }>(`/api/sales?shift_id=${s.id}`),
             api<{ expenses: Expense[] }>(`/api/expenses?shift_id=${s.id}`),
           ]);
-          return [...a.sales.map(fromSale), ...b.expenses.map(fromExpense)];
+          return [...a.sales.map(fromSale), ...a.deposits.map(fromDeposit), ...b.expenses.map(fromExpense)];
         }),
       );
       const sorted = (list: Transaction[]) => list.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
@@ -241,6 +265,7 @@ function Row({ t }: { t: Transaction }) {
           </span>
           {t.note && <span className="hidden lg:inline"> · {t.note}</span>}
         </p>
+        {t.saleId && <ReceiptButton saleId={t.saleId} />}
       </div>
       <span className="hidden min-w-0 lg:block">
         <Badge tone={income ? "brand" : "neutral"}>

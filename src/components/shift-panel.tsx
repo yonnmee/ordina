@@ -4,6 +4,7 @@ import { ArrowRight, Play, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/lib/client";
+import { depositRows } from "@/lib/deposit-rows";
 import { formatRD, parseRdToCents } from "@/lib/money";
 import { formatBusinessDate, formatDateTime } from "@/lib/time";
 import { useShift } from "./shift-context";
@@ -73,6 +74,7 @@ export function ShiftPanel() {
     ["Fondo inicial", totals.opening_cash_cents],
     ["Ventas en efectivo", totals.sales_cash_cents],
     ["Ventas por transferencia", totals.sales_transfer_cents],
+    ...depositRows(totals),
     ["Gastos de caja", totals.expenses_cash_cents],
     ["Gastos por transferencia", totals.expenses_transfer_cents],
   ];

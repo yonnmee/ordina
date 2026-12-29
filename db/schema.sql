@@ -164,6 +164,8 @@ CREATE TABLE IF NOT EXISTS sales (
   discount_cents INT NOT NULL DEFAULT 0,
   discount_authorized BOOLEAN NOT NULL DEFAULT FALSE,
   customer_name VARCHAR(120) NULL,
+  prepaid_cash_cents INT NOT NULL DEFAULT 0,     -- parte de cash_cents que ya había entrado como abono del pedido
+  prepaid_transfer_cents INT NOT NULL DEFAULT 0, -- lo mismo, de transfer_cents
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_sales_business_shift (business_id, shift_id, status),
   CONSTRAINT fk_sales_business FOREIGN KEY (business_id) REFERENCES businesses(id),
@@ -225,6 +227,8 @@ CREATE TABLE IF NOT EXISTS shift_closings (
   counted_cash_cents INT NOT NULL,
   difference_cents INT NOT NULL,
   closing_note TEXT NULL,
+  deposits_cash_cents INT NOT NULL DEFAULT 0,     -- abonos recibidos menos devueltos en el turno
+  deposits_transfer_cents INT NOT NULL DEFAULT 0,
   UNIQUE KEY uq_shift_closings_shift (shift_id),
   INDEX idx_closings_business (business_id, shift_id),
   CONSTRAINT fk_shift_closings_business FOREIGN KEY (business_id) REFERENCES businesses(id),
@@ -285,6 +289,28 @@ CREATE TABLE IF NOT EXISTS order_items (
   CONSTRAINT fk_order_items_business FOREIGN KEY (business_id) REFERENCES businesses(id),
   CONSTRAINT fk_order_items_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
   CONSTRAINT fk_order_items_catalog FOREIGN KEY (catalog_item_id) REFERENCES catalog_items(id)
+) ENGINE=InnoDB;
+
+-- Abonos de pedidos: dinero que entró (o se devolvió) en un turno. shift_id y method NULL = abono anotado antes de la 016.
+CREATE TABLE IF NOT EXISTS order_deposits (
+  id CHAR(36) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
+  business_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
+  order_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
+  shift_id CHAR(36) COLLATE utf8mb4_bin NULL,
+  kind ENUM('deposit', 'refund') NOT NULL DEFAULT 'deposit',
+  method VARCHAR(20) NULL,
+  amount_cents INT NOT NULL,
+  transfer_bank VARCHAR(40) NULL,
+  status ENUM('active', 'refunded', 'voided') NOT NULL DEFAULT 'active',
+  void_reason TEXT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_deposits_business_shift (business_id, shift_id),
+  INDEX idx_deposits_business_order (business_id, order_id),
+  CONSTRAINT fk_deposits_business FOREIGN KEY (business_id) REFERENCES businesses(id),
+  CONSTRAINT fk_deposits_order FOREIGN KEY (order_id) REFERENCES orders(id),
+  CONSTRAINT fk_deposits_shift FOREIGN KEY (shift_id) REFERENCES shifts(id),
+  CONSTRAINT chk_deposits_amount_positive CHECK (amount_cents > 0),
+  CONSTRAINT chk_deposits_void_reason CHECK (status <> 'voided' OR void_reason IS NOT NULL)
 ) ENGINE=InnoDB;
 
 -- ───────────── Inventario ─────────────

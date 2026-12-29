@@ -1,6 +1,7 @@
 import "server-only";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { num, type Queryable } from "./db";
+import { depositsByOrder } from "./deposits";
 import { HttpError, text } from "./http";
 import { isCents } from "./money";
 import { schemaFeatures } from "./schema";
@@ -42,7 +43,8 @@ export async function listOrders(db: Queryable, businessId: string, limit = 300)
     saleIds.length > 0
       ? db.query<RowDataPacket[]>(`SELECT id, status FROM sales WHERE business_id = ? AND id IN (?)`, [businessId, saleIds])
       : Promise.resolve([[] as RowDataPacket[]] as const);
-  const [[items], [sales]] = await Promise.all([itemsQuery, salesQuery]);
+  const withDeposit = rows.filter((r) => num(r.deposit_cents) > 0).map((r) => String(r.id));
+  const [[items], [sales], deposits] = await Promise.all([itemsQuery, salesQuery, depositsByOrder(db, businessId, withDeposit)]);
   const byOrder = new Map<string, Order["items"]>();
   for (const it of items) {
     const list = byOrder.get(it.order_id) ?? [];
@@ -69,6 +71,7 @@ export async function listOrders(db: Queryable, businessId: string, limit = 300)
     status: r.status,
     total_cents: num(r.total_cents),
     deposit_cents: num(r.deposit_cents),
+    deposits: deposits.get(String(r.id)) ?? [],
     sale_id: r.sale_id ?? null,
     sale_status: r.sale_id ? (saleStatus.get(String(r.sale_id)) ?? null) : null,
     notes: r.notes ?? null,

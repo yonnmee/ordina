@@ -1,9 +1,10 @@
 "use client";
 
-import { CircleQuestionMark } from "lucide-react";
+import { CircleQuestionMark, MessageCircle } from "lucide-react";
 import { useState } from "react";
+import { SUPPORT_WHATSAPP } from "@/lib/support";
 import { LogoutButton } from "./logout-button";
-import { Card, CardTitle, Modal } from "./ui";
+import { Card, CardTitle, linkButtonClass, Modal } from "./ui";
 
 const TIPS = [
   ["Abrir turno", "Flujo de caja → escribe quién abre y el fondo inicial."],
@@ -14,13 +15,23 @@ const TIPS = [
 
 function Tips() {
   return (
-    <ul className="flex flex-col gap-2.5">
-      {TIPS.map(([t, d]) => (
-        <li key={t} className="text-sm text-pos-slate">
-          <span className="font-semibold text-pos-ink">{t}:</span> {d}
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-5">
+      <ul className="flex flex-col gap-2.5">
+        {TIPS.map(([t, d]) => (
+          <li key={t} className="text-sm text-pos-slate">
+            <span className="font-semibold text-pos-ink">{t}:</span> {d}
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-col gap-2 border-t border-pos-line pt-4">
+        <p className="text-sm text-pos-slate">
+          ¿Necesitas ayuda? Escríbenos al <span className="font-semibold whitespace-nowrap text-pos-ink">{SUPPORT_WHATSAPP.label}</span>.
+        </p>
+        <a href={SUPPORT_WHATSAPP.url} target="_blank" rel="noopener noreferrer" className={linkButtonClass}>
+          <MessageCircle aria-hidden className="h-4 w-4" /> Escribir por WhatsApp
+        </a>
+      </div>
+    </div>
   );
 }
 
