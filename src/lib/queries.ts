@@ -1,6 +1,7 @@
 import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
 import { num, type Queryable } from "./db";
+import { computeProfit } from "./recipes";
 import { schemaFeatures } from "./schema";
 import { BUSINESS_UTC_OFFSET } from "./time";
 import type { Channel, PaymentSource } from "./labels";
@@ -160,12 +161,13 @@ function toClosing(r: RowDataPacket): ShiftClosing {
 
 /** Reporte de un turno elegido, con filtro de canal opcional para las ventas. */
 export async function buildReport(db: Queryable, businessId: string, shift: Shift, channel: Channel | null): Promise<ShiftReport> {
-  const [totals, closing, data] = await Promise.all([
+  const [totals, closing, data, profit] = await Promise.all([
     computeShiftTotals(db, businessId, shift),
     getClosing(db, businessId, shift.id),
     buildReportData(db, businessId, [shift.id], channel),
+    computeProfit(db, businessId, [shift.id]),
   ]);
-  return { kind: "shift", shift, totals, closing, ...data };
+  return { kind: "shift", shift, totals, closing, profit: profit?.(totals) ?? null, ...data };
 }
 
 /** Reporte con la suma de todos los turnos de un rango de fechas; null si no hay turnos en esas fechas. */
@@ -173,7 +175,7 @@ export async function buildRangeReport(db: Queryable, businessId: string, from: 
   const shifts = await listShiftsInRange(db, businessId, from, to);
   if (shifts.length === 0) return null;
   const ids = shifts.map((s) => s.id);
-  const [totals, closingRows, [salesByShift], data] = await Promise.all([
+  const [totals, closingRows, [salesByShift], data, profit] = await Promise.all([
     computeTotals(db, businessId, shifts),
     listClosings(db, businessId, ids),
     db.query<RowDataPacket[]>(
@@ -183,6 +185,7 @@ export async function buildRangeReport(db: Queryable, businessId: string, from: 
       channel ? [businessId, ids, channel] : [businessId, ids],
     ),
     buildReportData(db, businessId, ids, channel),
+    computeProfit(db, businessId, ids),
   ]);
   const closings = new Map(closingRows.map((c) => [c.shift_id, c]));
   const filteredSales = new Map(salesByShift.map((r) => [r.shift_id, num(r.total)]));
@@ -213,6 +216,7 @@ export async function buildRangeReport(db: Queryable, businessId: string, from: 
       expenses_total_cents: sum("expenses_total_cents"),
       net_balance_cents: sum("net_balance_cents"),
     },
+    profit: profit?.({ sales_total_cents: sum("sales_total_cents"), expenses_total_cents: sum("expenses_total_cents") }) ?? null,
     shifts: shifts.map((shift, i) => ({ ...shift, totals: totals[i], closing: closings.get(shift.id) ?? null })),
     daily: [...days.values()],
     ...data,

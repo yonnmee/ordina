@@ -2,6 +2,7 @@ import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
 import { num, type Queryable } from "./db";
 import { decimalToHundredths } from "./quantity";
+import { schemaFeatures } from "./schema";
 import type { InventoryItem, InventoryMovement } from "./types";
 
 function iso(value: unknown): string {
@@ -15,6 +16,7 @@ function toItem(r: RowDataPacket): InventoryItem {
     unit: r.unit,
     stock_qty: decimalToHundredths(r.stock_qty),
     min_stock_qty: decimalToHundredths(r.min_stock_qty),
+    unit_cost_cents: r.unit_cost_cents === null || r.unit_cost_cents === undefined ? null : num(r.unit_cost_cents),
     status: r.status,
     updated_at: iso(r.updated_at),
   };
@@ -22,7 +24,7 @@ function toItem(r: RowDataPacket): InventoryItem {
 
 export async function listInventoryItems(db: Queryable, businessId: string): Promise<InventoryItem[]> {
   const [rows] = await db.query<RowDataPacket[]>(
-    `SELECT id, name, unit, stock_qty, min_stock_qty, status, updated_at
+    `SELECT id, name, unit, stock_qty, min_stock_qty, status, updated_at${schemaFeatures().recipes ? ", unit_cost_cents" : ""}
        FROM inventory_items WHERE business_id = ? ORDER BY status = 'inactive', name`,
     [businessId],
   );
@@ -31,7 +33,7 @@ export async function listInventoryItems(db: Queryable, businessId: string): Pro
 
 export async function getInventoryItem(db: Queryable, businessId: string, id: string, { forUpdate = false } = {}): Promise<InventoryItem | null> {
   const [rows] = await db.query<RowDataPacket[]>(
-    `SELECT id, name, unit, stock_qty, min_stock_qty, status, updated_at
+    `SELECT id, name, unit, stock_qty, min_stock_qty, status, updated_at${schemaFeatures().recipes ? ", unit_cost_cents" : ""}
        FROM inventory_items WHERE id = ? AND business_id = ?${forUpdate ? " FOR UPDATE" : ""}`,
     [id, businessId],
   );

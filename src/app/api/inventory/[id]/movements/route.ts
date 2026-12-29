@@ -5,6 +5,7 @@ import { getInventoryItem } from "@/lib/inventory";
 import { isCents } from "@/lib/money";
 import { formatQty, hundredthsToDecimal, MAX_QTY_HUNDREDTHS, parseQty } from "@/lib/quantity";
 import { getOpenShift, isUuid } from "@/lib/queries";
+import { setSupplyCost } from "@/lib/recipes";
 
 const KINDS = ["purchase", "waste", "adjustment"] as const;
 type Kind = (typeof KINDS)[number];
@@ -12,8 +13,8 @@ type Kind = (typeof KINDS)[number];
 /**
  * Registra un movimiento y actualiza la existencia en la misma transacción.
  * Cuerpo: { type: 'purchase' | 'waste' | 'adjustment', qty, unit_cost_cents?, notes? }
- * - purchase (entrada): suma qty.
- * - waste (salida): resta qty; no puede dejar la existencia en negativo.
+ * - purchase (entrada): suma qty y, si trae costo, ese pasa a ser el costo del insumo en las recetas.
+ * - waste (salida): resta qty; no puede dejar la existencia en negativo (una venta sí: ver applySaleCosts).
  * - adjustment (conteo físico): qty es lo contado; se guarda la diferencia con la existencia.
  * Si hay turno abierto, el movimiento queda ligado a él (shift_id). No crea gastos ni ventas.
  */
@@ -55,7 +56,6 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
 
       if (delta === 0) return { changed: false, stock_qty: item.stock_qty };
       const next = item.stock_qty + delta;
-      if (next < 0) throw new HttpError(400, "La existencia no puede quedar en negativo.");
       if (next > MAX_QTY_HUNDREDTHS * 10) throw new HttpError(400, "La existencia sería demasiado alta.");
 
       const shift = await getOpenShift(conn, businessId);
@@ -65,6 +65,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
         [crypto.randomUUID(), businessId, id, shift?.id ?? null, kind, hundredthsToDecimal(delta), unitCost, notes],
       );
       await conn.query(`UPDATE inventory_items SET stock_qty = ? WHERE id = ? AND business_id = ?`, [hundredthsToDecimal(next), id, businessId]);
+      await setSupplyCost(conn, businessId, id, unitCost);
       return { changed: true, stock_qty: next };
     });
     return Response.json({ ok: true, ...result });

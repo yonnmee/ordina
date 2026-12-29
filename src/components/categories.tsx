@@ -113,6 +113,16 @@ export function CategoryManager({ kind, onChanged, version = 0 }: { kind: Catego
     }
   }
 
+  async function toggleSupply(c: Category) {
+    try {
+      await api(`/api/categories/${kind}/${encodeURIComponent(c.id)}`, { method: "PATCH", body: { is_supply: !c.is_supply } });
+      toast.show(c.is_supply ? `${c.name} se resta de las utilidades` : `${c.name} cuenta como compra de insumos`);
+      await reload();
+    } catch (e) {
+      toast.show((e as Error).message);
+    }
+  }
+
   return (
     <Card className="min-w-0">
       <CardTitle
@@ -138,6 +148,12 @@ export function CategoryManager({ kind, onChanged, version = 0 }: { kind: Catego
               <div className="min-w-32 flex-1">
                 <p className="text-sm font-medium break-words">{c.name}</p>
                 <p className="text-xs text-pos-slate">{KIND_TEXT[kind].usage(c.usage_count)}</p>
+                {c.is_supply !== undefined && (
+                  <label className="mt-1 flex w-fit items-center gap-2 py-1 text-xs text-pos-slate">
+                    <input type="checkbox" checked={c.is_supply} onChange={() => toggleSupply(c)} className="accent-pos-brand" />
+                    Compra de insumos
+                  </label>
+                )}
               </div>
               {!c.is_active && <Badge>Inactiva</Badge>}
               <div className="flex gap-1">
@@ -155,7 +171,7 @@ export function CategoryManager({ kind, onChanged, version = 0 }: { kind: Catego
       <p className="border-t border-pos-line px-5 py-3 text-xs text-pos-slate">
         {kind === "product"
           ? "Al desactivar una categoría, sus productos dejan de salir en Ventas."
-          : "Al desactivar una categoría, ya no se puede elegir en Gastos. Los gastos guardados no cambian."}
+          : "Al desactivar una categoría, ya no se puede elegir en Gastos. Los gastos guardados no cambian. Lo marcado como compra de insumos no se resta de Utilidades, porque ya cuenta en el costo de cada producto."}
       </p>
       <CategoryDialog
         kind={kind}

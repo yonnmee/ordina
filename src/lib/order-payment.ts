@@ -11,6 +11,7 @@ import { HttpError } from "./http";
 import { PAYMENT_METHOD_LABEL, type PaymentMethod } from "./labels";
 import { formatRD } from "./money";
 import { splitOrderPayment } from "./order-split";
+import { applySaleCosts } from "./recipes";
 import { schemaFeatures } from "./schema";
 
 export type LockedOrder = {
@@ -135,6 +136,7 @@ export async function chargeOrder(
       ],
     );
   }
+  await applySaleCosts(conn, businessId, saleId, shiftId);
   if (withTax && card > 0) await conn.query(`UPDATE sales SET card_cents = ? WHERE id = ?`, [card, saleId]);
   const receipt = fiscal
     ? await issueForSale(conn, fiscal, {

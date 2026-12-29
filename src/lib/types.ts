@@ -3,7 +3,14 @@ import type { Channel, MovementType, OrderStatus, PaymentMethod, PaymentSource }
 
 export type CategoryKind = "product" | "expense";
 
-export type Category = { id: string; name: string; is_active: boolean; usage_count: number };
+export type Category = {
+  id: string;
+  name: string;
+  is_active: boolean;
+  usage_count: number;
+  /** Solo en gastos: compra de insumos (ya va en el costo de lo vendido, así que no se resta de la ganancia). */
+  is_supply?: boolean;
+};
 
 export type Shift = {
   id: string;
@@ -61,6 +68,32 @@ export type CatalogItem = {
   billing_indicator: 1 | 2 | 3 | 4;
   is_active: boolean;
   updated_at: string;
+  /** Costo y receta. Solo llega a dueños y administradores, en CATÁLOGO. */
+  costs?: ProductCosts;
+};
+
+/** Un insumo de la receta: qty (en centésimas) alcanza para recipe_yield unidades del producto. */
+export type RecipeLine = { inventory_item_id: string; name: string; unit: string; qty: number; unit_cost_cents: number | null };
+
+export type ProductCosts = {
+  /** El que se usa: el escrito a mano o, si no hay, el de la receta. Null = falta. */
+  cost_cents: number | null;
+  manual_cost_cents: number | null;
+  recipe_cost_cents: number | null;
+  recipe_yield: number;
+  recipe: RecipeLine[];
+};
+
+/** Ganancia de un período (ver summarizeProfit en costs.ts). Con complete = false todavía no se debe mostrar como ganancia. */
+export type ProfitSummary = {
+  complete: boolean;
+  cost_cents: number;
+  supply_expenses_cents: number;
+  profit_cents: number;
+  /** Productos vendidos a los que les falta el costo. */
+  missing_products: string[];
+  /** Vendido en productos libres, que no llevan costo. */
+  free_sales_cents: number;
 };
 
 export type SaleItem = {
@@ -131,6 +164,8 @@ export type PeriodTotals = Omit<ShiftTotals, "opening_cash_cents" | "expected_ca
 /** Lo que comparten el reporte de un turno y el de un rango de fechas. */
 type ReportData = {
   channel: Channel | null;
+  /** Ganancia de todos los canales; null si la base todavía no tiene costos. */
+  profit: ProfitSummary | null;
   filtered_sales: { cash_cents: number; transfer_cents: number; total_cents: number; count: number };
   by_channel: { channel: Channel; count: number; cash_cents: number; transfer_cents: number; prepaid_cents: number; total_cents: number }[];
   by_category: { category: string; category_name: string; payment_source: PaymentSource; count: number; total_cents: number }[];
@@ -233,6 +268,8 @@ export type InventoryItem = {
   unit: string;
   stock_qty: number;
   min_stock_qty: number;
+  /** Último costo por unidad, si se conoce. */
+  unit_cost_cents: number | null;
   status: "active" | "inactive";
   updated_at: string;
 };

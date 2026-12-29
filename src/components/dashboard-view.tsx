@@ -11,7 +11,7 @@ import { useBanks } from "./banks";
 import { BusinessTabs } from "./business-tabs";
 import { AreaChart, dailyPoints, hourlyPoints, Legend, Ring, TopProductsDonut } from "./charts";
 import { AGES, ReceivablesChart } from "./dashboard-charts";
-import { PeriodSelect, usePeriodReport, usePreviousTotals } from "./period-report";
+import { PeriodSelect, usePeriodReport, usePreviousReport } from "./period-report";
 import { GettingStarted } from "./getting-started";
 import { useShift } from "./shift-context";
 import { Alert, Card, cx, IconTile, Kpi, PageAction, Segmented } from "./ui";
@@ -49,7 +49,8 @@ function Nothing({ children }: { children: ReactNode }) {
 
 export function DashboardView() {
   const { period, setPeriod, report, loading, error } = usePeriodReport();
-  const previous = usePreviousTotals(period);
+  const previousReport = usePreviousReport(period);
+  const previous = previousReport?.totals;
   const { data: ordersData, error: ordersError } = useApi<{ orders: Order[] }>("/api/orders");
   const orders = ordersData?.orders ?? null;
 
@@ -60,6 +61,11 @@ export function DashboardView() {
   // Sin turnos en el período el reporte llega vacío: eso es cero, no "sin dato".
   const known = !!report || (!loading && !error);
   const money = (cents: number | undefined) => (known ? formatRD(cents ?? 0) : "—");
+
+  // Utilidades solo cuando se sabe lo que costó todo lo vendido; mientras tanto es el balance (ventas menos gastos).
+  const profit = report?.profit?.complete ? report.profit : null;
+  const uncosted = report?.profit?.missing_products.length ?? 0;
+  const previousProfit = previousReport?.profit?.complete ? previousReport.profit : null;
 
   const unpaid = useMemo(() => orders?.filter((o) => orderBalance(o) > 0), [orders]);
   // Clientes de los pedidos más los de las ventas de mostrador (que exigen el nombre).
@@ -97,7 +103,25 @@ export function DashboardView() {
           <Kpi href="/transacciones" icon={TrendingUp} label="Ventas totales" value={money(t?.sales_total_cents)} sub={sub} trend={t && trendPercent(t.sales_total_cents, previous?.sales_total_cents)} />
         </div>
         <div className="md:col-span-2">
-          <Kpi href="/reporte" icon={CircleDollarSign} label="Utilidades" value={money(t?.net_balance_cents)} sub={sub} trend={t && trendPercent(t.net_balance_cents, previous?.net_balance_cents)} />
+          {profit ? (
+            <Kpi
+              href="/reporte"
+              icon={CircleDollarSign}
+              label="Utilidades"
+              value={formatRD(profit.profit_cents)}
+              sub={profit.free_sales_cents > 0 ? `${sub} · ${formatRD(profit.free_sales_cents)} vendidos sin costo` : sub}
+              trend={trendPercent(profit.profit_cents, previousProfit?.profit_cents)}
+            />
+          ) : (
+            <Kpi
+              href={uncosted > 0 ? "/catalogo" : "/reporte"}
+              icon={CircleDollarSign}
+              label="Balance"
+              value={money(t?.net_balance_cents)}
+              sub={uncosted > 0 ? `Falta el costo de ${uncosted} ${uncosted === 1 ? "producto" : "productos"}` : sub}
+              trend={t && trendPercent(t.net_balance_cents, previous?.net_balance_cents)}
+            />
+          )}
         </div>
         <div className="md:col-span-3">
           <Kpi href="/pedidos" icon={ReceiptText} label="Pedidos por cobrar" value={unpaid ? String(unpaid.length) : "—"} sub={pending} />

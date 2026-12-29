@@ -6,6 +6,7 @@ import { getInventoryItem } from "@/lib/inventory";
 import { isCents } from "@/lib/money";
 import { hundredthsToDecimal, MAX_QTY_HUNDREDTHS, parseQty } from "@/lib/quantity";
 import { getOpenShift } from "@/lib/queries";
+import { setSupplyCost } from "@/lib/recipes";
 import { INVENTORY_UNITS } from "@/lib/scan-types";
 
 const MAX_LINES = 200;
@@ -45,6 +46,9 @@ export async function POST(request: Request) {
     const result = await withTransaction(async (conn) => {
       const shift = await getOpenShift(conn, businessId);
       let created = 0;
+      // Mismo orden que las ventas al bloquear insumos, para no trabarse con una venta que entra a la vez.
+      const ids = lines.flatMap((l: { itemId: string | null }) => (l.itemId ? [l.itemId] : []));
+      if (ids.length > 0) await conn.query(`SELECT id FROM inventory_items WHERE business_id = ? AND id IN (?) ORDER BY id FOR UPDATE`, [businessId, ids]);
       for (const line of lines) {
         let itemId = line.itemId;
         if (!itemId && line.newItem) {
@@ -73,6 +77,7 @@ export async function POST(request: Request) {
           [crypto.randomUUID(), businessId, item.id, shift?.id ?? null, hundredthsToDecimal(line.qty), line.unitCost, notes],
         );
         await conn.query(`UPDATE inventory_items SET stock_qty = ? WHERE id = ? AND business_id = ?`, [hundredthsToDecimal(next), item.id, businessId]);
+        await setSupplyCost(conn, businessId, item.id, line.unitCost);
       }
       return { lines: lines.length, created };
     });
