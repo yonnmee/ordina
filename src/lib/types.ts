@@ -164,7 +164,7 @@ export type PeriodTotals = Omit<ShiftTotals, "opening_cash_cents" | "expected_ca
 /** Lo que comparten el reporte de un turno y el de un rango de fechas. */
 type ReportData = {
   channel: Channel | null;
-  /** Ganancia de todos los canales; null si la base todavía no tiene costos. */
+  /** Ganancia de todos los canales; null si el negocio las calcula como ventas menos gastos. */
   profit: ProfitSummary | null;
   filtered_sales: { cash_cents: number; transfer_cents: number; total_cents: number; count: number };
   by_channel: { channel: Channel; count: number; cash_cents: number; transfer_cents: number; prepaid_cents: number; total_cents: number }[];

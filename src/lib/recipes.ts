@@ -6,6 +6,7 @@ import { HttpError } from "./http";
 import { isCents } from "./money";
 import { decimalToHundredths, hundredthsToDecimal, parseQty } from "./quantity";
 import { schemaFeatures } from "./schema";
+import { getSettings } from "./settings";
 import type { ProductCosts, ProfitSummary, RecipeLine } from "./types";
 
 const MAX_RECIPE_LINES = 50;
@@ -220,13 +221,13 @@ async function insertSaleMovement(
   );
 }
 
-/** Ganancia de los turnos dados (todos los canales, igual que el balance). Null si la migración 017 no está. */
+/** Ganancia de los turnos dados (todos los canales, igual que el balance). Null si el negocio no lleva costos (AJUSTES) o falta la migración 017. */
 export async function computeProfit(
   db: Queryable,
   businessId: string,
   shiftIds: string[],
 ): Promise<((totals: { sales_total_cents: number; expenses_total_cents: number }) => ProfitSummary) | null> {
-  if (!schemaFeatures().recipes) return null;
+  if (!schemaFeatures().recipes || !(await getSettings(db, businessId)).product_costs) return null;
   const [[rows], [supply]] = await Promise.all([
     db.query<RowDataPacket[]>(
       `SELECT si.catalog_item_id, MAX(si.item_name) AS name,

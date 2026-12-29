@@ -4,6 +4,7 @@ import { Pencil, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import type { Category, CategoryKind } from "@/lib/types";
+import { useBusiness } from "./business-context";
 import { Alert, Badge, Button, Card, CardTitle, cx, Empty, Field, Input, Modal, useToast } from "./ui";
 import { useApi } from "./use-api";
 
@@ -96,6 +97,7 @@ export function CategoryDialog({
 /** Tarjeta para administrar categorías en Ajustes. */
 export function CategoryManager({ kind, onChanged, version = 0 }: { kind: CategoryKind; onChanged?: () => void; version?: number }) {
   const { categories, error, reload } = useCategories(kind);
+  const { productCosts } = useBusiness();
   useEffect(() => {
     if (version > 0) reload();
   }, [version, reload]);
@@ -148,7 +150,7 @@ export function CategoryManager({ kind, onChanged, version = 0 }: { kind: Catego
               <div className="min-w-32 flex-1">
                 <p className="text-sm font-medium break-words">{c.name}</p>
                 <p className="text-xs text-pos-slate">{KIND_TEXT[kind].usage(c.usage_count)}</p>
-                {c.is_supply !== undefined && (
+                {productCosts && c.is_supply !== undefined && (
                   <label className="mt-1 flex w-fit items-center gap-2 py-1 text-xs text-pos-slate">
                     <input type="checkbox" checked={c.is_supply} onChange={() => toggleSupply(c)} className="accent-pos-brand" />
                     Compra de insumos
@@ -171,7 +173,7 @@ export function CategoryManager({ kind, onChanged, version = 0 }: { kind: Catego
       <p className="border-t border-pos-line px-5 py-3 text-xs text-pos-slate">
         {kind === "product"
           ? "Al desactivar una categoría, sus productos dejan de salir en Ventas."
-          : "Al desactivar una categoría, ya no se puede elegir en Gastos. Los gastos guardados no cambian. Lo marcado como compra de insumos no se resta de Utilidades, porque ya cuenta en el costo de cada producto."}
+          : `Al desactivar una categoría, ya no se puede elegir en Gastos. Los gastos guardados no cambian.${productCosts ? " Lo marcado como compra de insumos no se resta de Utilidades, porque ya cuenta en el costo de cada producto." : ""}`}
       </p>
       <CategoryDialog
         kind={kind}

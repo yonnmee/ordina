@@ -21,7 +21,7 @@ export async function GET(request: Request) {
   }
 }
 
-/** Cuerpo (cada campo es opcional): { admin_email, active_channels: ["counter", "whatsapp"], receipt_footer }. */
+/** Cuerpo (cada campo es opcional): { admin_email, active_channels: ["counter", "whatsapp"], receipt_footer, product_costs (true o false) }. */
 export async function PUT(request: Request) {
   try {
     const session = await requireBusinessSession(request);
@@ -36,6 +36,11 @@ export async function PUT(request: Request) {
     }
     if (body.receipt_footer !== undefined) {
       await saveSetting(db, businessId, "receipt_footer", text(body.receipt_footer, "el pie del recibo", { max: 300, required: false }));
+    }
+    if (body.product_costs !== undefined) {
+      if (typeof body.product_costs !== "boolean") throw new HttpError(400, "Elige cómo calcular las utilidades.");
+      if (body.product_costs && !schemaFeatures().recipes) throw new HttpError(409, "Los costos todavía no están activos en la base de datos (falta la migración 017).");
+      await saveSetting(db, businessId, "product_costs", body.product_costs ? "1" : "0");
     }
     if (body.active_channels !== undefined) {
       if (!Array.isArray(body.active_channels) || !body.active_channels.every((c) => CHANNELS.includes(c as Channel))) {
