@@ -70,12 +70,13 @@ async function listShiftsInRange(db: Queryable, businessId: string, from: string
 
 /**
  * Cuadre de cada turno (en el mismo orden), con las mismas reglas que db/queries/daily_report.sql:
- * solo ventas 'paid' y gastos 'active'.
+ * solo ventas 'paid', gastos 'active' y abonos sin anular. La parte de una venta que ya entró como abono no vuelve a sumar a la caja.
  */
 async function computeTotals(db: Queryable, businessId: string, shifts: Shift[]): Promise<ShiftTotals[]> {
   const ids = shifts.map((s) => s.id);
   const salesQuery = db.query<RowDataPacket[]>(
-    `SELECT shift_id, COUNT(*) AS n, SUM(cash_cents) AS cash, SUM(transfer_cents) AS transfer, SUM(total_cents) AS total
+    `SELECT shift_id, COUNT(*) AS n, SUM(cash_cents - prepaid_cash_cents) AS cash, SUM(transfer_cents - prepaid_transfer_cents) AS transfer,
+            SUM(prepaid_cash_cents + prepaid_transfer_cents) AS prepaid, SUM(total_cents) AS total
        FROM sales WHERE business_id = ? AND shift_id IN (?) AND status = 'paid' GROUP BY shift_id`,
     [businessId, ids],
   );
@@ -87,10 +88,20 @@ async function computeTotals(db: Queryable, businessId: string, shifts: Shift[])
        FROM expenses WHERE business_id = ? AND shift_id IN (?) AND status = 'active' GROUP BY shift_id`,
     [businessId, ids],
   );
-  const [[salesRows], [expenseRows]] = await Promise.all([salesQuery, expenseQuery]);
+  // Lo recibido como abono cuenta en el turno en que entró; lo devuelto, en el turno en que salió.
+  const depositQuery = db.query<RowDataPacket[]>(
+    `SELECT shift_id,
+            SUM(CASE WHEN method = 'efectivo' THEN IF(kind = 'refund', -amount_cents, amount_cents) ELSE 0 END) AS cash,
+            SUM(CASE WHEN method <> 'efectivo' THEN IF(kind = 'refund', -amount_cents, amount_cents) ELSE 0 END) AS transfer
+       FROM order_deposits WHERE business_id = ? AND shift_id IN (?) AND status <> 'voided' GROUP BY shift_id`,
+    [businessId, ids],
+  );
+  const [[salesRows], [expenseRows], [depositRows]] = await Promise.all([salesQuery, expenseQuery, depositQuery]);
   const sales = new Map(salesRows.map((r) => [r.shift_id, r]));
   const expenses = new Map(expenseRows.map((r) => [r.shift_id, r]));
+  const deposits = new Map(depositRows.map((r) => [r.shift_id, r]));
   return shifts.map((shift) => {
+    const deposits_cash_cents = num(deposits.get(shift.id)?.cash);
     const s = sales.get(shift.id);
     const e = expenses.get(shift.id);
     const sales_cash_cents = num(s?.cash);
@@ -101,12 +112,15 @@ async function computeTotals(db: Queryable, businessId: string, shifts: Shift[])
       opening_cash_cents: shift.opening_cash_cents,
       sales_cash_cents,
       sales_transfer_cents: num(s?.transfer),
+      sales_prepaid_cents: num(s?.prepaid),
       sales_total_cents,
       sales_count: num(s?.n),
+      deposits_cash_cents,
+      deposits_transfer_cents: num(deposits.get(shift.id)?.transfer),
       expenses_cash_cents,
       expenses_transfer_cents: num(e?.transfer),
       expenses_total_cents,
-      expected_cash_cents: shift.opening_cash_cents + sales_cash_cents - expenses_cash_cents,
+      expected_cash_cents: shift.opening_cash_cents + sales_cash_cents + deposits_cash_cents - expenses_cash_cents,
       net_balance_cents: sales_total_cents - expenses_total_cents,
     };
   });
@@ -133,6 +147,8 @@ function toClosing(r: RowDataPacket): ShiftClosing {
     closed_at: iso(r.closed_at),
     sales_cash_cents: num(r.sales_cash_cents),
     sales_transfer_cents: num(r.sales_transfer_cents),
+    deposits_cash_cents: num(r.deposits_cash_cents),
+    deposits_transfer_cents: num(r.deposits_transfer_cents),
     expenses_cash_cents: num(r.expenses_cash_cents),
     expenses_transfer_cents: num(r.expenses_transfer_cents),
     expected_cash_cents: num(r.expected_cash_cents),
@@ -187,8 +203,11 @@ export async function buildRangeReport(db: Queryable, businessId: string, from: 
     totals: {
       sales_cash_cents: sum("sales_cash_cents"),
       sales_transfer_cents: sum("sales_transfer_cents"),
+      sales_prepaid_cents: sum("sales_prepaid_cents"),
       sales_total_cents: sum("sales_total_cents"),
       sales_count: sum("sales_count"),
+      deposits_cash_cents: sum("deposits_cash_cents"),
+      deposits_transfer_cents: sum("deposits_transfer_cents"),
       expenses_cash_cents: sum("expenses_cash_cents"),
       expenses_transfer_cents: sum("expenses_transfer_cents"),
       expenses_total_cents: sum("expenses_total_cents"),
@@ -210,14 +229,15 @@ async function buildReportData(db: Queryable, businessId: string, shiftIds: stri
   const params = () => [businessId, shiftIds, ...(channel ? [channel] : [])];
 
   const filteredQuery = db.query<RowDataPacket[]>(
-    `SELECT COUNT(*) AS n, COALESCE(SUM(cash_cents), 0) AS cash,
-            COALESCE(SUM(transfer_cents), 0) AS transfer, COALESCE(SUM(total_cents), 0) AS total
+    `SELECT COUNT(*) AS n, COALESCE(SUM(cash_cents - prepaid_cash_cents), 0) AS cash,
+            COALESCE(SUM(transfer_cents - prepaid_transfer_cents), 0) AS transfer, COALESCE(SUM(total_cents), 0) AS total
        FROM sales WHERE business_id = ? AND shift_id IN (?) AND status = 'paid'${channelSql}`,
     params(),
   );
 
   const byChannelQuery = db.query<RowDataPacket[]>(
-    `SELECT channel, COUNT(*) AS n, SUM(cash_cents) AS cash, SUM(transfer_cents) AS transfer, SUM(total_cents) AS total
+    `SELECT channel, COUNT(*) AS n, SUM(cash_cents - prepaid_cash_cents) AS cash, SUM(transfer_cents - prepaid_transfer_cents) AS transfer,
+            SUM(prepaid_cash_cents + prepaid_transfer_cents) AS prepaid, SUM(total_cents) AS total
        FROM sales WHERE business_id = ? AND shift_id IN (?) AND status = 'paid'${channelSql}
       GROUP BY channel ORDER BY total DESC`,
     params(),
@@ -297,6 +317,7 @@ async function buildReportData(db: Queryable, businessId: string, shiftIds: stri
       count: num(r.n),
       cash_cents: num(r.cash),
       transfer_cents: num(r.transfer),
+      prepaid_cents: num(r.prepaid),
       total_cents: num(r.total),
     })),
     by_category: byCategory.map((r) => ({

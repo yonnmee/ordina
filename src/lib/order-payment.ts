@@ -1,12 +1,16 @@
 import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
+import { getBusiness } from "./accounts";
 import { resolveTransferBank } from "./banks";
 import { num, type Queryable } from "./db";
+import { depositsByOrder } from "./deposits";
 import type { Receipt } from "./fiscal/receipts";
 import { issueForSale, resolveSaleFiscal } from "./fiscal/saleReceipts";
 import type { Indicator } from "./fiscal/tax";
 import { HttpError } from "./http";
 import { PAYMENT_METHOD_LABEL, type PaymentMethod } from "./labels";
+import { formatRD } from "./money";
+import { splitOrderPayment } from "./order-split";
 import { schemaFeatures } from "./schema";
 
 export type LockedOrder = {
@@ -15,6 +19,7 @@ export type LockedOrder = {
   customer_name: string;
   status: string;
   total_cents: number;
+  deposit_cents: number;
   sale_id: string | null;
   /** Estado de la venta ligada: 'paid', 'voided' o null. */
   sale_status: "paid" | "voided" | null;
@@ -24,7 +29,7 @@ export type LockedOrder = {
 /** Lee y bloquea el pedido (FOR UPDATE) con el estado de su venta. 404 si no existe. */
 export async function lockOrder(conn: Queryable, businessId: string, id: string): Promise<LockedOrder> {
   const [rows] = await conn.query<RowDataPacket[]>(
-    `SELECT id, channel, customer_name, status, total_cents, sale_id${schemaFeatures().ordersPaidAt ? ", paid_at" : ""}
+    `SELECT id, channel, customer_name, status, total_cents, deposit_cents, sale_id${schemaFeatures().ordersPaidAt ? ", paid_at" : ""}
        FROM orders WHERE id = ? AND business_id = ? FOR UPDATE`,
     [id, businessId],
   );
@@ -41,6 +46,7 @@ export async function lockOrder(conn: Queryable, businessId: string, id: string)
     customer_name: String(r.customer_name),
     status: String(r.status),
     total_cents: num(r.total_cents),
+    deposit_cents: num(r.deposit_cents),
     sale_id: r.sale_id ?? null,
     sale_status: saleStatus,
     paid_at: r.paid_at ?? null,
@@ -52,7 +58,8 @@ export function isPaid(o: LockedOrder): boolean {
 }
 
 /**
- * Registra el cobro de un pedido como UNA venta pagada en el turno abierto (sales + sale_items).
+ * Registra el cobro de un pedido como UNA venta pagada en el turno abierto (sales + sale_items), por el total.
+ * `method` es cómo se paga el resto: lo que ya se abonó va en prepaid_* y no vuelve a sumar a la caja de este turno.
  * Efectivo entra a caja; tarjeta y transferencia van como "transferencia" (no entran a caja),
  * y la nota de la venta dice el método. Si toca, emite el comprobante fiscal en la misma transacción.
  */
@@ -80,11 +87,17 @@ export async function chargeOrder(
   if (itemsTotal !== total) throw new HttpError(409, "El total del pedido no coincide con sus productos.");
   if (!(total > 0)) throw new HttpError(409, "El pedido no tiene monto para cobrar.");
 
-  const cash = method === "efectivo" ? total : 0;
-  const transfer = total - cash;
-  const bank = method === "transferencia" ? await resolveTransferBank(conn, businessId, rawBank, transfer) : null;
+  const deposits = (await depositsByOrder(conn, businessId, [order.id])).get(order.id) ?? [];
+  const split = splitOrderPayment(total, deposits, method);
+  if (!split) throw new HttpError(409, "Los abonos de este pedido pasan de su total.");
+  const { cash_cents: cash, transfer_cents: transfer, card_cents: card } = split;
+  const prepaid = split.prepaid_cash_cents + split.prepaid_transfer_cents;
+  // El banco anotado en la venta es el del resto; el de cada abono está en order_deposits.
+  const bank = method === "transferencia" ? await resolveTransferBank(conn, businessId, rawBank, split.rest_cents) : null;
+  const symbol = prepaid > 0 ? (await getBusiness(conn, businessId))?.currency_symbol : undefined;
   const saleId = crypto.randomUUID();
-  const saleNote = `Pedido · ${order.customer_name} · ${PAYMENT_METHOD_LABEL[method]}`.slice(0, 1000);
+  const paidWith = [prepaid > 0 && `Abono ${formatRD(prepaid, symbol)}`, split.rest_cents > 0 && PAYMENT_METHOD_LABEL[method]].filter(Boolean).join(" + ");
+  const saleNote = `Pedido · ${order.customer_name} · ${paidWith}`.slice(0, 1000);
   // Si la base todavía no acepta 'app' en ventas, se anota como WhatsApp.
   const channel = order.channel === "app" && !schemaFeatures().salesApp ? "whatsapp" : order.channel;
   if (schemaFeatures().salesTransferBank) {
@@ -99,6 +112,9 @@ export async function chargeOrder(
        VALUES (?, ?, ?, ?, ?, ?, ?, 'paid', ?)`,
       [saleId, businessId, shiftId, channel, cash, transfer, total, saleNote],
     );
+  }
+  if (prepaid > 0) {
+    await conn.query(`UPDATE sales SET prepaid_cash_cents = ?, prepaid_transfer_cents = ? WHERE id = ?`, [split.prepaid_cash_cents, split.prepaid_transfer_cents, saleId]);
   }
   for (const it of items) {
     const qty = num(it.qty);
@@ -119,7 +135,6 @@ export async function chargeOrder(
       ],
     );
   }
-  const card = method === "tarjeta" ? total : 0;
   if (withTax && card > 0) await conn.query(`UPDATE sales SET card_cents = ? WHERE id = ?`, [card, saleId]);
   const receipt = fiscal
     ? await issueForSale(conn, fiscal, {

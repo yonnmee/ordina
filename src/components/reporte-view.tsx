@@ -3,6 +3,7 @@
 import { ArrowLeftRight, Banknote, Download, Lock, Printer, Scale, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { useState, type Ref } from "react";
 import { api } from "@/lib/client";
+import { depositRows } from "@/lib/deposit-rows";
 import { CHANNEL_LABEL, PAYMENT_SOURCE_LABEL, type Channel } from "@/lib/labels";
 import { describeDifference, formatRD, parseRdToCents } from "@/lib/money";
 import { parsePersonName, withoutDigits } from "@/lib/person-name";
@@ -224,6 +225,8 @@ export function ReporteView() {
                   ...(report.kind === "shift" ? [["Fondo inicial", report.totals.opening_cash_cents]] : []),
                   ["Ventas en efectivo", t.sales_cash_cents],
                   ["Ventas por transferencia", t.sales_transfer_cents],
+                  ...(t.sales_prepaid_cents > 0 ? [["Ventas pagadas antes con abono", t.sales_prepaid_cents]] : []),
+                  ...depositRows(t),
                   ["Gastos de caja", -t.expenses_cash_cents],
                   ["Gastos por transferencia", -t.expenses_transfer_cents],
                 ].map(([label, value]) => (
@@ -410,6 +413,7 @@ function SavedClosing({ report }: { report: ShiftReport }) {
     ["Fecha y hora", formatDateTime(c.closed_at)],
     ["Ventas en efectivo", formatRD(c.sales_cash_cents)],
     ["Ventas por transferencia", formatRD(c.sales_transfer_cents)],
+    ...depositRows(c).map(([label, cents]): [string, string] => [label, formatRD(cents)]),
     ["Gastos de caja", formatRD(c.expenses_cash_cents)],
     ["Gastos por transferencia", formatRD(c.expenses_transfer_cents)],
     ["Efectivo esperado", formatRD(c.expected_cash_cents)],

@@ -35,8 +35,9 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       await conn.query(
         `INSERT INTO shift_closings
            (id, business_id, shift_id, closed_by, sales_cash_cents, sales_transfer_cents, expenses_cash_cents,
-            expenses_transfer_cents, expected_cash_cents, counted_cash_cents, difference_cents, closing_note)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            expenses_transfer_cents, expected_cash_cents, counted_cash_cents, difference_cents, closing_note,
+            deposits_cash_cents, deposits_transfer_cents)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           crypto.randomUUID(),
           businessId,
@@ -50,6 +51,8 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
           counted,
           counted - t.expected_cash_cents,
           note,
+          t.deposits_cash_cents,
+          t.deposits_transfer_cents,
         ],
       );
       await conn.query(`UPDATE shifts SET status = 'closed' WHERE id = ? AND business_id = ?`, [shift.id, businessId]);

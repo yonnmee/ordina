@@ -18,13 +18,16 @@ import {
   type PaymentMethod,
 } from "@/lib/labels";
 import { formatRD, parseRdToCents } from "@/lib/money";
+import { orderBalance } from "@/lib/business";
 import { formatDateTimeShort } from "@/lib/time";
-import type { CatalogItem, Order } from "@/lib/types";
+import type { CatalogItem, Order, OrderDeposit } from "@/lib/types";
 import { BankPicker, useBanks } from "./banks";
+import { CASH_DEPOSIT, type DepositHow, DepositMethod, useDepositProblem } from "./deposit-fields";
 import { ColumnResizer, useColumnWidths, type ColumnDef } from "./column-resize";
 import { effectiveChoice, type IssuedReceipt, IssuedNotice, NO_RECEIPT, receiptBody, ReceiptPicker, receiptProblem, useSaleFiscal } from "./fiscal-sale";
+import { ReceiptButton, ReceiptNotice } from "./sale-receipt";
 import { useShift } from "./shift-context";
-import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, Modal, MoneyInput, QtyInput, SearchInput, Segmented, Textarea, useToast, Amount } from "./ui";
+import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, Modal, MoneyInput, QtyInput, SearchInput, Segmented, Textarea, useToast, Amount, VoidDialog } from "./ui";
 import { updateApi, useApi } from "./use-api";
 
 type StatusFilter = OrderState | "unpaid" | "all";
@@ -169,7 +172,10 @@ export function PedidosView() {
   const [paying, setPaying] = useState<Order | null>(null);
   const [issued, setIssued] = useState<IssuedReceipt | null>(null);
   const [cancelling, setCancelling] = useState<Order | null>(null);
-  const [detail, setDetail] = useState<Order | null>(null);
+  const [soldId, setSoldId] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  // Se busca en la lista vigente: al registrar o anular un abono, los datos abiertos cambian también.
+  const detail = orders.find((o) => o.id === detailId) ?? null;
 
   const counts = useMemo(() => {
     const map = new Map<StatusFilter, number>();
@@ -193,7 +199,7 @@ export function PedidosView() {
   const pending = orders.filter((o) => orderState(o.status) === "pending");
   const unpaid = orders.filter((o) => o.status !== "cancelled" && !o.paid);
   const deliveredUnpaid = unpaid.filter((o) => o.status === "delivered");
-  const unpaidCents = unpaid.reduce((s, o) => s + o.total_cents - o.deposit_cents, 0);
+  const unpaidCents = unpaid.reduce((s, o) => s + orderBalance(o), 0);
 
   async function changeState(order: Order, to: OrderState) {
     if (to === orderState(order.status)) return;
@@ -248,7 +254,7 @@ export function PedidosView() {
             if (v === "paid") setPaying(o);
           }}
         />
-        {o.paid && o.sale_id && <p className="text-[11px] text-pos-slate">Venta registrada</p>}
+        {o.paid && o.sale_id && <ReceiptButton saleId={o.sale_id} />}
         {o.paid && !o.sale_id && <p className="text-[11px] text-pos-slate">Cobrado aparte</p>}
         {voidedSale && !o.paid && <p className="text-[11px] text-pos-slate">Venta anulada</p>}
       </div>
@@ -302,7 +308,7 @@ export function PedidosView() {
           .
         </Alert>
       )}
-      {issued && <IssuedNotice receipt={issued} />}
+      {issued ? <IssuedNotice receipt={issued} /> : soldId && <ReceiptNotice saleId={soldId} />}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <SearchInput label="Buscar pedidos" placeholder="Cliente, teléfono, No. Orden o producto" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -384,7 +390,7 @@ export function PedidosView() {
                 <li key={o.id} className={cx("flex flex-col gap-3 px-5 py-4 text-sm", cancelled && "text-pos-slate")}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <button type="button" onClick={() => setDetail(o)} className="text-left text-base leading-snug font-semibold break-words text-pos-link underline-offset-2">
+                      <button type="button" onClick={() => setDetailId(o.id)} className="text-left text-base leading-snug font-semibold break-words text-pos-link underline-offset-2">
                         {o.customer_name}
                       </button>
                       <p className="mt-0.5 text-[13px] text-pos-slate">{[label, o.taken_by].filter(Boolean).join(" · ")}</p>
@@ -475,7 +481,7 @@ export function PedidosView() {
                             <td rowSpan={span} className="px-2 py-3">
                               <button
                                 type="button"
-                                onClick={() => setDetail(o)}
+                                onClick={() => setDetailId(o.id)}
                                 className="max-w-full text-left font-semibold break-words text-pos-link underline-offset-2 hover:underline"
                                 title="Ver datos del pedido"
                               >
@@ -528,39 +534,51 @@ export function PedidosView() {
       <NewOrderDialog
         open={creating}
         defaultTakenBy={shift?.opened_by ?? ""}
+        hasShift={!!shift}
         onClose={() => setCreating(false)}
         onSaved={async (name, total) => {
           setCreating(false);
           toast.show(`Pedido de ${name} creado · ${formatRD(total)}`);
           setStatus("pending");
-          await load();
+          await Promise.all([load(), refreshShift()]);
         }}
       />
       <PayDialog
         order={paying}
         hasShift={!!shift}
         onClose={() => setPaying(null)}
-        onDone={async (receipt) => {
+        onDone={async (saleId, receipt) => {
           const o = paying!;
           setPaying(null);
           setIssued(receipt);
-          toast.show(`Pago registrado · ${o.customer_name} · ${formatRD(o.total_cents)}`);
+          setSoldId(saleId);
+          toast.show(`Pago registrado · ${o.customer_name} · ${formatRD(orderBalance(o))}`);
           await Promise.all([load(), refreshShift()]);
         }}
         onStale={load}
       />
       <CancelDialog
         order={cancelling}
+        hasShift={!!shift}
         onClose={() => setCancelling(null)}
         onDone={async () => {
           const o = cancelling!;
           setCancelling(null);
           toast.show(`Pedido de ${o.customer_name} cancelado`);
-          await load();
+          await Promise.all([load(), refreshShift()]);
         }}
         onStale={load}
       />
-      <DetailDialog order={detail} onClose={() => setDetail(null)} />
+      <DetailDialog
+        order={detail}
+        hasShift={!!shift}
+        onClose={() => setDetailId(null)}
+        onChanged={async (message) => {
+          toast.show(message);
+          await Promise.all([load(), refreshShift()]);
+        }}
+        onStale={load}
+      />
       {toast.node}
     </div>
   );
@@ -568,7 +586,20 @@ export function PedidosView() {
 
 /* ---------- Datos del pedido ---------- */
 
-function DetailDialog({ order: o, onClose }: { order: Order | null; onClose: () => void }) {
+function DetailDialog({
+  order: o,
+  hasShift,
+  onClose,
+  onChanged,
+  onStale,
+}: {
+  order: Order | null;
+  hasShift: boolean;
+  onClose: () => void;
+  onChanged: (message: string) => Promise<void>;
+  onStale: () => Promise<void>;
+}) {
+  const [voiding, setVoiding] = useState<OrderDeposit | null>(null);
   if (!o) return <Modal open={false} title="" onClose={onClose}>{null}</Modal>;
   const label = orderLabel(o);
   const rows: [string, string | null][] = [
@@ -591,9 +622,23 @@ function DetailDialog({ order: o, onClose }: { order: Order | null; onClose: () 
           (o.payment_method === "efectivo" && o.cash_tendered_cents ? ` · paga con ${formatRD(o.cash_tendered_cents)}` : "")
         : null,
     ],
-    ["Abono", o.deposit_cents > 0 ? formatRD(o.deposit_cents) : null],
     ["Total", formatRD(o.total_cents)],
+    ["Falta por cobrar", o.deposit_cents > 0 && orderBalance(o) > 0 ? formatRD(orderBalance(o)) : null],
   ];
+  if (voiding) {
+    return (
+      <VoidDialog
+        open
+        what={`abono de ${formatRD(voiding.amount_cents)}`}
+        onClose={() => setVoiding(null)}
+        onConfirm={async (reason) => {
+          await api(`/api/orders/${o.id}/deposits/${voiding.id}/void`, { body: { void_reason: reason } });
+          setVoiding(null);
+          await onChanged("Abono anulado");
+        }}
+      />
+    );
+  }
   return (
     <Modal open title={o.customer_name} onClose={onClose}>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
@@ -606,6 +651,29 @@ function DetailDialog({ order: o, onClose }: { order: Order | null; onClose: () 
             </div>
           ))}
       </dl>
+      {o.deposits.length > 0 && (
+        <div className="mt-4">
+          <p className="text-xs font-medium text-pos-slate">Abonos</p>
+          <ul className="mt-1 divide-y divide-pos-line text-sm">
+            {o.deposits.map((d) => (
+              <li key={d.id} className="flex items-center justify-between gap-3 py-2">
+                <span className="min-w-0">
+                  <span className="font-semibold whitespace-nowrap tabular-nums">{formatRD(d.amount_cents)}</span>
+                  <span className="block text-xs text-pos-slate">
+                    {formatDateTimeShort(d.created_at)} · {d.method ? PAYMENT_METHOD_LABEL[d.method] : "Anotado antes, no entró en la caja"}
+                  </span>
+                </span>
+                {d.can_void && !o.paid && (
+                  <Button size="sm" variant="ghost" onClick={() => setVoiding(d)}>
+                    Anular
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {orderBalance(o) > 0 && <AddDeposit key={o.id} order={o} hasShift={hasShift} onSaved={onChanged} onStale={onStale} />}
       {o.notes && (
         <div className="mt-4">
           <p className="text-xs font-medium text-pos-slate">Notas</p>
@@ -621,16 +689,90 @@ function DetailDialog({ order: o, onClose }: { order: Order | null; onClose: () 
   );
 }
 
+/** Registrar un abono de un pedido que ya existe. */
+function AddDeposit({ order, hasShift, onSaved, onStale }: { order: Order; hasShift: boolean; onSaved: (message: string) => Promise<void>; onStale: () => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState("");
+  const [how, setHow] = useState<DepositHow>(CASH_DEPOSIT);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const problem = useDepositProblem();
+  if (!open) {
+    return (
+      <div className="mt-4">
+        <Button size="sm" variant="soft" onClick={() => setOpen(true)}>
+          <HandCoins aria-hidden /> Registrar abono
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <form
+      className="mt-4 flex flex-col gap-3 rounded-2xl border border-pos-edge bg-pos-soft p-3.5"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setError(null);
+        const cents = parseRdToCents(amount);
+        if (!cents) return setError("Escribe un monto válido (máximo 2 decimales).");
+        if (cents > orderBalance(order)) return setError(`Solo faltan ${formatRD(orderBalance(order))} por cobrar.`);
+        const missing = problem(how);
+        if (missing) return setError(missing);
+        setBusy(true);
+        try {
+          await api(`/api/orders/${order.id}/deposits`, { body: { amount_cents: cents, method: how.method, transfer_bank: how.bank || undefined } });
+          setOpen(false);
+          setAmount("");
+          setHow(CASH_DEPOSIT);
+          await onSaved(`Abono registrado · ${formatRD(cents)}`);
+        } catch (err) {
+          setError((err as Error).message);
+          if ((err as { status?: number }).status === 409) await onStale();
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <Field label="Abono recibido">{(id) => <MoneyInput id={id} value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus />}</Field>
+      <DepositMethod label="¿Cómo lo pagó?" value={how} onChange={setHow} />
+      <p className="text-xs text-pos-slate">Entra en el turno abierto. Al cobrar el pedido solo se cobra el resto.</p>
+      {!hasShift && <NoShift />}
+      {error && <Alert tone="error">{error}</Alert>}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+          Volver
+        </Button>
+        <Button type="submit" variant="primary" disabled={busy || !hasShift}>
+          {busy ? "Guardando…" : "Guardar abono"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function NoShift() {
+  return (
+    <Alert tone="error">
+      No hay turno abierto.{" "}
+      <Link href="/flujo-de-caja" className="underline">
+        Abre uno en Flujo de caja
+      </Link>
+      .
+    </Alert>
+  );
+}
+
 /* ---------- Nuevo pedido ---------- */
 
 function NewOrderDialog({
   open,
   defaultTakenBy,
+  hasShift,
   onClose,
   onSaved,
 }: {
   open: boolean;
   defaultTakenBy: string;
+  hasShift: boolean;
   onClose: () => void;
   onSaved: (name: string, total: number) => Promise<void>;
 }) {
@@ -640,6 +782,8 @@ function NewOrderDialog({
   const [phone, setPhone] = useState("");
   const [when, setWhen] = useState("");
   const [deposit, setDeposit] = useState("");
+  const [depositHow, setDepositHow] = useState<DepositHow>(CASH_DEPOSIT);
+  const depositProblem = useDepositProblem();
   const [notes, setNotes] = useState("");
   const [takenBy, setTakenBy] = useState("");
   const [search, setSearch] = useState("");
@@ -653,6 +797,7 @@ function NewOrderDialog({
     setPhone("");
     setWhen("");
     setDeposit("");
+    setDepositHow(CASH_DEPOSIT);
     setNotes("");
     setTakenBy(defaultTakenBy);
     setSearch("");
@@ -684,6 +829,9 @@ function NewOrderDialog({
       if (c === null) return setError("El abono no es un monto válido (máximo 2 decimales).");
       if (c > total) return setError("El abono no puede ser mayor que el total.");
       depositCents = c;
+      if (c > 0 && !hasShift) return setError("Para recibir un abono abre un turno en Flujo de caja, o crea el pedido sin abono.");
+      const missing = c > 0 ? depositProblem(depositHow) : null;
+      if (missing) return setError(missing);
     }
     let scheduled: string | null = null;
     if (when) {
@@ -700,6 +848,8 @@ function NewOrderDialog({
           customer_phone: phone.trim() || null,
           scheduled_for: scheduled,
           deposit_cents: depositCents,
+          deposit_method: depositCents > 0 ? depositHow.method : undefined,
+          deposit_bank: (depositCents > 0 && depositHow.bank) || undefined,
           notes: notes.trim() || null,
           taken_by: takenBy.trim() || null,
           items: lines.map((c) => ({ catalog_item_id: c.id, quantity: qty[c.id] })),
@@ -770,13 +920,14 @@ function NewOrderDialog({
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="Abono recibido (opcional)" hint="Informativo: el total se cobra una sola vez al entregar.">
+          <Field label="Abono recibido (opcional)" hint={hasShift ? "Entra hoy en la caja o el banco. Después solo se cobra el resto." : "Para recibir un abono, abre un turno."}>
             {(id) => <MoneyInput id={id} value={deposit} onChange={(e) => setDeposit(e.target.value)} />}
           </Field>
           <Field label="Nota (opcional)">
             {(id) => <Textarea id={id} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} placeholder="Dirección, sin cebolla…" />}
           </Field>
         </div>
+        {!!parseRdToCents(deposit) && <DepositMethod label="¿Cómo pagó el abono?" value={depositHow} onChange={setDepositHow} />}
 
         <div className="flex items-center justify-between rounded-2xl bg-pos-soft px-4 py-3">
           <span className="text-sm font-medium text-pos-slate">Total</span>
@@ -811,7 +962,7 @@ function PayDialog({
   order: Order | null;
   hasShift: boolean;
   onClose: () => void;
-  onDone: (receipt: IssuedReceipt | null) => Promise<void>;
+  onDone: (saleId: string, receipt: IssuedReceipt | null) => Promise<void>;
   onStale: () => Promise<void>;
 }) {
   const [method, setMethod] = useState<PaymentMethod>("efectivo");
@@ -833,7 +984,8 @@ function PayDialog({
 
   if (!order) return <Modal open={false} title="" onClose={onClose}>{null}</Modal>;
   const receipt = effectiveChoice(fiscal.info, choice);
-  const needsBank = method === "transferencia" && banks.some((b) => b.is_active);
+  const balance = orderBalance(order);
+  const needsBank = balance > 0 && method === "transferencia" && banks.some((b) => b.is_active);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -844,10 +996,10 @@ function PayDialog({
     if (missing) return setError(missing);
     setBusy(true);
     try {
-      const d = await api<{ receipt: IssuedReceipt | null }>(`/api/orders/${order!.id}/payment`, {
+      const d = await api<{ sale_id: string; receipt: IssuedReceipt | null }>(`/api/orders/${order!.id}/payment`, {
         body: { method, transfer_bank: needsBank ? bank : undefined, fiscal: fiscal.info ? receiptBody(receipt) : undefined },
       });
-      await onDone(d.receipt);
+      await onDone(d.sale_id, d.receipt);
     } catch (err) {
       setError((err as Error).message);
       if ((err as { status?: number }).status === 409) await onStale();
@@ -860,40 +1012,41 @@ function PayDialog({
     <Modal open title={`Pago del pedido de ${order.customer_name}`} onClose={onClose}>
       <form className="flex flex-col gap-4" onSubmit={submit}>
         <div className="flex items-center justify-between rounded-2xl bg-pos-soft px-4 py-3">
-          <span className="text-sm font-medium text-pos-slate">Total del pedido</span>
+          <span className="text-sm font-medium text-pos-slate">{order.deposit_cents > 0 ? "Falta por cobrar" : "Total del pedido"}</span>
           <span className="text-2xl font-bold">
-            <Amount value={formatRD(order.total_cents)} />
+            <Amount value={formatRD(balance)} />
           </span>
         </div>
         {order.deposit_cents > 0 && (
-          <p className="text-xs text-pos-slate">Abono anotado: {formatRD(order.deposit_cents)}. El pago se registra por el total, una sola vez.</p>
+          <div className="flex flex-col gap-1 text-xs text-pos-slate">
+            <p>
+              Total {formatRD(order.total_cents)}, menos {formatRD(order.deposit_cents)} de abono ya recibido.
+            </p>
+            {order.deposits.some((d) => !d.method) && (
+              <p>El abono se anotó antes de que Ordina los contara en la caja. Si ese dinero no se recibió, anúlalo en los datos del pedido.</p>
+            )}
+          </div>
         )}
-        <Field label="Método de pago">
-          {() => (
-            <Segmented<PaymentMethod>
-              label="Método de pago"
-              size="sm"
-              value={method}
-              onChange={setMethod}
-              options={PAYMENT_METHODS.map((m) => ({ value: m, label: PAYMENT_METHOD_LABEL[m] }))}
-            />
-          )}
-        </Field>
-        {method === "transferencia" && <BankPicker banks={banks} value={bank} onChange={setBank} error={banksError} />}
+        {balance > 0 && (
+          <Field label={order.deposit_cents > 0 ? "¿Cómo paga el resto?" : "Método de pago"}>
+            {() => (
+              <Segmented<PaymentMethod>
+                label="Método de pago"
+                size="sm"
+                value={method}
+                onChange={setMethod}
+                options={PAYMENT_METHODS.map((m) => ({ value: m, label: PAYMENT_METHOD_LABEL[m] }))}
+              />
+            )}
+          </Field>
+        )}
+        {balance > 0 && method === "transferencia" && <BankPicker banks={banks} value={bank} onChange={setBank} error={banksError} />}
         {fiscal.available && <ReceiptPicker fiscal={fiscal} value={choice} onChange={setChoice} totalCents={order.total_cents} />}
         <p className="text-xs text-pos-slate">
-          Se registra una venta pagada en el turno abierto y aparece en Reportes y en el cierre de caja.
-          {method === "tarjeta" ? " Tarjeta no entra a la caja de efectivo: se cuenta con las transferencias." : ""}
+          Se registra una venta pagada en el turno abierto{order.deposit_cents > 0 ? ` por ${formatRD(order.total_cents)}; a la caja de hoy solo entra lo que falta` : ""}. Aparece en Reportes y en el cierre de caja.
+          {balance > 0 && method === "tarjeta" ? " Tarjeta no entra a la caja de efectivo: se cuenta con las transferencias." : ""}
         </p>
-        {!hasShift && (
-          <Alert tone="error">
-            No hay turno abierto.{" "}
-            <Link href="/flujo-de-caja" className="underline">
-              Abre uno en Flujo de caja
-            </Link>
-            .
-          </Alert>
-        )}
+        {!hasShift && <NoShift />}
         {error && <Alert tone="error">{error}</Alert>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>
@@ -912,11 +1065,13 @@ function PayDialog({
 
 function CancelDialog({
   order,
+  hasShift,
   onClose,
   onDone,
   onStale,
 }: {
   order: Order | null;
+  hasShift: boolean;
   onClose: () => void;
   onDone: () => Promise<void>;
   onStale: () => Promise<void>;
@@ -924,25 +1079,34 @@ function CancelDialog({
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [refund, setRefund] = useState<"yes" | "no" | null>(null);
+  const [how, setHow] = useState<DepositHow>(CASH_DEPOSIT);
+  const problem = useDepositProblem();
   useEffect(() => {
     if (order) {
       setReason("");
+      setRefund(null);
+      setHow({ method: order.deposits[0]?.method ?? "efectivo", bank: "" });
       setError(null);
     }
   }, [order]);
 
   if (!order) return <Modal open={false} title="" onClose={onClose}>{null}</Modal>;
 
+  const hasDeposit = order.deposit_cents > 0;
   return (
     <Modal open title={`Cancelar pedido de ${order.customer_name}`} onClose={onClose}>
       <form
         className="flex flex-col gap-4"
         onSubmit={async (e) => {
           e.preventDefault();
-          setBusy(true);
           setError(null);
+          if (hasDeposit && !refund) return setError("Indica si devolviste el abono.");
+          const missing = refund === "yes" ? problem(how) : null;
+          if (missing) return setError(missing);
+          setBusy(true);
           try {
-            await api(`/api/orders/${order.id}/state`, { body: { from: order.status, to: "cancelled", reason: reason.trim() || null } });
+            await api(`/api/orders/${order.id}/state`, { body: { from: order.status, to: "cancelled", reason: reason.trim() || null, refund: refund === "yes" ? { method: how.method, transfer_bank: how.bank || undefined } : undefined } });
             await onDone();
           } catch (err) {
             setError((err as Error).message);
@@ -953,9 +1117,26 @@ function CancelDialog({
         }}
       >
         <p className="text-sm text-pos-slate">
-          No se borra: queda como cancelado en la lista. Total {formatRD(order.total_cents)}
-          {order.deposit_cents > 0 ? `; recuerda devolver el abono de ${formatRD(order.deposit_cents)} si aplica.` : "."}
+          No se borra: queda como cancelado en la lista. Total {formatRD(order.total_cents)}.
         </p>
+        {hasDeposit && (
+          <Field label={`Abono de ${formatRD(order.deposit_cents)}`} hint={refund === "yes" ? "Sale del turno abierto." : refund === "no" ? "El dinero se queda en el negocio y no cuenta como venta." : undefined}>
+            {() => (
+              <Segmented<"yes" | "no">
+                label="¿Devolviste el abono?"
+                size="sm"
+                value={refund as "yes" | "no"}
+                onChange={setRefund}
+                options={[
+                  { value: "yes", label: "Se devuelve" },
+                  { value: "no", label: "No se devuelve" },
+                ]}
+              />
+            )}
+          </Field>
+        )}
+        {refund === "yes" && <DepositMethod label="¿Cómo lo devuelves?" value={how} onChange={setHow} />}
+        {refund === "yes" && !hasShift && <NoShift />}
         <Field label="Motivo (opcional)">
           {(id) => <Textarea id={id} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />}
         </Field>
@@ -964,7 +1145,7 @@ function CancelDialog({
           <Button type="button" variant="ghost" onClick={onClose}>
             Volver
           </Button>
-          <Button type="submit" variant="danger" disabled={busy}>
+          <Button type="submit" variant="danger" disabled={busy || (refund === "yes" && !hasShift)}>
             {busy ? "Cancelando…" : "Cancelar pedido"}
           </Button>
         </div>

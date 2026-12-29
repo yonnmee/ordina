@@ -15,6 +15,7 @@ import { BankPicker, useBanks } from "./banks";
 import { useBusiness } from "./business-context";
 import { effectiveChoice, type IssuedReceipt, IssuedNotice, NO_RECEIPT, priceFor, receiptBody, ReceiptPicker, receiptProblem, useSaleFiscal } from "./fiscal-sale";
 import { ItbisSelect, VoidCodeSelect } from "./impuestos/shared";
+import { ReceiptButton, ReceiptNotice } from "./sale-receipt";
 import { useShift } from "./shift-context";
 import {
   Alert,
@@ -52,7 +53,9 @@ type Line = {
 
 type Method = "cash" | "card" | "transfer" | "mixed";
 
-function paymentLabel(s: Pick<Sale, "cash_cents" | "transfer_cents" | "card_cents" | "transfer_bank">, bankName: (id: string) => string) {
+function paymentLabel(s: Pick<Sale, "cash_cents" | "transfer_cents" | "card_cents" | "transfer_bank" | "prepaid_cash_cents" | "prepaid_transfer_cents">, bankName: (id: string) => string): string {
+  const prepaid = s.prepaid_cash_cents + s.prepaid_transfer_cents;
+  if (prepaid > 0) return `Incluye abono ${formatRD(prepaid)}`;
   const bank = s.transfer_bank ? ` · ${bankName(s.transfer_bank)}` : "";
   if (s.card_cents > 0) return "Tarjeta";
   if (s.cash_cents > 0 && s.transfer_cents > 0) return `Mixto${bank}`;
@@ -101,6 +104,7 @@ export function VentaView() {
   const fiscal = useSaleFiscal();
   const [receiptChoice, setReceiptChoice] = useState(NO_RECEIPT);
   const [issued, setIssued] = useState<IssuedReceipt | null>(null);
+  const [soldId, setSoldId] = useState<string | null>(null);
   const [voidCode, setVoidCode] = useState<VoidCode>("04");
   const [saving, setSaving] = useState(false);
   const [saleError, setSaleError] = useState<string | null>(null);
@@ -151,6 +155,7 @@ export function VentaView() {
 
   function addItem(item: CatalogItem) {
     setIssued(null);
+    setSoldId(null);
     setLines((prev) => {
       const found = prev.find((l) => l.catalog_item_id === item.id);
       if (found) return prev.map((l) => (l === found ? { ...l, quantity: Math.min(1000, l.quantity + 1) } : l));
@@ -196,7 +201,7 @@ export function VentaView() {
     if (missing) return setSaleError(missing);
     setSaving(true);
     try {
-      const sale = await api<{ receipt: IssuedReceipt | null }>("/api/sales", {
+      const sale = await api<{ id: string; receipt: IssuedReceipt | null }>("/api/sales", {
         body: {
           channel,
           customer_name: customerName || null,
@@ -217,6 +222,7 @@ export function VentaView() {
       });
       toast.show(`Venta registrada · ${formatRD(total)}`);
       setIssued(sale.receipt);
+      setSoldId(sale.id);
       resetCart();
       // La venta ya quedó guardada: la lista y los totales se actualizan por detrás.
       void loadSales();
@@ -513,7 +519,7 @@ export function VentaView() {
             </div>
 
             {saleError && <Alert tone="error">{saleError}</Alert>}
-            {issued && <IssuedNotice receipt={issued} />}
+            {issued ? <IssuedNotice receipt={issued} /> : soldId && <ReceiptNotice saleId={soldId} />}
 
             <Button variant="primary" size="lg" disabled={!shift || saving || lines.length === 0 || customerMissing || !mixedOk || (needsBank && !bank) || (needsAuth && !adminPassword)} onClick={confirmSale} className="w-full">
               <Check aria-hidden /> {saving ? "Guardando…" : "Confirmar venta"}
@@ -630,6 +636,7 @@ export function VentaView() {
         withItbis={!!fiscal.info}
         onAdd={(name, cents, indicator) => {
           setIssued(null);
+          setSoldId(null);
           setLines((prev) => [...prev, { key: `libre-${crypto.randomUUID()}`, catalog_item_id: null, name, unit_price_cents: cents, quantity: 1, billing_indicator: indicator }]);
           setFreeOpen(false);
         }}
@@ -653,9 +660,9 @@ export function VentaView() {
   );
 }
 
-/** Comprobante de una venta en la lista, con enlace para imprimirlo. */
+/** Comprobante de una venta en la lista, con enlace para imprimirlo. Sin comprobante vigente, su recibo simple. */
 function SaleReceipt({ sale }: { sale: Sale }) {
-  if (!sale.receipt) return null;
+  if (!sale.receipt) return <ReceiptButton saleId={sale.id} />;
   return (
     <a
       href={`/api/fiscal/receipts/${sale.receipt.id}/ticket?print=1`}

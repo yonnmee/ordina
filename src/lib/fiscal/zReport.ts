@@ -38,6 +38,8 @@ export type ZReport = {
   cash: {
     opening_cents: number;
     sales_cents: number;
+    /** Abonos en efectivo recibidos menos devueltos. Los Z guardados antes de la 016 no lo traen. */
+    deposits_cents?: number;
     expenses_cents: number;
     expected_cents: number;
     /** null mientras algún turno siga abierto. */
@@ -134,6 +136,7 @@ async function computeZ(db: Queryable, profile: FiscalProfile, shifts: Shift[], 
     cash: {
       opening_cents: sum("opening_cash_cents"),
       sales_cents: sum("sales_cash_cents"),
+      deposits_cents: sum("deposits_cash_cents"),
       expenses_cents: sum("expenses_cash_cents"),
       expected_cents: sum("expected_cash_cents"),
       counted_cents: allClosed ? closings.reduce((s, c) => s + c!.counted_cash_cents, 0) : null,
