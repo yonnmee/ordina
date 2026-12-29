@@ -2,11 +2,19 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Landing } from "@/components/landing/landing";
 import { googleReady, pendingGoogle } from "@/lib/google";
+import { planPrice, PLANS } from "@/lib/plans";
 import { pageSession } from "@/lib/session";
+import { SITE_URL } from "@/lib/site";
 import { turnstileSiteKey } from "@/lib/turnstile";
 import { LoginForm, type LoginNotice } from "./login-form";
 
-export const metadata: Metadata = { title: "Iniciar sesión · Ordina" };
+/** La única página que Google puede mostrar. Se abre en / y en /login; `canonical` le dice que la principal es /. */
+export const metadata: Metadata = {
+  title: "Ordina: punto de venta para negocios en República Dominicana",
+  description: `Registra ventas, gastos, pedidos e inventario y cuadra tu caja en cada turno, desde el teléfono o la computadora. Planes desde ${planPrice(PLANS[0])} al mes + ITBIS.`,
+  robots: { index: true, follow: true },
+  alternates: { canonical: `${SITE_URL}/` },
+};
 
 /** Qué pasó al volver de Google (/login?google=…). Solo se muestran estos textos, nunca lo que traiga la dirección. */
 const GOOGLE_NOTICES: Record<string, LoginNotice> = {
