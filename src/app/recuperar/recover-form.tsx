@@ -73,7 +73,7 @@ export function RecoverForm({ siteKey }: { siteKey: string | null }) {
           {busy ? "Enviando…" : "Enviar código"}
         </Button>
         <p className="text-center text-sm text-pos-slate">
-          <Link href="/login" className="font-semibold text-pos-link underline-offset-2 hover:underline">
+          <Link href="/login?entrar=1" className="font-semibold text-pos-link underline-offset-2 hover:underline">
             Volver a iniciar sesión
           </Link>
         </p>

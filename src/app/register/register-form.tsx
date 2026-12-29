@@ -94,7 +94,7 @@ export function RegisterForm({ google, siteKey }: { google: boolean; siteKey: st
         </Button>
         <p className="-my-2.5 text-center text-sm text-pos-slate">
           ¿Ya tienes cuenta?{" "}
-          <Link href="/login" className="inline-block py-3 font-semibold text-pos-link underline-offset-2 hover:underline">
+          <Link href="/login?entrar=1" className="inline-block py-3 font-semibold text-pos-link underline-offset-2 hover:underline">
             Inicia sesión
           </Link>
         </p>

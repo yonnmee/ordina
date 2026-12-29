@@ -3,11 +3,11 @@ import type { ReactNode } from "react";
 import { OrdinaLogo } from "./logo";
 
 /** Tarjeta blanca de los formularios sin sesión. */
-export function AuthCard({ title, text, level: Title = "h1", children }: { title: string; text?: string; level?: "h1" | "h2"; children: ReactNode }) {
+function AuthCard({ title, text, children }: { title: string; text?: string; children: ReactNode }) {
   return (
     <div className="w-full rounded-panel border border-pos-edge bg-pos-card shadow-float">
       <div className="px-5 pt-5 text-center sm:px-8 sm:pt-7">
-        <Title className="text-2xl leading-tight font-bold tracking-tight text-pos-ink">{title}</Title>
+        <h1 className="text-2xl leading-tight font-bold tracking-tight text-pos-ink">{title}</h1>
         {text && <p className="mt-1.5 text-sm text-pos-slate">{text}</p>}
       </div>
       {children}

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useTurnstile } from "@/components/turnstile";
 import { Alert, Button, Field, Input } from "@/components/ui";
-import { AuthCard } from "@/components/auth-shell";
 import { GoogleOption } from "@/components/google-button";
 import { api } from "@/lib/client";
 
@@ -18,23 +17,21 @@ export function LoginForm({ google, notice, initialEmail, siteKey }: { google: b
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
 
-  // Foco en el primer campo que falta, sin mover la página (y sin pisar un enlace como /login#planes).
+  // Foco en el primer campo que falta. Espera un cuadro: la ventana se abre después de este efecto y pone el foco en «Cerrar».
   useEffect(() => {
-    if (window.location.hash) return;
-    form.current?.querySelector<HTMLInputElement>(initialEmail ? "input[type=password]" : "input[type=email]")?.focus({ preventScroll: true });
+    const frame = requestAnimationFrame(() =>
+      form.current?.querySelector<HTMLInputElement>(initialEmail ? "input[type=password]" : "input[type=email]")?.focus({ preventScroll: true }),
+    );
+    return () => cancelAnimationFrame(frame);
   }, [initialEmail]);
 
   return (
-    <AuthCard title="Inicia sesión" level="h2">
-      {notice && (
-        <div className="px-5 pt-4 sm:px-8">
-          <Alert tone={notice.tone}>{notice.text}</Alert>
-        </div>
-      )}
-      {google && <GoogleOption divider="o con tu correo" />}
+    <div className="flex flex-col gap-4">
+      {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
+      {google && <GoogleOption divider="o con tu correo" className="" />}
       <form
         ref={form}
-        className="flex flex-col gap-3.5 px-5 pt-4 pb-5 sm:px-8 sm:pb-6"
+        className="flex flex-col gap-3.5"
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
@@ -74,6 +71,6 @@ export function LoginForm({ google, notice, initialEmail, siteKey }: { google: b
           </Link>
         </p>
       </form>
-    </AuthCard>
+    </div>
   );
 }
