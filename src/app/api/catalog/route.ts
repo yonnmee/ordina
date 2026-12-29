@@ -5,21 +5,26 @@ import { getDb, isDuplicateKey, withTransaction } from "@/lib/db";
 import { isIndicator } from "@/lib/fiscal/tax";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { isCents } from "@/lib/money";
+import { parseCostInput, productCosts, saveCosts } from "@/lib/recipes";
 import { schemaFeatures } from "@/lib/schema";
 
-/** Catálogo del negocio de la sesión (?active=1 para solo los activos). */
+/** Catálogo del negocio de la sesión (?active=1 para solo los activos, como en VENTA). Completo y para quien administra, trae costo y receta. */
 export async function GET(request: Request) {
   try {
-    const { businessId } = await requireBusinessSession(request);
+    const { businessId, role } = await requireBusinessSession(request);
     const onlyActive = new URL(request.url).searchParams.get("active") === "1";
-    return Response.json({ items: await listCatalog(await getDb(), businessId, { onlyActive }) });
+    const db = await getDb();
+    if (onlyActive || !MANAGER_ROLES.includes(role)) return Response.json({ items: await listCatalog(db, businessId, { onlyActive }) });
+    const [items, costs] = await Promise.all([listCatalog(db, businessId), productCosts(db, businessId)]);
+    return Response.json({ items: items.map((i) => ({ ...i, costs: costs.get(i.id) })), recipes: schemaFeatures().recipes });
   } catch (error) {
     return handleError(error, "GET /api/catalog");
   }
 }
 
 /**
- * Crea un producto. Cuerpo: { name, category (texto libre), price_cents, sku?, is_active?, billing_indicator? }.
+ * Crea un producto. Cuerpo: { name, category (texto libre), price_cents, sku?, is_active?, billing_indicator?,
+ * cost_cents?, recipe?: { yield, lines: [{ inventory_item_id, qty, unit_cost_cents? }] } }.
  * La categoría se busca por nombre y, si no existe, se crea. El id lleva un sufijo del negocio.
  */
 export async function POST(request: Request) {
@@ -36,6 +41,7 @@ export async function POST(request: Request) {
     if (!isIndicator(indicator)) throw new HttpError(400, "Elige la tasa de ITBIS.");
     const isActive = body.is_active === undefined ? true : body.is_active === true;
     await getDb();
+    const costs = parseCostInput(body);
     for (let attempt = 0; attempt < 5; attempt++) {
       const id = attempt === 0 ? scopedId(name, businessId, 70) : `${scopedId(name, businessId, 60)}-${crypto.randomUUID().slice(0, 4)}`;
       try {
@@ -46,6 +52,7 @@ export async function POST(request: Request) {
             [id, businessId, name, sku, category, body.price_cents, isActive],
           );
           if (schemaFeatures().fiscal) await conn.query(`UPDATE catalog_items SET billing_indicator = ? WHERE id = ? AND business_id = ?`, [indicator, id, businessId]);
+          await saveCosts(conn, businessId, id, costs);
         });
         return Response.json({ id }, { status: 201 });
       } catch (error) {

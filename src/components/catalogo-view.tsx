@@ -12,13 +12,14 @@ import { CategoryManager } from "./categories";
 import { ScanButton, useScanEnabled } from "./document-scan";
 import { useSaleFiscal } from "./fiscal-sale";
 import { ITBIS_LABEL, ItbisSelect } from "./impuestos/shared";
+import { costBody, type CostDraft, RecipeEditor, toCostDraft } from "./recipe-editor";
 import { CatalogScanReview } from "./scan-review";
 import { Alert, Badge, Button, Card, CardTitle, cx, EmptyState, Field, Input, Modal, MoneyInput, useToast } from "./ui";
 import { useApi } from "./use-api";
 
-type Draft = { id: string | null; name: string; category: string; sku: string; price: string; is_active: boolean; billing_indicator: Indicator };
+type Draft = { id: string | null; name: string; category: string; sku: string; price: string; is_active: boolean; billing_indicator: Indicator; costs: CostDraft };
 
-const EMPTY_DRAFT: Draft = { id: null, name: "", category: "", sku: "", price: "", is_active: true, billing_indicator: 1 };
+const EMPTY_DRAFT: Draft = { id: null, name: "", category: "", sku: "", price: "", is_active: true, billing_indicator: 1, costs: toCostDraft() };
 
 const NO_ITEMS: CatalogItem[] = [];
 
@@ -27,7 +28,7 @@ export function CatalogoView() {
   const { canManage } = useBusiness();
   const toast = useToast();
   const { info: fiscal } = useSaleFiscal();
-  const { data, error, reload: load } = useApi<{ items: CatalogItem[] }>("/api/catalog");
+  const { data, error, reload: load } = useApi<{ items: CatalogItem[]; recipes?: boolean }>("/api/catalog");
   const items = data?.items ?? (error ? NO_ITEMS : null);
   const [showInactive, setShowInactive] = useState(true);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -39,6 +40,8 @@ export function CatalogoView() {
   };
 
   const categories: string[] = Array.from(new Set<string>((items ?? []).map((i) => i.category_name))).sort((a, b) => a.localeCompare(b));
+  const withCosts = !!data?.recipes;
+  const uncosted = withCosts ? (items ?? []).filter((i) => i.is_active && i.costs?.cost_cents == null).length : 0;
   const visible = (items ?? []).filter((i) => showInactive || i.is_active);
 
   async function toggle(item: CatalogItem) {
@@ -118,12 +121,18 @@ export function CatalogoView() {
           </div>
         ) : (
           <div className="overflow-x-auto">
+            {uncosted > 0 && (
+              <p role="status" className="border-b border-pos-line px-5 py-3 text-sm text-pos-slate">
+                {uncosted === 1 ? "A 1 producto le falta" : `A ${uncosted} productos les falta`} el costo. Agrégalo en <span className="font-semibold text-pos-ink">Editar</span> para ver tus utilidades reales.
+              </p>
+            )}
             <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="text-left text-xs text-pos-slate">
                   <th className="px-5 py-2.5 font-medium">Producto</th>
                   <th className="px-3 py-2.5 font-medium">Categoría</th>
                   <th className="px-3 py-2.5 text-right font-medium">Precio ({getCurrencySymbol()})</th>
+                  {withCosts && <th className="px-3 py-2.5 text-right font-medium">Costo ({getCurrencySymbol()})</th>}
                   <th className="px-3 py-2.5 font-medium">Estado</th>
                   {canManage && <th className="px-5 py-2.5" />}
                 </tr>
@@ -142,6 +151,12 @@ export function CatalogoView() {
                       {formatRD(item.price_cents)}
                       {fiscal && <span className="block text-xs font-normal text-pos-slate">{ITBIS_LABEL[item.billing_indicator ?? 1]}</span>}
                     </td>
+                    {withCosts && (
+                      <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums">
+                        {item.costs?.cost_cents == null ? <span className="text-pos-slate">Falta</span> : formatRD(item.costs.cost_cents)}
+                        {!!item.costs?.recipe.length && <span className="block text-xs text-pos-slate">Con receta</span>}
+                      </td>
+                    )}
                     <td className="px-3 py-3">{item.is_active ? <Badge tone="ok">Activo</Badge> : <Badge>Inactivo</Badge>}</td>
                     {canManage && (
                       <td className="px-5 py-3">
@@ -158,6 +173,7 @@ export function CatalogoView() {
                                 price: centsToPlain(item.price_cents),
                                 is_active: item.is_active,
                                 billing_indicator: item.billing_indicator ?? 1,
+                                costs: toCostDraft(item.costs),
                               })
                             }
                           >
@@ -181,6 +197,7 @@ export function CatalogoView() {
         <ProductDialog
           draft={draft}
           withItbis={!!fiscal}
+          withCosts={withCosts}
           categories={categories}
           onClose={() => setDraft(null)}
           onSaved={async (msg) => {
@@ -212,12 +229,14 @@ function ProductDialog({
   draft,
   categories,
   withItbis,
+  withCosts,
   onClose,
   onSaved,
 }: {
   draft: Draft | null;
   categories: string[];
   withItbis: boolean;
+  withCosts: boolean;
   onClose: () => void;
   onSaved: (message: string) => Promise<void>;
 }) {
@@ -230,7 +249,7 @@ function ProductDialog({
   }, [draft]);
 
   return (
-    <Modal open={!!draft} title={draft?.id ? "Editar producto" : "Nuevo producto"} onClose={onClose}>
+    <Modal open={!!draft} title={draft?.id ? "Editar producto" : "Nuevo producto"} onClose={onClose} size={withCosts ? "lg" : "md"}>
       {form && (
         <form
           className="flex flex-col gap-4"
@@ -241,6 +260,8 @@ function ProductDialog({
             if (!form.name.trim()) return setError("Escribe el nombre.");
             if (!form.category.trim()) return setError("Escribe una categoría (por ejemplo, Bebidas).");
             if (cents === null) return setError("Escribe un precio válido (máximo 2 decimales).");
+            const costs = withCosts ? costBody(form.costs) : { body: {} };
+            if ("error" in costs) return setError(costs.error);
             setBusy(true);
             try {
               const body = {
@@ -250,6 +271,7 @@ function ProductDialog({
                 price_cents: cents,
                 is_active: form.is_active,
                 ...(withItbis ? { billing_indicator: form.billing_indicator } : {}),
+                ...costs.body,
               };
               if (form.id) await api(`/api/catalog/${encodeURIComponent(form.id)}`, { method: "PATCH", body });
               else await api("/api/catalog", { body });
@@ -276,6 +298,7 @@ function ProductDialog({
           </Field>
           <Field label="Precio">{(id) => <MoneyInput id={id} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />}</Field>
           {withItbis && <Field label="ITBIS incluido en el precio">{(id) => <ItbisSelect id={id} value={form.billing_indicator} onChange={(billing_indicator) => setForm({ ...form, billing_indicator })} />}</Field>}
+          {withCosts && <RecipeEditor value={form.costs} priceCents={parseRdToCents(form.price)} onChange={(costs) => setForm({ ...form, costs })} />}
           <Field label="SKU (opcional)">{(id) => <Input id={id} value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} maxLength={60} />}</Field>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} className="accent-pos-brand" />

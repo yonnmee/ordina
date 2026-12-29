@@ -2,6 +2,7 @@ import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
 import { num, type Queryable } from "./db";
 import { scopedId } from "./catalog";
+import { schemaFeatures } from "./schema";
 import type { Category, CategoryKind } from "./types";
 
 export const CATEGORY_TABLE: Record<CategoryKind, string> = {
@@ -20,16 +21,17 @@ export async function listCategories(
   { onlyActive = false } = {},
 ): Promise<Category[]> {
   const table = CATEGORY_TABLE[kind];
+  const supply = kind === "expense" && schemaFeatures().recipes;
   const usage =
     kind === "product"
       ? `(SELECT COUNT(*) FROM catalog_items ci WHERE ci.category = c.id AND ci.business_id = c.business_id)`
       : `(SELECT COUNT(*) FROM expenses e WHERE e.category = c.id AND e.business_id = c.business_id)`;
   const [rows] = await db.query<RowDataPacket[]>(
-    `SELECT c.id, c.name, c.is_active, ${usage} AS usage_count FROM ${table} c
+    `SELECT c.id, c.name, c.is_active${supply ? ", c.is_supply" : ""}, ${usage} AS usage_count FROM ${table} c
       WHERE c.business_id = ? ${onlyActive ? "AND c.is_active = TRUE" : ""} ORDER BY c.name`,
     [businessId],
   );
-  return rows.map((r) => ({ id: r.id, name: r.name, is_active: !!r.is_active, usage_count: num(r.usage_count) }));
+  return rows.map((r) => ({ id: r.id, name: r.name, is_active: !!r.is_active, usage_count: num(r.usage_count), ...(supply ? { is_supply: !!r.is_supply } : {}) }));
 }
 
 export async function getCategory(db: Queryable, businessId: string, kind: CategoryKind, id: string): Promise<Category | null> {

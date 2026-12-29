@@ -3,8 +3,9 @@ import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
 import { CATEGORY_TABLE, parseKind } from "@/lib/categories";
 import { getDb, isDuplicateKey } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
+import { schemaFeatures } from "@/lib/schema";
 
-/** Renombra o activa/desactiva una categoría. Nunca se borra: ventas, productos y gastos la usan. */
+/** Renombra o activa/desactiva una categoría; en gastos, is_supply la marca como compra de insumos. Nunca se borra: ventas, productos y gastos la usan. */
 export async function PATCH(request: Request, ctx: { params: Promise<{ kind: string; id: string }> }) {
   try {
     const session = await requireBusinessSession(request);
@@ -24,6 +25,12 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ kind: str
       if (typeof body.is_active !== "boolean") throw new HttpError(400, "Estado no válido.");
       sets.push("is_active = ?");
       values.push(body.is_active);
+    }
+    if (body.is_supply !== undefined) {
+      await getDb();
+      if (kind !== "expense" || typeof body.is_supply !== "boolean" || !schemaFeatures().recipes) throw new HttpError(400, "Cambio no válido.");
+      sets.push("is_supply = ?");
+      values.push(body.is_supply);
     }
     if (sets.length === 0) throw new HttpError(400, "No hay cambios.");
     try {

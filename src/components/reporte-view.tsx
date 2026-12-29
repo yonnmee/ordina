@@ -1,13 +1,13 @@
 "use client";
 
-import { ArrowLeftRight, Banknote, Download, Lock, Printer, Scale, TrendingDown, TrendingUp, Wallet } from "lucide-react";
+import { ArrowLeftRight, Banknote, CircleDollarSign, Download, Lock, Printer, Scale, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { useState, type Ref } from "react";
 import { api } from "@/lib/client";
 import { CHANNEL_LABEL, PAYMENT_SOURCE_LABEL, type Channel } from "@/lib/labels";
 import { describeDifference, formatRD, parseRdToCents } from "@/lib/money";
 import { parsePersonName, withoutDigits } from "@/lib/person-name";
 import { businessDateToday, dateRangeError, formatBusinessDate, formatDateRange, formatDateTime } from "@/lib/time";
-import type { RangeReport, Report, Shift, ShiftReport } from "@/lib/types";
+import type { ProfitSummary, RangeReport, Report, Shift, ShiftReport } from "@/lib/types";
 import { useBusiness } from "./business-context";
 import { ChannelBars, IncomeExpenseChart, TopProductsDonut } from "./charts";
 import { useShift } from "./shift-context";
@@ -170,7 +170,7 @@ export function ReporteView() {
           {receiptFooter && <p className="print-only text-xs text-pos-slate">{receiptFooter}</p>}
 
           <div className={cx("grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4", loading && "opacity-60")}>
-            <div className="sm:col-span-2 xl:col-span-4">
+            <div className={cx("sm:col-span-2", !report.profit?.complete && "xl:col-span-4")}>
               <Kpi
                 icon={Scale}
                 label={report.kind === "shift" ? "Balance neto del día" : "Balance neto del rango"}
@@ -179,6 +179,11 @@ export function ReporteView() {
                 accent
               />
             </div>
+            {report.profit?.complete && (
+              <div className="sm:col-span-2">
+                <Kpi icon={CircleDollarSign} label="Utilidades" value={formatRD(report.profit.profit_cents)} sub={`Ventas menos costo y gastos${report.channel ? " · todos los canales" : ""}`} />
+              </div>
+            )}
             <Kpi tone="income" icon={TrendingUp} label="Ventas totales" value={formatRD(f.total_cents)} sub={`${f.count} ${f.count === 1 ? "venta pagada" : "ventas pagadas"}`} />
             <Kpi tone="expense" icon={TrendingDown} label="Gastos totales" value={formatRD(t.expenses_total_cents)} sub={`Caja ${formatRD(t.expenses_cash_cents)}`} />
             {report.kind === "shift" ? (
@@ -243,6 +248,7 @@ export function ReporteView() {
                   <dd className="tabular-nums">{formatRD(t.net_balance_cents)}</dd>
                 </div>
               </dl>
+              {report.profit && <ProfitDetail report={report} profit={report.profit} />}
               {report.by_category.length > 0 && (
                 <div className="border-t border-pos-line px-5 py-4">
                   <p className="mb-2 text-sm font-semibold text-pos-ink">Gastos por categoría</p>
@@ -280,6 +286,43 @@ export function ReporteView() {
         </>
       )}
       {toast.node}
+    </div>
+  );
+}
+
+/** De las ventas a las utilidades; si falta el costo de algo vendido, dice de qué productos. */
+function ProfitDetail({ report, profit }: { report: Report; profit: ProfitSummary }) {
+  if (!profit.complete) {
+    const names = profit.missing_products;
+    if (names.length === 0) return null;
+    return (
+      <p className="border-t border-pos-line px-5 py-4 text-sm text-pos-slate">
+        Para ver las utilidades falta el costo de {names.slice(0, 5).join(", ")}
+        {names.length > 5 ? ` y ${names.length - 5} más` : ""}. Agrégalo en Catálogo.
+      </p>
+    );
+  }
+  const rows: [string, number][] = [
+    ["Ventas totales", report.totals.sales_total_cents],
+    ["Costo de lo vendido", -profit.cost_cents],
+    ["Gastos, sin compras de insumos", -(report.totals.expenses_total_cents - profit.supply_expenses_cents)],
+  ];
+  return (
+    <div className="border-t border-pos-line px-5 py-4 text-sm">
+      <p className="mb-2 font-semibold text-pos-ink">Utilidades</p>
+      <dl className="flex flex-col gap-1.5">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex justify-between gap-2">
+            <dt className="text-pos-slate">{label}</dt>
+            <dd className="tabular-nums">{formatRD(value)}</dd>
+          </div>
+        ))}
+        <div className="flex justify-between gap-2 font-semibold">
+          <dt>Utilidades</dt>
+          <dd className="tabular-nums">{formatRD(profit.profit_cents)}</dd>
+        </div>
+      </dl>
+      {profit.free_sales_cents > 0 && <p className="mt-2 text-xs text-pos-slate">Incluye {formatRD(profit.free_sales_cents)} de productos libres, que no tienen costo anotado.</p>}
     </div>
   );
 }

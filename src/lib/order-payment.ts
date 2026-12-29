@@ -7,6 +7,7 @@ import { issueForSale, resolveSaleFiscal } from "./fiscal/saleReceipts";
 import type { Indicator } from "./fiscal/tax";
 import { HttpError } from "./http";
 import { PAYMENT_METHOD_LABEL, type PaymentMethod } from "./labels";
+import { applySaleCosts } from "./recipes";
 import { schemaFeatures } from "./schema";
 
 export type LockedOrder = {
@@ -119,6 +120,7 @@ export async function chargeOrder(
       ],
     );
   }
+  await applySaleCosts(conn, businessId, saleId, shiftId);
   const card = method === "tarjeta" ? total : 0;
   if (withTax && card > 0) await conn.query(`UPDATE sales SET card_cents = ? WHERE id = ?`, [card, saleId]);
   const receipt = fiscal

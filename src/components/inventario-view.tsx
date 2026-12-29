@@ -49,6 +49,11 @@ function StockBar({ item }: { item: InventoryItem }) {
   );
 }
 
+/** Se vendió más de lo que había anotado. */
+function Oversold({ item }: { item: InventoryItem }) {
+  return item.stock_qty < 0 ? <p className="mt-1 text-xs text-pos-amber-ink">Se vendió más de lo anotado. Registra la entrada que falta o haz un conteo.</p> : null;
+}
+
 const NO_ITEMS: InventoryItem[] = [];
 const NO_MOVEMENTS: InventoryMovement[] = [];
 
@@ -160,6 +165,7 @@ export function InventarioView() {
                           Mínimo {i.min_stock_qty > 0 ? qtyWithUnit(i.min_stock_qty, i.unit) : "—"}
                         </p>
                         <StockBar item={i} />
+                        <Oversold item={i} />
                       </div>
                       <p className="shrink-0 text-right text-lg font-bold whitespace-nowrap text-pos-ink tabular-nums">{qtyWithUnit(i.stock_qty, i.unit)}</p>
                     </div>
@@ -202,6 +208,7 @@ export function InventarioView() {
                             {inactive && <span className="shrink-0 rounded-full border border-pos-edge px-2 py-0.5 text-[11px]">Inactivo</span>}
                           </div>
                           <StockBar item={i} />
+                          <Oversold item={i} />
                         </td>
                         <td className="px-3 py-3">{unitLabel(i.unit)}</td>
                         <td className="px-3 py-3 text-right font-semibold whitespace-nowrap text-pos-ink tabular-nums">{formatQty(i.stock_qty)}</td>
@@ -365,7 +372,7 @@ function MovementDialog({
           {(id) => <Input id={id} inputMode="decimal" autoComplete="off" placeholder="0" value={qty} onChange={(e) => setQty(e.target.value)} autoFocus className="tabular-nums" />}
         </Field>
         {kind === "purchase" && (
-          <Field label="Costo por unidad (opcional)" hint="Solo como referencia: no crea un gasto. Si pagaste, regístralo en Gastos.">
+          <Field label="Costo por unidad (opcional)" hint="Se usa para el costo de tus recetas. No crea un gasto: si pagaste, regístralo en Gastos.">
             {(id) => <MoneyInput id={id} value={cost} onChange={(e) => setCost(e.target.value)} />}
           </Field>
         )}

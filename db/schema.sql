@@ -97,6 +97,7 @@ CREATE TABLE IF NOT EXISTS expense_categories (
   business_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
   name VARCHAR(80) NOT NULL,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  is_supply BOOLEAN NOT NULL DEFAULT FALSE,      -- compra de insumos: no se resta de la ganancia (ya va en el costo)
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uq_expense_categories_business_name (business_id, name),
   CONSTRAINT fk_expense_categories_business FOREIGN KEY (business_id) REFERENCES businesses(id)
@@ -109,6 +110,8 @@ CREATE TABLE IF NOT EXISTS catalog_items (
   sku VARCHAR(60) NULL,
   category VARCHAR(80) NOT NULL,                 -- id de product_categories (la app la crea al escribir un nombre nuevo)
   price_cents INT NOT NULL,
+  cost_cents INT NULL,                           -- costo escrito a mano; NULL = el de la receta
+  recipe_yield INT NOT NULL DEFAULT 1,           -- unidades que salen de la receta (recipe_items)
   is_active BOOLEAN NOT NULL DEFAULT TRUE,       -- disponibilidad: activar / desactivar
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_catalog_business_active (business_id, is_active),
@@ -182,6 +185,7 @@ CREATE TABLE IF NOT EXISTS sale_items (
   catalog_item_id VARCHAR(100) COLLATE utf8mb4_bin NULL,
   item_name VARCHAR(150) NOT NULL,
   unit_price_cents INT NOT NULL,
+  unit_cost_cents INT NULL,                      -- lo que costaba el producto al venderlo; NULL = no se conocía
   quantity INT NOT NULL,
   line_total_cents INT NOT NULL,
   INDEX idx_sale_items_business (business_id, sale_id),
@@ -296,10 +300,23 @@ CREATE TABLE IF NOT EXISTS inventory_items (
   unit VARCHAR(20) NOT NULL,
   stock_qty DECIMAL(10,2) NOT NULL DEFAULT 0.00,
   min_stock_qty DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  pending_usage INT NOT NULL DEFAULT 0,          -- fracción vendida que aún no llega a 0.01 (en 0.00001 de la unidad)
+  unit_cost_cents INT NULL,                      -- último costo por unidad
   status ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_inventory_business (business_id, status),
   CONSTRAINT fk_inventory_items_business FOREIGN KEY (business_id) REFERENCES businesses(id)
+) ENGINE=InnoDB;
+
+-- Receta: insumos de cada producto. qty alcanza para catalog_items.recipe_yield unidades.
+CREATE TABLE IF NOT EXISTS recipe_items (
+  id CHAR(36) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
+  business_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
+  catalog_item_id VARCHAR(100) COLLATE utf8mb4_bin NOT NULL,
+  inventory_item_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
+  qty DECIMAL(10,2) NOT NULL,
+  UNIQUE KEY uq_recipe_items_line (business_id, catalog_item_id, inventory_item_id),
+  CONSTRAINT fk_recipe_items_business FOREIGN KEY (business_id) REFERENCES businesses(id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS inventory_movements (
@@ -315,6 +332,7 @@ CREATE TABLE IF NOT EXISTS inventory_movements (
   notes VARCHAR(255) NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_inv_mov_business (business_id, created_at),
+  INDEX idx_inv_mov_sale (business_id, sale_id),
   CONSTRAINT fk_inventory_movements_business FOREIGN KEY (business_id) REFERENCES businesses(id),
   CONSTRAINT fk_inv_mov_item FOREIGN KEY (inventory_item_id) REFERENCES inventory_items(id),
   CONSTRAINT fk_inv_mov_shift FOREIGN KEY (shift_id) REFERENCES shifts(id),

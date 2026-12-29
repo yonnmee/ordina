@@ -4,6 +4,7 @@ import { getDb, isDuplicateKey, type Queryable } from "./db";
 import { HttpError } from "./http";
 import { DUMMY_HASH, NO_PASSWORD, verifyPassword } from "./password";
 import { scopedId, slugify } from "./catalog";
+import { schemaFeatures } from "./schema";
 import type { Role } from "./session-token";
 
 /** Datos públicos del negocio de la sesión. Todo lo que antes estaba escrito a mano sale de aquí. */
@@ -108,6 +109,7 @@ export async function createAccount(conn: Queryable, input: NewAccount): Promise
       name,
     ]);
   }
+  if (schemaFeatures().recipes) await conn.query(`UPDATE expense_categories SET is_supply = TRUE WHERE business_id = ? AND name = 'Insumos'`, [businessId]);
   return userId;
 }
 

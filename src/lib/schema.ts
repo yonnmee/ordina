@@ -22,6 +22,7 @@ import { DOCUMENT_SCANS_TABLE } from "./scans";
  * 12. db/migrations/013_document_scans.sql: sesiones para subir facturas desde el teléfono (si falla, la app sigue; la subida desde la computadora funciona igual).
  * 13. db/migrations/014_codigos_correo.sql: correo confirmado, versión de sesión y códigos de 6 dígitos (obligatorio: el acceso depende de esto).
  * 14. db/migrations/015_google.sql: cuenta de Google conectada a cada usuario (obligatorio, igual que 014).
+ * 15. db/migrations/017_recetas_costos.sql: recetas, costo de los productos y descuento de insumos (si falla, la app sigue sin eso).
  * Las tablas que ya existen no se vuelven a declarar. Nunca borra tablas ni datos.
  */
 
@@ -366,8 +367,56 @@ async function migrate(pool: mysql.Pool): Promise<void> {
   // 013: subir facturas desde el teléfono con un QR.
   if (!tables.has("document_scans")) await optional("crear document_scans", () => pool.query(DOCUMENT_SCANS_TABLE));
 
+  await recipeTables(pool, tables);
+
   await optional("revisar columnas nuevas", async () => {
     features = await detectFeatures(pool);
+  });
+}
+
+const RECIPE_TABLE = `CREATE TABLE IF NOT EXISTS recipe_items (
+    id CHAR(36) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
+    business_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
+    catalog_item_id VARCHAR(100) COLLATE utf8mb4_bin NOT NULL,
+    inventory_item_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
+    qty DECIMAL(10,2) NOT NULL,
+    UNIQUE KEY uq_recipe_items_line (business_id, catalog_item_id, inventory_item_id),
+    CONSTRAINT fk_recipe_items_business FOREIGN KEY (business_id) REFERENCES businesses(id)
+  ) ENGINE=InnoDB`;
+
+/** 017: recetas, costos y consumo de insumos. Solo agrega; los datos que se llenan salen de lo que ya está guardado. */
+async function recipeTables(pool: mysql.Pool, tables: Set<string>): Promise<void> {
+  if (!tables.has("recipe_items")) await optional("crear recipe_items", () => pool.query(RECIPE_TABLE));
+  await optional("catalog_items.cost_cents", () => addColumn(pool, "catalog_items", "cost_cents", "INT NULL"));
+  await optional("catalog_items.recipe_yield", () => addColumn(pool, "catalog_items", "recipe_yield", "INT NOT NULL DEFAULT 1"));
+  await optional("sale_items.unit_cost_cents", () => addColumn(pool, "sale_items", "unit_cost_cents", "INT NULL"));
+  await optional("inventory_items.pending_usage", () => addColumn(pool, "inventory_items", "pending_usage", "INT NOT NULL DEFAULT 0"));
+  // Al crear la columna, cada insumo toma el costo de su última entrada que lo tenga.
+  await optional("inventory_items.unit_cost_cents", async () => {
+    if ((await columnsOf(pool, "inventory_items")).has("unit_cost_cents")) return;
+    await addColumn(pool, "inventory_items", "unit_cost_cents", "INT NULL");
+    await pool.query(
+      `UPDATE inventory_items i SET i.updated_at = i.updated_at, i.unit_cost_cents = (
+         SELECT m.unit_cost_cents FROM inventory_movements m
+          WHERE m.inventory_item_id = i.id AND m.movement_type = 'purchase' AND m.unit_cost_cents > 0
+          ORDER BY m.created_at DESC, m.id LIMIT 1)`,
+    );
+  });
+  // Las compras de insumos ya van en el costo de lo vendido: se marcan para no restarlas dos veces de la ganancia.
+  await optional("expense_categories.is_supply", async () => {
+    if ((await columnsOf(pool, "expense_categories")).has("is_supply")) return;
+    await addColumn(pool, "expense_categories", "is_supply", "BOOLEAN NOT NULL DEFAULT FALSE");
+    await pool.query(
+      `UPDATE expense_categories SET is_supply = TRUE
+        WHERE LOWER(name) IN ('insumos', 'compra de insumos', 'ingredientes', 'materia prima', 'mercancía', 'mercancia')`,
+    );
+  });
+  await optional("índice idx_inv_mov_sale", async () => {
+    const [index] = await pool.query<RowDataPacket[]>(
+      `SELECT 1 FROM information_schema.STATISTICS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'inventory_movements' AND INDEX_NAME = 'idx_inv_mov_sale' LIMIT 1`,
+    );
+    if (index.length === 0) await pool.query(`ALTER TABLE inventory_movements ADD INDEX idx_inv_mov_sale (business_id, sale_id)`);
   });
 }
 
@@ -607,6 +656,8 @@ export type SchemaFeatures = {
   salesCustomer: boolean;
   /** Todas las tablas y columnas de la facturación fiscal (012). */
   fiscal: boolean;
+  /** Recetas, costo de los productos y descuento de insumos al vender (017). */
+  recipes: boolean;
 };
 let features: SchemaFeatures = {
   bankAccounts: false,
@@ -621,6 +672,7 @@ let features: SchemaFeatures = {
   ordersPaidAt: false,
   salesCustomer: false,
   fiscal: false,
+  recipes: false,
 };
 
 const DISCOUNT_COLUMNS = ["discount_percent", "discount_cents", "discount_authorized"];
@@ -652,6 +704,13 @@ async function detectFeatures(pool: mysql.Pool): Promise<SchemaFeatures> {
     sale_items: await columnsOf(pool, "sale_items"),
     sales: salesCols,
   };
+  const inventoryCols = await columnsOf(pool, "inventory_items");
+  const recipes =
+    tables.has("recipe_items") &&
+    ["cost_cents", "recipe_yield"].every((c) => columnSets.catalog_items.has(c)) &&
+    columnSets.sale_items.has("unit_cost_cents") &&
+    ["pending_usage", "unit_cost_cents"].every((c) => inventoryCols.has(c)) &&
+    (await columnsOf(pool, "expense_categories")).has("is_supply");
   return {
     bankAccounts: tables.has("bank_accounts"),
     salesTransferBank: salesCols.has("transfer_bank"),
@@ -665,6 +724,7 @@ async function detectFeatures(pool: mysql.Pool): Promise<SchemaFeatures> {
     ordersPaidAt: orderCols.has("paid_at"),
     salesCustomer: salesCols.has("customer_name"),
     fiscal: FISCAL_TABLE_NAMES.every((t) => tables.has(t)) && FISCAL_COLUMNS.every(([t, c]) => columnSets[t].has(c)),
+    recipes,
   };
 }
 

@@ -5,9 +5,10 @@ import { getDb, isDuplicateKey, withTransaction } from "@/lib/db";
 import { isIndicator } from "@/lib/fiscal/tax";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { isCents } from "@/lib/money";
+import { parseCostInput, saveCosts } from "@/lib/recipes";
 import { schemaFeatures } from "@/lib/schema";
 
-/** Edita nombre, categoría (texto libre), SKU, precio, ITBIS (billing_indicator) o is_active (activar/desactivar). */
+/** Edita nombre, categoría (texto libre), SKU, precio, ITBIS (billing_indicator), is_active, cost_cents o recipe (ver POST /api/catalog). */
 export async function PATCH(request: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
     const session = await requireBusinessSession(request);
@@ -42,17 +43,17 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ id: strin
       values.push(body.is_active);
     }
     const categoryName = body.category !== undefined ? text(body.category, "la categoría", { max: 80 })! : null;
-    if (sets.length === 0 && categoryName === null) throw new HttpError(400, "No hay cambios.");
+    const costs = parseCostInput(body);
+    if (sets.length === 0 && categoryName === null && costs.cost === undefined && !costs.recipe) throw new HttpError(400, "No hay cambios.");
     await withTransaction(async (conn) => {
       if (categoryName !== null) {
         sets.push("category = ?");
         values.push(await findOrCreateProductCategory(conn, businessId, categoryName));
       }
-      const [result] = await conn.query<ResultSetHeader>(
-        `UPDATE catalog_items SET ${sets.join(", ")} WHERE id = ? AND business_id = ?`,
-        [...values, id, businessId],
-      );
-      if (result.affectedRows === 0) throw new HttpError(404, "Producto no encontrado.");
+      const [found] = await conn.query<RowDataPacket[]>(`SELECT id FROM catalog_items WHERE id = ? AND business_id = ? FOR UPDATE`, [id, businessId]);
+      if (!found[0]) throw new HttpError(404, "Producto no encontrado.");
+      if (sets.length > 0) await conn.query(`UPDATE catalog_items SET ${sets.join(", ")} WHERE id = ? AND business_id = ?`, [...values, id, businessId]);
+      await saveCosts(conn, businessId, id, costs);
     }).catch((error) => {
       if (isDuplicateKey(error, "uq_catalog_business_sku")) throw new HttpError(409, "Ya tienes un producto con ese SKU.");
       throw error;
@@ -82,8 +83,11 @@ export async function DELETE(request: Request, ctx: { params: Promise<{ id: stri
     if (Number(used[0]?.n ?? 0) > 0) {
       throw new HttpError(409, "Este producto ya tiene ventas o pedidos. Desactívalo para que no aparezca en caja.");
     }
-    const [result] = await db.query<ResultSetHeader>(`DELETE FROM catalog_items WHERE id = ? AND business_id = ?`, [id, businessId]);
-    if (result.affectedRows === 0) throw new HttpError(404, "Producto no encontrado.");
+    await withTransaction(async (conn) => {
+      if (schemaFeatures().recipes) await conn.query(`DELETE FROM recipe_items WHERE business_id = ? AND catalog_item_id = ?`, [businessId, id]);
+      const [result] = await conn.query<ResultSetHeader>(`DELETE FROM catalog_items WHERE id = ? AND business_id = ?`, [id, businessId]);
+      if (result.affectedRows === 0) throw new HttpError(404, "Producto no encontrado.");
+    });
     return Response.json({ ok: true });
   } catch (error) {
     return handleError(error, "DELETE /api/catalog/[id]");

@@ -26,7 +26,7 @@ test("períodos", () => {
 });
 
 test("stock bajo", () => {
-  const item = { id: "1", name: "Harina", unit: "lb", stock_qty: 500, min_stock_qty: 500, status: "active" as const, updated_at: "" };
+  const item = { id: "1", name: "Harina", unit: "lb", stock_qty: 500, min_stock_qty: 500, unit_cost_cents: null, status: "active" as const, updated_at: "" };
   assert.equal(isLow(item), true);
   assert.equal(isLow({ ...item, stock_qty: 501 }), false);
   assert.equal(isLow({ ...item, min_stock_qty: 0, stock_qty: 0 }), false);

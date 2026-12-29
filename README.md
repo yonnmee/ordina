@@ -15,6 +15,7 @@ db/
   migrations/012_facturacion_fiscal.sql  Tablas fiscales: NCF, e-CF, compras y reportes (también se aplica al arrancar)
   migrations/014_codigos_correo.sql  Códigos por correo, correo confirmado y versión de sesión (también se aplica al arrancar)
   migrations/015_google.sql        Cuenta de Google conectada a cada usuario (también se aplica al arrancar)
+  migrations/017_recetas_costos.sql  Receta y costo de cada producto (también se aplica al arrancar)
   seeds/demo_sandra_empanadas.sql  Sandra como primer usuario/negocio, con su catálogo
 scripts/hash-password.mjs          Hash scrypt para el seed
 src/
@@ -26,6 +27,7 @@ src/
   lib/business.ts · integrations.ts · settings.ts   Negocio, llaves de pedidos web y ajustes por negocio
   lib/schema.ts                    Crea y migra tablas al arrancar (idempotente)
   lib/{catalog,sales,orders,queries,...}.ts   Consultas: todas reciben businessId
+  lib/costs.ts · recipes.ts        Costo de los productos, descuento de insumos al vender y ganancia
   lib/dgii.ts                      Catálogos de la DGII (funciones puras)
   lib/fiscal/                      Facturación fiscal: NCF, e-CF, 606/607/608, IT-1 y cierre Z (docs/impuestos-dgii.md)
   app/register · login · recuperar Alta de negocio, inicio de sesión y recuperar contraseña
@@ -215,13 +217,13 @@ curl -fsSL https://raw.githubusercontent.com/yonnmee/ordina/main/scripts/publica
 |---|---|
 | Encabezado | En computadora: botón **+** (venta, pedido, gasto o insumo), buscador (abre Transacciones con lo escrito), turno, avisos (turno sin abrir, pedidos vencidos, stock bajo), negocio y menú de usuario. En móvil: título de la sección, turno, avisos y usuario. |
 | Navegación | En computadora, menú lateral: Inicio, Pedidos, Catálogo, Transacciones, Flujo de caja y Reportes; en Operación, Impuestos, Inventario y Ajustes. En móvil, barra inferior con Inicio, Pedidos, Catálogo, Reportes y **Más** (el resto). Venta y Gastos se abren con los botones de Inicio o con **+**. |
-| **INICIO** (`/dashboard`) | Saludo según la hora a quien abrió el turno, botones **Venta** (verde) y **Gasto** (rojo), cinco indicadores (por cobrar, ventas, pedidos por cobrar, utilidades y clientes), ingresos vs gastos, por cobrar según antigüedad, mejores clientes o más vendidos, gastos por categoría, y cuentas y cajas. Solo lee `/api/reports`, `/api/orders`, `/api/sales` y `/api/banks`. La tendencia compara con los mismos días del período anterior ("Hoy" no la muestra). **Pagado** son las ventas cobradas; **Causado** les suma lo que falta por cobrar de los pedidos, en la fecha en que se tomaron. La antigüedad se cuenta desde la entrega. Los clientes salen de los pedidos (los 300 más recientes) y de las ventas de VENTA con cliente anotado; las de mostrador anteriores a la migración 010 no tienen cliente. De los bancos se muestra lo recibido en el turno, no el saldo: la app no lo guarda. |
+| **INICIO** (`/dashboard`) | Saludo según la hora a quien abrió el turno, botones **Venta** (verde) y **Gasto** (rojo), cinco indicadores (por cobrar, ventas, pedidos por cobrar, utilidades —o balance, si falta algún costo— y clientes), ingresos vs gastos, por cobrar según antigüedad, mejores clientes o más vendidos, gastos por categoría, y cuentas y cajas. Solo lee `/api/reports`, `/api/orders`, `/api/sales` y `/api/banks`. La tendencia compara con los mismos días del período anterior ("Hoy" no la muestra). **Pagado** son las ventas cobradas; **Causado** les suma lo que falta por cobrar de los pedidos, en la fecha en que se tomaron. La antigüedad se cuenta desde la entrega. Los clientes salen de los pedidos (los 300 más recientes) y de las ventas de VENTA con cliente anotado; las de mostrador anteriores a la migración 010 no tienen cliente. De los bancos se muestra lo recibido en el turno, no el saldo: la app no lo guarda. |
 | **TRANSACCIONES** (`/transacciones`) | Ventas y gastos juntos, agrupados por día, con filtro y búsqueda. Lee los últimos 7 turnos y permite ver los anteriores. |
 | **FLUJO DE CAJA** (`/flujo-de-caja`) | Abrir turno y ver su cuadre en vivo; lo que entró y salió en el período, por día, y el efectivo de cada turno. |
 | **VENTA** | Productos activos por categoría, producto libre, canal (Mostrador y los que el negocio active), **cliente** (obligatorio en Mostrador, opcional en WhatsApp; `sales.customer_name`), pago en efectivo, transferencia o mixto, nota, **descuento** (hasta 5 % libre; de 6 % a 10 % con la contraseña del admin; máximo 10 %) y lista de ventas del turno con **Anular**. |
 | **GASTOS** | Registrar gasto (descripción, categoría, Caja / Transferencia, monto) y lista del turno con **Anular**. Se puede crear una categoría nueva desde el formulario. |
 | **PEDIDOS** | Pedidos de Mostrador y de la App (el origen se guarda en `orders.channel`, pero no se muestra): filtros por estado, columnas de ancho ajustable, **+ Nuevo pedido** (cliente, teléfono, entrega, productos, abono, nota) y botones para avanzar Pendiente → Preparando → Listo → Entregado o **Cancelar**. Al entregar se registra **una** venta pagada en el turno abierto (efectivo, transferencia o mixto) y queda en `orders.sale_id`; con "Ya cobrado" no se crea otra venta. El abono es informativo. |
-| **INVENTARIO** | Existencias, mínimo y aviso de stock bajo. Registrar **Entrada** (`purchase`), **Salida** (`waste`) o **Conteo físico** (`adjustment`, guarda la diferencia); cada uno escribe en `inventory_movements` y actualiza `inventory_items.stock_qty` en una transacción, sin dejar existencias negativas. **+ Nuevo insumo**. |
+| **INVENTARIO** | Existencias, mínimo y aviso de stock bajo. Registrar **Entrada** (`purchase`), **Salida** (`waste`) o **Conteo físico** (`adjustment`, guarda la diferencia); cada uno escribe en `inventory_movements` y actualiza `inventory_items.stock_qty` en una transacción, sin dejar existencias negativas. Las ventas descuentan solas los insumos de la receta (`sale`) y al anularlas vuelven. **+ Nuevo insumo**. |
 | **REPORTE** | Elegir un turno o un **rango de fechas** (Desde – Hasta, suma todos los turnos de esas fechas; máximo un año) y canal, KPIs, gráficas, CSV, imprimir y confirmar el cierre. |
 | **IMPUESTOS** (`/impuestos`, dueño y administradores) | Comprobantes emitidos (serie B o e-CF), notas y anulaciones; compras con comprobante; XML de proveedores; 606, 607, 608 y apoyo del IT-1; cierre Z; envíos y contingencia; configuración fiscal. Todo está explicado en `docs/impuestos-dgii.md`. Sin datos fiscales, VENTA funciona igual que siempre. |
 | **AJUSTES** (antes CONFIGURACIÓN; `/configuracion` redirige a `/ajustes`) | Datos del negocio (nombre, teléfono, moneda, canales, pie de recibo), bancos, categorías de gastos e integración de pedidos web. Los productos se administran en **CATÁLOGO**; **INICIO** muestra los primeros pasos mientras el negocio está vacío. |
@@ -265,6 +267,19 @@ Letra Segoe UI y, donde no exista, la del sistema; los montos llevan la clase `t
 - Un pedido entregado y cobrado cuenta como venta del turno (REPORTE y cierre); el pedido en sí no suma
   dinero, así el ingreso no se cuenta dos veces.
 - Balance neto del día = ventas pagadas − gastos activos, igual que `db/queries/daily_report.sql`.
+
+## Recetas, costos y utilidades
+
+- En **CATÁLOGO → Editar** cada producto acepta un **costo por unidad** y una **receta**: insumos, cantidad y cuántas unidades
+  salen con esas cantidades. El costo escrito a mano manda; si está vacío se usa el de la receta. Solo lo ven dueño y administradores.
+- El costo de un insumo es el último conocido: el de la última entrada con costo o el que se escriba en la receta.
+- Al registrar una venta (VENTA o cobro de un pedido), `applySaleCosts` guarda en `sale_items.unit_cost_cents` lo que costaba el
+  producto y descuenta los insumos en la misma transacción. **Nunca frena la venta**: si no alcanza, la existencia queda en negativo
+  y INVENTARIO lo avisa. Sin receta no se descuenta nada. Las fracciones menores de 0.01 se acumulan en `inventory_items.pending_usage`.
+- Utilidades = ventas − costo de lo vendido − gastos, sin las categorías marcadas **Compra de insumos** (AJUSTES), que ya van en el
+  costo. Si a algún producto vendido le falta el costo, INICIO muestra **Balance** (ventas − gastos) y dice cuántos faltan.
+- Las ventas sin costo guardado (de antes) usan el costo actual del producto. Los productos libres no llevan costo: se avisa cuánto suman.
+- El ITBIS no se separa: si el negocio lo cobra, está dentro de las ventas y de las utilidades.
 
 ## Limitaciones conocidas
 

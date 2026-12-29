@@ -38,6 +38,13 @@ export function reportToCsv(r: Report, symbol: string = DEFAULT_CURRENCY_SYMBOL)
     lines.push(row("Diferencia", centsToPlain(r.closing.difference_cents)));
   }
   lines.push(row(r.kind === "shift" ? "Balance neto del día" : "Balance neto del rango", centsToPlain(t.net_balance_cents)));
+  if (r.profit?.complete) {
+    lines.push(row("Costo de lo vendido", centsToPlain(r.profit.cost_cents)));
+    lines.push(row("Compras de insumos (ya están en el costo)", centsToPlain(r.profit.supply_expenses_cents)));
+    lines.push(row("Utilidades", centsToPlain(r.profit.profit_cents)));
+  } else if (r.profit && r.profit.missing_products.length > 0) {
+    lines.push(row("Falta el costo de", r.profit.missing_products.join(", ")));
+  }
   if (r.kind === "range") {
     lines.push("");
     lines.push(row("Turnos del rango", "Abrió", "Estado", `Ventas ${symbol}`, `Gastos ${symbol}`, `Efectivo esperado ${symbol}`, `Efectivo contado ${symbol}`, `Diferencia ${symbol}`));

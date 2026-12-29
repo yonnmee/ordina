@@ -11,6 +11,7 @@ import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { resolveTransferBank } from "@/lib/banks";
 import { discountCents, discountNeedsAuthorization, isValidDiscountPercent, MAX_DISCOUNT_PERCENT } from "@/lib/discount";
 import { isCents } from "@/lib/money";
+import { applySaleCosts } from "@/lib/recipes";
 import { schemaFeatures } from "@/lib/schema";
 import { getOpenShift, isUuid } from "@/lib/queries";
 import { listSales } from "@/lib/sales";
@@ -206,6 +207,7 @@ export async function POST(request: Request) {
           ],
         );
       }
+      await applySaleCosts(conn, businessId, id, shift.id);
       const receipt = fiscal
         ? await issueForSale(conn, fiscal, {
             id,
