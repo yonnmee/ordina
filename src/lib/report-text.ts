@@ -28,7 +28,10 @@ export function reportToCsv(r: Report, symbol: string = DEFAULT_CURRENCY_SYMBOL)
   if (r.kind === "shift") lines.push(row("Fondo inicial", centsToPlain(r.totals.opening_cash_cents)));
   lines.push(row("Ventas en efectivo", centsToPlain(t.sales_cash_cents)));
   lines.push(row("Ventas por transferencia", centsToPlain(t.sales_transfer_cents)));
+  lines.push(row("Ventas pagadas antes con abono", centsToPlain(t.sales_prepaid_cents)));
   lines.push(row("Ventas totales", centsToPlain(t.sales_total_cents)));
+  lines.push(row("Abonos en efectivo (recibidos menos devueltos)", centsToPlain(t.deposits_cash_cents)));
+  lines.push(row("Abonos por transferencia o tarjeta (recibidos menos devueltos)", centsToPlain(t.deposits_transfer_cents)));
   lines.push(row("Gastos de caja", centsToPlain(t.expenses_cash_cents)));
   lines.push(row("Gastos por transferencia", centsToPlain(t.expenses_transfer_cents)));
   lines.push(row("Gastos totales", centsToPlain(t.expenses_total_cents)));
@@ -64,9 +67,9 @@ export function reportToCsv(r: Report, symbol: string = DEFAULT_CURRENCY_SYMBOL)
     }
   }
   lines.push("");
-  lines.push(row("Ventas por canal", "Cantidad", `Efectivo ${symbol}`, `Transferencia ${symbol}`, `Total ${symbol}`));
+  lines.push(row("Ventas por canal", "Cantidad", `Efectivo ${symbol}`, `Transferencia ${symbol}`, `Abono anterior ${symbol}`, `Total ${symbol}`));
   for (const c of r.by_channel) {
-    lines.push(row(CHANNEL_LABEL[c.channel], c.count, centsToPlain(c.cash_cents), centsToPlain(c.transfer_cents), centsToPlain(c.total_cents)));
+    lines.push(row(CHANNEL_LABEL[c.channel], c.count, centsToPlain(c.cash_cents), centsToPlain(c.transfer_cents), centsToPlain(c.prepaid_cents), centsToPlain(c.total_cents)));
   }
   lines.push("");
   lines.push(row("Gastos por categoría", "Origen", "Registros", `Total ${symbol}`));

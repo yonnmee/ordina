@@ -10,14 +10,23 @@ function iso(value: unknown): string {
 }
 
 export async function listSales(db: Queryable, businessId: string, shiftId: string): Promise<Sale[]> {
+  return readSales(db, businessId, "shift_id", shiftId);
+}
+
+/** Una venta con sus productos y su comprobante fiscal, o null si no es de este negocio. */
+export async function getSale(db: Queryable, businessId: string, id: string): Promise<Sale | null> {
+  return (await readSales(db, businessId, "id", id))[0] ?? null;
+}
+
+async function readSales(db: Queryable, businessId: string, by: "shift_id" | "id", value: string): Promise<Sale[]> {
   const salesQuery = db.query<RowDataPacket[]>(
-    `SELECT * FROM sales WHERE business_id = ? AND shift_id = ? ORDER BY created_at DESC, id`,
-    [businessId, shiftId],
+    `SELECT * FROM sales WHERE business_id = ? AND ${by} = ? ORDER BY created_at DESC, id`,
+    [businessId, value],
   );
   const itemsQuery = db.query<RowDataPacket[]>(
     `SELECT si.* FROM sale_items si INNER JOIN sales s ON s.id = si.sale_id
-      WHERE s.business_id = ? AND si.business_id = ? AND s.shift_id = ?`,
-    [businessId, businessId, shiftId],
+      WHERE s.business_id = ? AND si.business_id = ? AND s.${by} = ?`,
+    [businessId, businessId, value],
   );
   // A la vez: así la demora de red con la base se paga una sola vez.
   const [[rows], [items]] = await Promise.all([salesQuery, itemsQuery]);
@@ -43,6 +52,8 @@ export async function listSales(db: Queryable, businessId: string, shiftId: stri
     cash_cents: num(r.cash_cents),
     transfer_cents: num(r.transfer_cents),
     card_cents: num(r.card_cents),
+    prepaid_cash_cents: num(r.prepaid_cash_cents),
+    prepaid_transfer_cents: num(r.prepaid_transfer_cents),
     total_cents: num(r.total_cents),
     status: r.status,
     void_reason: r.void_reason ?? null,

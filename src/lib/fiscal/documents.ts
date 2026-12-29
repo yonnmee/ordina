@@ -136,7 +136,7 @@ type ZContent = {
   contingency_count: number;
   pending_dgii_count: number;
   without_receipt: { count: number; total_cents: number };
-  cash: { opening_cents: number; sales_cents: number; expenses_cents: number; expected_cents: number; counted_cents: number | null; difference_cents: number | null };
+  cash: { opening_cents: number; sales_cents: number; deposits_cents?: number; expenses_cents: number; expected_cents: number; counted_cents: number | null; difference_cents: number | null };
 };
 
 export function zBlocks(z: ZContent, stored: { z_number: number; hash: string } | null): Block[] {
@@ -180,6 +180,7 @@ export function zBlocks(z: ZContent, stored: { z_number: number; hash: string } 
     { type: "strong", text: "ARQUEO DE CAJA" },
     { type: "row", left: "Fondo inicial", right: money(z.cash.opening_cents) },
     { type: "row", left: "Ventas en efectivo", right: money(z.cash.sales_cents) },
+    ...(z.cash.deposits_cents ? [{ type: "row", left: "Abonos en efectivo", right: money(z.cash.deposits_cents) } as Block] : []),
     { type: "row", left: "Gastos en efectivo", right: money(-z.cash.expenses_cents) },
     { type: "row", left: "Efectivo esperado", right: money(z.cash.expected_cents), strong: true },
   );

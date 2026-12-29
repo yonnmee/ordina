@@ -15,6 +15,7 @@ db/
   migrations/012_facturacion_fiscal.sql  Tablas fiscales: NCF, e-CF, compras y reportes (también se aplica al arrancar)
   migrations/014_codigos_correo.sql  Códigos por correo, correo confirmado y versión de sesión (también se aplica al arrancar)
   migrations/015_google.sql        Cuenta de Google conectada a cada usuario (también se aplica al arrancar)
+  migrations/016_abonos.sql        Abonos de pedidos como dinero recibido (también se aplica al arrancar)
   migrations/017_recetas_costos.sql  Receta y costo de cada producto (también se aplica al arrancar)
   seeds/demo_sandra_empanadas.sql  Sandra como primer usuario/negocio, con su catálogo
 scripts/hash-password.mjs          Hash scrypt para el seed
@@ -222,7 +223,7 @@ curl -fsSL https://raw.githubusercontent.com/yonnmee/ordina/main/scripts/publica
 | **FLUJO DE CAJA** (`/flujo-de-caja`) | Abrir turno y ver su cuadre en vivo; lo que entró y salió en el período, por día, y el efectivo de cada turno. |
 | **VENTA** | Productos activos por categoría, producto libre, canal (Mostrador y los que el negocio active), **cliente** (obligatorio en Mostrador, opcional en WhatsApp; `sales.customer_name`), pago en efectivo, transferencia o mixto, nota, **descuento** (hasta 5 % libre; de 6 % a 10 % con la contraseña del admin; máximo 10 %) y lista de ventas del turno con **Anular**. |
 | **GASTOS** | Registrar gasto (descripción, categoría, Caja / Transferencia, monto) y lista del turno con **Anular**. Se puede crear una categoría nueva desde el formulario. |
-| **PEDIDOS** | Pedidos de Mostrador y de la App (el origen se guarda en `orders.channel`, pero no se muestra): filtros por estado, columnas de ancho ajustable, **+ Nuevo pedido** (cliente, teléfono, entrega, productos, abono, nota) y botones para avanzar Pendiente → Preparando → Listo → Entregado o **Cancelar**. Al entregar se registra **una** venta pagada en el turno abierto (efectivo, transferencia o mixto) y queda en `orders.sale_id`; con "Ya cobrado" no se crea otra venta. El abono es informativo. |
+| **PEDIDOS** | Pedidos de Mostrador y de la App (el origen se guarda en `orders.channel`, pero no se muestra): filtros por estado, columnas de ancho ajustable, **+ Nuevo pedido** (cliente, teléfono, entrega, productos, abono, nota) y botones para avanzar Pendiente → Preparando → Listo → Entregado o **Cancelar**. Al entregar se registra **una** venta pagada en el turno abierto (efectivo, transferencia o mixto) y queda en `orders.sale_id`; con "Ya cobrado" no se crea otra venta. **Abono:** entra en el turno en que se recibe (efectivo, tarjeta o transferencia; necesita turno abierto) y al cobrar solo se pide el resto. Se registra al crear el pedido o desde sus datos, se anula mientras su turno siga abierto y, al cancelar, se elige si se devuelve (sale del turno abierto) o se queda en el negocio. |
 | **INVENTARIO** | Existencias, mínimo y aviso de stock bajo. Registrar **Entrada** (`purchase`), **Salida** (`waste`) o **Conteo físico** (`adjustment`, guarda la diferencia); cada uno escribe en `inventory_movements` y actualiza `inventory_items.stock_qty` en una transacción, sin dejar existencias negativas. Las ventas descuentan solas los insumos de la receta (`sale`) y al anularlas vuelven. **+ Nuevo insumo**. |
 | **REPORTE** | Elegir un turno o un **rango de fechas** (Desde – Hasta, suma todos los turnos de esas fechas; máximo un año) y canal, KPIs, gráficas, CSV, imprimir y confirmar el cierre. |
 | **IMPUESTOS** (`/impuestos`, dueño y administradores) | Comprobantes emitidos (serie B o e-CF), notas y anulaciones; compras con comprobante; XML de proveedores; 606, 607, 608 y apoyo del IT-1; cierre Z; envíos y contingencia; configuración fiscal. Todo está explicado en `docs/impuestos-dgii.md`. Sin datos fiscales, VENTA funciona igual que siempre. |
@@ -266,6 +267,12 @@ Letra Segoe UI y, donde no exista, la del sistema; los montos llevan la clase `t
 - Los `id` de pedidos e inventario usan `utf8mb4_bin`; por eso la app los une con `sales` y `catalog_items` con `IN (?)` en lugar de `JOIN`.
 - Un pedido entregado y cobrado cuenta como venta del turno (REPORTE y cierre); el pedido en sí no suma
   dinero, así el ingreso no se cuenta dos veces.
+- El abono (`order_deposits`) es dinero recibido, no una venta. Al cobrar sale una sola venta por el total, y
+  `sales.prepaid_*` dice qué parte ya había entrado: Ventas totales = efectivo + transferencia del turno + pagado antes con abono,
+  y efectivo esperado = fondo + ventas en efectivo + abonos en efectivo − gastos de caja. Los abonos anotados antes de la 016 no
+  tienen turno ni método: no suman en ninguna caja, pero sí se restan al cobrar. Un abono que no se devuelve queda en la caja, no en ventas.
+- Una venta sin comprobante fiscal tiene un recibo simple (`src/lib/sale-receipt.ts`) para imprimir o abrir en WhatsApp; la app no
+  envía mensajes sola. El WhatsApp de soporte de Ordina está en `src/lib/support.ts`.
 - Balance neto del día = ventas pagadas − gastos activos, igual que `db/queries/daily_report.sql`.
 
 ## Recetas, costos y utilidades
@@ -304,6 +311,7 @@ Todas las rutas piden sesión (`requireBusinessSession`), salvo `/api/auth/*` y 
 | `POST /api/shifts/:id/close` | Cerrar turno. |
 | `GET /api/sales?shift_id=` · `POST /api/sales` | Ventas del turno · registrar venta. |
 | `POST /api/sales/:id/void` | Anular venta (`void_reason`). |
+| `GET /api/sales/:id/receipt` | Recibo simple: ticket, `?format=pdf` o `?format=json` (texto para WhatsApp). |
 | `GET /api/expenses?shift_id=` · `POST /api/expenses` | Gastos del turno · registrar gasto. |
 | `POST /api/expenses/:id/void` | Anular gasto (`void_reason`). |
 | `GET /api/catalog[?active=1]` · `POST /api/catalog` · `PATCH /api/catalog/:id` | Catálogo. |
@@ -311,6 +319,7 @@ Todas las rutas piden sesión (`requireBusinessSession`), salvo `/api/auth/*` y 
 | `PATCH /api/categories/:tipo/:id` | Renombrar o activar / desactivar una categoría. |
 | `GET /api/orders` · `POST /api/orders` | Pedidos recientes (activos primero) · crear pedido con sus líneas. |
 | `POST /api/orders/:id/state` · `/method` · `/payment` | Cambiar estado, método de pago y cobrar el pedido. |
+| `POST /api/orders/:id/deposits` · `/deposits/:abono/void` | Registrar un abono · anularlo (`void_reason`). |
 | `GET /api/inventory` · `POST /api/inventory` | Insumos y últimos movimientos · crear insumo. |
 | `POST /api/inventory/:id/movements` | Entrada, salida o conteo físico. |
 | `GET /api/reports?shift_id=&channel=` · `GET /api/reports?from=&to=&channel=` | Reporte de un turno o de un rango de fechas (cuadre, canal, categorías, productos, por hora o por día). |

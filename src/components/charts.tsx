@@ -214,7 +214,7 @@ export function Legend({ items }: { items: { color: string; label: string }[] })
 /** VENTAS POR CANAL: cada barra dividida en Efectivo y Transferencia. */
 export function ChannelBars({ byChannel, channel }: { byChannel: Report["by_channel"]; channel: Report["channel"] }) {
   const rows = (channel ? [channel] : [...CHANNELS]).map(
-    (c) => byChannel.find((b) => b.channel === c) ?? { channel: c, count: 0, cash_cents: 0, transfer_cents: 0, total_cents: 0 },
+    (c) => byChannel.find((b) => b.channel === c) ?? { channel: c, count: 0, cash_cents: 0, transfer_cents: 0, prepaid_cents: 0, total_cents: 0 },
   );
   const max = Math.max(1, ...rows.map((r) => r.total_cents));
   return (
@@ -249,6 +249,7 @@ export function ChannelBars({ byChannel, channel }: { byChannel: Report["by_chan
           <div className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-xs text-pos-slate tabular-nums">
             <span>Efectivo {formatRD(r.cash_cents)}</span>
             <span>Transferencia {formatRD(r.transfer_cents)}</span>
+            {r.prepaid_cents > 0 && <span>Abono anterior {formatRD(r.prepaid_cents)}</span>}
           </div>
         </div>
       ))}

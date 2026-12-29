@@ -22,7 +22,8 @@ import { DOCUMENT_SCANS_TABLE } from "./scans";
  * 12. db/migrations/013_document_scans.sql: sesiones para subir facturas desde el teléfono (si falla, la app sigue; la subida desde la computadora funciona igual).
  * 13. db/migrations/014_codigos_correo.sql: correo confirmado, versión de sesión y códigos de 6 dígitos (obligatorio: el acceso depende de esto).
  * 14. db/migrations/015_google.sql: cuenta de Google conectada a cada usuario (obligatorio, igual que 014).
- * 15. db/migrations/017_recetas_costos.sql: recetas, costo de los productos y descuento de insumos (si falla, la app sigue sin eso).
+ * 15. db/migrations/016_abonos.sql: abonos de pedidos como dinero recibido (obligatorio: el cuadre de caja los suma).
+ * 16. db/migrations/017_recetas_costos.sql: recetas, costo de los productos y descuento de insumos (si falla, la app sigue sin eso).
  * Las tablas que ya existen no se vuelven a declarar. Nunca borra tablas ni datos.
  */
 
@@ -245,6 +246,32 @@ const ORDER_INVENTORY_TABLES = [
   ) ENGINE=InnoDB`,
 ];
 
+/** Abonos de pedidos (016). Sin llaves foráneas aquí: se agregan aparte, si las collations de la base lo permiten. */
+const DEPOSITS_TABLE = `CREATE TABLE IF NOT EXISTS order_deposits (
+    id CHAR(36) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
+    business_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
+    order_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
+    shift_id CHAR(36) COLLATE utf8mb4_bin NULL,
+    kind ENUM('deposit', 'refund') NOT NULL DEFAULT 'deposit',
+    method VARCHAR(20) NULL,
+    amount_cents INT NOT NULL,
+    transfer_bank VARCHAR(40) NULL,
+    status ENUM('active', 'refunded', 'voided') NOT NULL DEFAULT 'active',
+    void_reason TEXT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_deposits_business_shift (business_id, shift_id),
+    INDEX idx_deposits_business_order (business_id, order_id),
+    CONSTRAINT chk_deposits_amount_positive CHECK (amount_cents > 0),
+    CONSTRAINT chk_deposits_void_reason CHECK (status <> 'voided' OR void_reason IS NOT NULL)
+  ) ENGINE=InnoDB`;
+
+/** [nombre, columna, tabla]: llaves foráneas de order_deposits. */
+const DEPOSIT_LINKS = [
+  ["fk_deposits_business", "business_id", "businesses(id)"],
+  ["fk_deposits_order", "order_id", "orders(id)"],
+  ["fk_deposits_shift", "shift_id", "shifts(id)"],
+] as const;
+
 type Step = () => Promise<unknown>;
 
 const tableName = (sql: string) => /CREATE TABLE IF NOT EXISTS (\w+)/.exec(sql)![1];
@@ -362,6 +389,8 @@ async function migrate(pool: mysql.Pool): Promise<void> {
 
   await required("índices por negocio y datos anteriores", () => finishTenancy(pool));
 
+  await deposits(pool, tables);
+
   await fiscalTables(pool, tables);
 
   // 013: subir facturas desde el teléfono con un QR.
@@ -418,6 +447,41 @@ async function recipeTables(pool: mysql.Pool, tables: Set<string>): Promise<void
     );
     if (index.length === 0) await pool.query(`ALTER TABLE inventory_movements ADD INDEX idx_inv_mov_sale (business_id, sale_id)`);
   });
+}
+
+/**
+ * 016: abonos de pedidos como dinero recibido. Solo agrega. Los abonos que ya estaban anotados en orders.deposit_cents
+ * pasan a order_deposits sin turno ni método: no suman en ninguna caja, pero se restan al cobrar el pedido.
+ */
+async function deposits(pool: mysql.Pool, tables: Set<string>): Promise<void> {
+  if (!tables.has("order_deposits")) await required("crear order_deposits", () => pool.query(DEPOSITS_TABLE));
+  for (const [table, column] of [
+    ["sales", "prepaid_cash_cents"],
+    ["sales", "prepaid_transfer_cents"],
+    ["shift_closings", "deposits_cash_cents"],
+    ["shift_closings", "deposits_transfer_cents"],
+  ]) {
+    await required(`${table}.${column}`, () => addColumn(pool, table, column, "INT NOT NULL DEFAULT 0"));
+  }
+  // El id del abono viejo es el del pedido: repetir este paso no lo duplica.
+  await required("abonos ya anotados", () =>
+    pool.query(
+      `INSERT IGNORE INTO order_deposits (id, business_id, order_id, kind, amount_cents, created_at)
+       SELECT o.id, o.business_id, o.id, 'deposit', o.deposit_cents, o.created_at
+         FROM orders o
+        WHERE o.deposit_cents > 0 AND o.business_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM order_deposits d WHERE d.order_id = o.id)`,
+    ),
+  );
+  const [fks] = await pool.query<RowDataPacket[]>(
+    `SELECT CONSTRAINT_NAME AS c FROM information_schema.TABLE_CONSTRAINTS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_deposits' AND CONSTRAINT_TYPE = 'FOREIGN KEY'`,
+  );
+  const have = new Set(fks.map((r) => String(r.c).toLowerCase()));
+  for (const [name, column, target] of DEPOSIT_LINKS) {
+    if (have.has(name)) continue;
+    await optional(name, () => pool.query(`ALTER TABLE order_deposits ADD CONSTRAINT ${name} FOREIGN KEY (${column}) REFERENCES ${target}`));
+  }
 }
 
 /** 012: tablas de facturación fiscal, sus columnas en ventas y catálogo, y las llaves foráneas que la base acepte. */

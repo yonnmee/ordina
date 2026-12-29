@@ -6,7 +6,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { accruedDaily, accruedHourly, customerTotals, orderBalance, orderDate, PERIODS, periodRange, receivablesByMonth, trendPercent, withSalesCustomers } from "@/lib/business";
 import { formatRD } from "@/lib/money";
 import { businessDateToday } from "@/lib/time";
-import type { Order, RangeReport, Sale } from "@/lib/types";
+import type { DepositMovement, Order, RangeReport, Sale } from "@/lib/types";
 import { useBanks } from "./banks";
 import { BusinessTabs } from "./business-tabs";
 import { AreaChart, dailyPoints, hourlyPoints, Legend, Ring, TopProductsDonut } from "./charts";
@@ -259,14 +259,18 @@ function ExpenseRing({ report }: { report: RangeReport }) {
 function AccountsPanel() {
   const { shift, totals, loading } = useShift();
   const { banks, error: banksError } = useBanks();
-  const { data, error } = useApi<{ sales: Sale[] }>(shift && `/api/sales?shift_id=${shift.id}`);
+  const { data, error } = useApi<{ sales: Sale[]; deposits: DepositMovement[] }>(shift && `/api/sales?shift_id=${shift.id}`);
   const sales = data?.sales.filter((s) => s.status === "paid" && s.transfer_cents > 0) ?? null;
 
-  const received = (bank: string | null) => (sales ?? []).filter((s) => s.transfer_bank === bank).reduce((sum, s) => sum + s.transfer_cents, 0);
+  const deposits = data?.deposits.filter((d) => !d.voided && d.method !== "efectivo") ?? [];
+  // De una venta de pedido solo cuenta el resto: su abono se sumó cuando se recibió.
+  const received = (bank: string | null) =>
+    (sales ?? []).filter((s) => s.transfer_bank === bank).reduce((sum, s) => sum + s.transfer_cents - s.prepaid_transfer_cents, 0) +
+    deposits.filter((d) => d.transfer_bank === bank).reduce((sum, d) => sum + (d.kind === "refund" ? -d.amount_cents : d.amount_cents), 0);
   const noBank = received(null);
   const rows = [
-    ...banks.filter((b) => b.is_active || received(b.id) > 0).map((b) => ({ key: b.id, name: b.bank_name, cents: received(b.id) })),
-    ...(noBank > 0 ? [{ key: "sin-banco", name: "Sin banco anotado", cents: noBank }] : []),
+    ...banks.filter((b) => b.is_active || received(b.id) !== 0).map((b) => ({ key: b.id, name: b.bank_name, cents: received(b.id) })),
+    ...(noBank !== 0 ? [{ key: "sin-banco", name: "Sin banco anotado", cents: noBank }] : []),
   ];
   const failed = error ?? banksError;
 
