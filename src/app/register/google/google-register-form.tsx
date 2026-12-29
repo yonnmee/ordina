@@ -78,7 +78,7 @@ export function GoogleRegisterForm({ email, name }: { email: string; name: strin
         </Button>
         <p className="text-center text-sm text-pos-slate">
           ¿No es tu cuenta?{" "}
-          <Link href="/login" className="font-semibold text-pos-link underline-offset-2 hover:underline">
+          <Link href="/login?entrar=1" className="font-semibold text-pos-link underline-offset-2 hover:underline">
             Usar otra
           </Link>
         </p>

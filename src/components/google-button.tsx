@@ -21,9 +21,9 @@ export function GoogleButton() {
 }
 
 /** Botón de Google y separador, arriba de un formulario con correo. */
-export function GoogleOption({ divider }: { divider: string }) {
+export function GoogleOption({ divider, className = "px-5 pt-4 sm:px-8" }: { divider: string; className?: string }) {
   return (
-    <div className="flex flex-col gap-3.5 px-5 pt-4 sm:px-8">
+    <div className={`flex flex-col gap-3.5 ${className}`}>
       <GoogleButton />
       <p className="flex items-center gap-3 text-xs text-pos-slate">
         <span aria-hidden className="h-px flex-1 bg-pos-edge" />

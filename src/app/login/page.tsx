@@ -18,9 +18,9 @@ const GOOGLE_NOTICES: Record<string, LoginNotice> = {
   "no-disponible": { tone: "error", text: "La entrada con Google no está disponible en este momento. Usa tu contraseña." },
 };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ google?: string | string[] }> }) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ google?: string | string[]; entrar?: string | string[] }> }) {
   if (await pageSession()) redirect("/venta");
-  const { google } = await searchParams;
+  const { google, entrar } = await searchParams;
   const result = typeof google === "string" ? google : "";
   const connect = result === "conectar" ? await pendingGoogle() : null;
   const notice: LoginNotice | null = connect
@@ -30,6 +30,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       }
     : (GOOGLE_NOTICES[result === "conectar" ? "vencido" : result] ?? null);
   return (
-    <Landing form={<LoginForm google={googleReady()} notice={notice} initialEmail={connect?.email ?? ""} siteKey={turnstileSiteKey()} />} />
+    <Landing
+      // Abierta de una vez si hay algo que explicar o si vino de un enlace de «Inicia sesión» (/login?entrar=1).
+      loginOpen={!!notice || entrar === "1"}
+      form={<LoginForm google={googleReady()} notice={notice} initialEmail={connect?.email ?? ""} siteKey={turnstileSiteKey()} />}
+    />
   );
 }
