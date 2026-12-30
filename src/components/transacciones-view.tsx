@@ -9,6 +9,7 @@ import { formatRD } from "@/lib/money";
 import { businessDateToday, formatShortDate, formatTime } from "@/lib/time";
 import type { DepositMovement, Expense, Sale, Shift } from "@/lib/types";
 import { BusinessTabs } from "./business-tabs";
+import { useRefresh } from "./use-api";
 import { ReceiptButton } from "./sale-receipt";
 import { Alert, Badge, Button, Card, cx, Empty, SearchInput } from "./ui";
 
@@ -150,6 +151,7 @@ export function TransaccionesView() {
     started.current = true;
     start();
   }, [start]);
+  useRefresh(start);
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();

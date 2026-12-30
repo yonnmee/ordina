@@ -135,6 +135,12 @@ export type Sale = {
   receipt: { id: string; ncf: string; label: string; status: "ISSUED" | "VOIDED"; dgii_status: DgiiStatus } | null;
 };
 
+/** Fila de "ventas recientes" (GET /api/sales/recent). */
+export type RecentSale = Pick<Sale, "id" | "customer_name" | "total_cents" | "status" | "created_at" | "channel"> & {
+  /** Comprobante fiscal más reciente de la venta, si tiene. */
+  ncf: string | null;
+};
+
 export type BankAccount = {
   id: string;
   bank_name: string;

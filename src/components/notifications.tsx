@@ -27,18 +27,24 @@ export function Notifications() {
     ...(low > 0 ? [{ href: "/inventario", title: plural(low, "insumo con stock bajo", "insumos con stock bajo"), detail: "Conviene reponer." }] : []),
   ];
 
+  const count = overdue + low + (!loading && !error && !shift ? 1 : 0);
+
   return (
     <Popover
-      label={items.length ? `Notificaciones: ${items.length}` : "Notificaciones"}
-      buttonClassName="relative flex h-10 w-10 items-center justify-center rounded-full text-pos-ink transition-colors hover:bg-pos-fill hover:text-pos-link md:h-11 md:w-11"
+      label={count ? `Notificaciones: ${count}` : "Notificaciones"}
+      buttonClassName="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-pos-ink transition-colors hover:bg-pos-fill hover:text-pos-link"
       button={
         <>
           <Bell aria-hidden className="h-[22px] w-[22px]" strokeWidth={1.8} />
-          {items.length > 0 && <span aria-hidden className="absolute top-2 right-2 h-2.5 w-2.5 rounded-full border-2 border-pos-card bg-pos-expense" />}
+          {items.length > 0 && (
+            // Cuántas cosas hay que atender, sumando pedidos e insumos (no cuántas líneas).
+            <span aria-hidden className="absolute top-0.5 right-0 flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-pos-card bg-pos-rose px-1 text-[10px] leading-none font-bold text-white tabular-nums">
+              {count > 99 ? "99+" : count}
+            </span>
+          )}
         </>
       }
-      // En teléfono la campana no está pegada al borde: el panel se corre a la derecha para no salirse.
-      panelClassName="top-full right-0 mt-1 w-72 max-sm:-right-22"
+      panelClassName="top-full right-0 mt-1 w-72"
     >
       <p className="border-b border-pos-line px-4 py-3 text-sm font-semibold">Notificaciones</p>
       {items.length === 0 ? (

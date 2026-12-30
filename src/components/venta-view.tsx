@@ -335,7 +335,7 @@ export function VentaView() {
         </Card>
 
         {/* Detalle de venta */}
-        <Card className="flex flex-col self-start lg:sticky lg:top-24">
+        <Card data-cobrar={lines.length} className="flex scroll-mt-20 flex-col self-start lg:sticky lg:top-24">
           <CardTitle
             action={
               lines.length > 0 && (
