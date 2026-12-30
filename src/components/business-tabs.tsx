@@ -2,7 +2,7 @@
 
 import { formatRD } from "@/lib/money";
 
-/** Móvil: totales de la vista en una línea. Inicio y Ventas ya están en la barra inferior. */
+/** Móvil: totales de la vista en una línea. */
 export function BusinessTabs({ income, expenses }: { income: number | null; expenses: number | null }) {
   const show = (cents: number | null) => (cents === null ? "—" : formatRD(cents));
   return (

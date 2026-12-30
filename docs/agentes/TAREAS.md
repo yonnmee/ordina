@@ -81,6 +81,11 @@ en su informe; no lo arregla por su cuenta.
   Caja y Reportes 1 → 2; en móvil, Pedidos, Productos y Reportes 1 → 3 por «Más» (2 con Ctrl+K; Pedidos también
   desde «Te deben», en Inicio). De paso: atajo `/` de F5 (faltan `N` y la ayuda).
 
+- [x] **F8. Menú simple otra vez**, sin quitar nada de F7: enlaces directos en el orden pedido por la persona y solo «Mi
+  negocio» desplegable. Toques, antes → después: en escritorio, Gastos, Pedidos, Catálogo, Flujo de caja, Reportes e
+  Inventario 2 → 1; en móvil, Gastos y Pedidos 3 → 1 (en la barra) y Catálogo, Reportes e Inventario 3 → 2. Empeora:
+  Transacciones, ahora dentro de Reportes, 1 → 3 en móvil; Flujo de caja en móvil, 1 → 2.
+
 ## Servi — servidor, datos y costos en Azure
 
 - [ ] **S1. Mapa de costos mensual.** Tabla por servicio: VM de Azure, disco, MySQL (cómputo, almacenamiento, backups,

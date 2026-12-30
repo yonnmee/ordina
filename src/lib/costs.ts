@@ -15,6 +15,13 @@ export function recipeUnitCost(lines: Pick<RecipeLine, "qty" | "unit_cost_cents"
   return Math.round(total / 100 / recipeYield);
 }
 
+/** Para cuántas unidades de un producto alcanza lo que hay en inventario: manda el insumo que se acaba primero. Null sin receta. */
+export function unitsFromStock(costs: Pick<ProductCosts, "recipe" | "recipe_yield"> | undefined, stock: ReadonlyMap<string, number>): number | null {
+  const lines = costs?.recipe.filter((l) => l.qty > 0) ?? [];
+  if (!costs || lines.length === 0) return null;
+  return Math.min(...lines.map((l) => Math.floor((Math.max(0, stock.get(l.inventory_item_id) ?? 0) * costs.recipe_yield) / l.qty)));
+}
+
 /** El costo escrito a mano manda; si no hay, el de la receta. */
 export function toProductCosts(manual: number | null, recipeYield: number, recipe: RecipeLine[]): ProductCosts {
   const fromRecipe = recipeUnitCost(recipe, recipeYield);

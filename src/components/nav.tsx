@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowLeftRight, ChevronRight, ChevronsLeft, ChevronsRight, House, Menu, Minus, PanelLeftClose, Plus, ALargeSmall, Wallet, X, type LucideIcon } from "lucide-react";
+import { ChevronRight, ChevronsLeft, ChevronsRight, LayoutGrid, Menu, Minus, PanelLeftClose, Plus, ALargeSmall, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { SIZES } from "@/lib/appearance";
-import { CHARGE, HOME, SETTINGS, visibleGroups, type NavGroup, type NavItem } from "@/lib/navigation";
+import { CHARGE, HOME, isGroup, MAIN, OPERATIONS, visibleEntries, type NavEntry, type NavGroup, type NavItem } from "@/lib/navigation";
 import { greeting } from "@/lib/time";
 import { useBusiness } from "./business-context";
 import { OrdinaLogo, OrdinaMark } from "./logo";
@@ -23,10 +23,10 @@ const TITLES: [path: string, title: string][] = [
   ["/venta", "Cobrar"],
   ["/pedidos", "Pedidos"],
   ["/transacciones", "Transacciones"],
-  ["/flujo-de-caja", "Caja y turno"],
+  ["/flujo-de-caja", "Flujo de caja"],
   ["/gastos", "Gastos"],
-  ["/catalogo", "Productos"],
-  ["/inventario", "Insumos"],
+  ["/catalogo", "Catálogo"],
+  ["/inventario", "Inventario"],
   ["/reporte", "Reportes"],
   ["/impuestos", "Impuestos"],
   ["/certificacion", "Certificación DGII"],
@@ -72,14 +72,26 @@ export function PageTitle() {
 /** `drawer`: siempre con texto. `side`: solo el icono salvo en el menú completo (`wide:`). */
 type Where = "side" | "drawer";
 
-const ITEM = "flex min-h-11 w-full shrink-0 items-center rounded-xl text-[0.9375rem] transition-colors";
-const itemShape = (where: Where) => (where === "drawer" ? "gap-3 px-3" : "justify-center wide:justify-start wide:gap-3 wide:px-3");
+const ITEM = "group flex min-h-12 w-full shrink-0 items-center rounded-xl text-[0.9375rem] transition-colors";
+const itemShape = (where: Where) => (where === "drawer" ? "gap-3 px-2" : "justify-center wide:justify-start wide:gap-3 wide:px-2");
 const itemTone = (active: boolean) => (active ? "bg-pos-brand-soft font-bold text-pos-brand-ink" : "font-medium text-pos-slate hover:bg-pos-soft hover:text-pos-ink");
 const labelShape = (where: Where) => (where === "drawer" ? "min-w-0 flex-1 text-left" : "sr-only wide:not-sr-only wide:min-w-0 wide:flex-1 wide:text-left");
 
+/** El icono en su cuadro: azul lleno en la sección actual. */
+function NavIcon({ id, active }: { id: string; active: boolean }) {
+  const Icon = navIcon(id);
+  return (
+    <span
+      aria-hidden
+      className={cx("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors", active ? "bg-pos-brand text-white" : "bg-pos-soft text-pos-link group-hover:bg-pos-brand-soft")}
+    >
+      <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
+    </span>
+  );
+}
+
 function NavLink({ item, activeId, where, onDone }: { item: NavItem; activeId: string | null; where: Where; onDone?: () => void }) {
   const tabClick = useTabClick();
-  const Icon = navIcon(item.id);
   const active = item.id === activeId;
   return (
     <Link
@@ -93,17 +105,17 @@ function NavLink({ item, activeId, where, onDone }: { item: NavItem; activeId: s
       }}
       className={cx(ITEM, itemShape(where), itemTone(active))}
     >
-      <Icon aria-hidden className="h-5 w-5 shrink-0" strokeWidth={active ? 2.2 : 1.8} />
+      <NavIcon id={item.id} active={active} />
       <span className={labelShape(where)}>{item.label}</span>
     </Link>
   );
 }
 
-/** Las opciones de un grupo, con la línea fina a la izquierda. `plain`: en el panel flotante. */
+/** Las opciones de un desplegable, con la línea fina a la izquierda. `plain`: en el panel flotante. */
 function GroupItems({ group, activeId, onDone, plain }: { group: NavGroup; activeId: string | null; onDone?: () => void; plain?: boolean }) {
   const tabClick = useTabClick();
   return (
-    <ul className={cx("flex flex-col gap-0.5", !plain && "mt-0.5 ml-5 border-l border-pos-field pl-2")}>
+    <ul className={cx("flex flex-col gap-0.5", !plain && "mt-0.5 ml-6 border-l border-pos-field pl-2")}>
       {group.items.map((item) => {
         const active = item.id === activeId;
         return (
@@ -127,7 +139,7 @@ function GroupItems({ group, activeId, onDone, plain }: { group: NavGroup; activ
   );
 }
 
-/** Menú contraído a iconos: en computadora y tableta los grupos salen en un panel al lado. */
+/** Menú contraído a iconos: en computadora y tableta los desplegables salen en un panel al lado. */
 const isRail = () => !window.matchMedia("(width >= 64rem)").matches || document.documentElement.getAttribute("data-menu") === "icons";
 
 /**
@@ -175,11 +187,11 @@ function Flyout({ anchor, label, onClose, children }: { anchor: HTMLElement; lab
   );
 }
 
-/** Acordeón de grupos: abre solo el de la sección actual, y abrir uno cierra los demás. */
-function Groups({ activeId, where, onDone }: { activeId: string | null; where: Where; onDone?: () => void }) {
+/** Una lista del menú: enlaces directos y, donde toca, un desplegable (abierto solo si la sección actual está dentro). */
+function Entries({ entries, activeId, where, onDone }: { entries: NavEntry[]; activeId: string | null; where: Where; onDone?: () => void }) {
   const { canManage } = useBusiness();
-  const groups = visibleGroups(canManage);
-  const current = groups.find((g) => g.items.some((i) => i.id === activeId))?.id ?? null;
+  const visible = visibleEntries(entries, canManage);
+  const current = visible.filter(isGroup).find((g) => g.items.some((i) => i.id === activeId))?.id ?? null;
   // Lo elegido a mano vale mientras no se cambie de sección.
   const [picked, setPicked] = useState<{ during: string | null; id: string | null } | null>(null);
   if (picked && picked.during !== current) setPicked(null);
@@ -188,8 +200,8 @@ function Groups({ activeId, where, onDone }: { activeId: string | null; where: W
   const pathname = usePathname();
   useEffect(() => setFly(null), [pathname]);
 
-  return groups.map((group) => {
-    const Icon = navIcon(group.id);
+  return visible.map((group) => {
+    if (!isGroup(group)) return <NavLink key={group.id} item={group} activeId={activeId} where={where} onDone={onDone} />;
     const expanded = open === group.id;
     const flying = fly?.id === group.id;
     const holds = current === group.id;
@@ -213,7 +225,7 @@ function Groups({ activeId, where, onDone }: { activeId: string | null; where: W
             flying ? "bg-pos-soft" : "hover:bg-pos-soft",
           )}
         >
-          <Icon aria-hidden className="h-5 w-5 shrink-0" strokeWidth={holds ? 2.2 : 1.8} />
+          <NavIcon id={group.id} active={holds} />
           <span className={cx(labelShape(where), "py-1.5 leading-snug", holds && "font-bold")}>{group.label}</span>
           <ChevronRight aria-hidden className={cx("h-4 w-4 shrink-0 text-pos-muted transition-transform", expanded && "rotate-90", where === "side" && "hidden wide:block")} />
         </button>
@@ -230,6 +242,18 @@ function Groups({ activeId, where, onDone }: { activeId: string | null; where: W
       </div>
     );
   });
+}
+
+/** El menú entero: lo del día a día y, tras la línea, "Operaciones". */
+function MenuEntries({ activeId, where, onDone }: { activeId: string | null; where: Where; onDone?: () => void }) {
+  return (
+    <>
+      <Entries entries={MAIN} activeId={activeId} where={where} onDone={onDone} />
+      <hr className="mx-2 mt-3 mb-2 shrink-0 border-pos-edge" />
+      <p className={cx("shrink-0 px-2 pb-1 text-[0.8125rem] font-semibold text-pos-muted", where === "side" && "sr-only wide:not-sr-only wide:px-2 wide:pb-1")}>Operaciones</p>
+      <Entries entries={OPERATIONS} activeId={activeId} where={where} onDone={onDone} />
+    </>
+  );
 }
 
 /** "Tamaño": agranda o achica toda la interfaz en este dispositivo. */
@@ -314,10 +338,7 @@ export function Sidebar() {
           <Charge aria-hidden className="h-6 w-6 shrink-0" strokeWidth={2} />
           <span className="sr-only wide:not-sr-only">{CHARGE.label}</span>
         </Link>
-        <NavLink item={HOME} activeId={activeId} where="side" />
-        <Groups activeId={activeId} where="side" />
-        <hr className="mx-2 my-2 shrink-0 border-pos-edge" />
-        <NavLink item={SETTINGS} activeId={activeId} where="side" />
+        <MenuEntries activeId={activeId} where="side" />
         <div className="hidden shrink-0 pt-1 wide:block">
           <SizeRow />
         </div>
@@ -352,11 +373,12 @@ export function Sidebar() {
 /* ───────────── Móvil: barra inferior y cajón "Más" ───────────── */
 
 type Tab = { id: string; label: string; href: string; icon: LucideIcon };
+/** Las tres primeras del menú, con Cobrar al centro; el resto, en "Más". */
 const LEFT_TABS: Tab[] = [
-  { id: HOME.id, label: "Inicio", href: HOME.href, icon: House },
-  { id: "transacciones", label: "Ventas", href: "/transacciones", icon: ArrowLeftRight },
+  { id: HOME.id, label: "Inicio", href: HOME.href, icon: LayoutGrid },
+  { id: "gastos", label: "Gastos", href: "/gastos", icon: navIcon("gastos") },
 ];
-const RIGHT_TABS: Tab[] = [{ id: "caja", label: "Caja", href: "/flujo-de-caja", icon: Wallet }];
+const RIGHT_TABS: Tab[] = [{ id: "pedidos", label: "Pedidos", href: "/pedidos", icon: navIcon("pedidos") }];
 const IN_BAR = [...LEFT_TABS, ...RIGHT_TABS, CHARGE].map((t) => t.id);
 
 export function MobileTabBar() {
@@ -466,10 +488,8 @@ function Drawer({ refDialog, open, onClose, activeId }: { refDialog: RefObject<H
             </button>
           </div>
           <nav aria-label="Secciones" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-3">
-            <NavLink item={HOME} activeId={activeId} where="drawer" onDone={onClose} />
-            <Groups activeId={activeId} where="drawer" onDone={onClose} />
+            <MenuEntries activeId={activeId} where="drawer" onDone={onClose} />
             <hr className="mx-2 my-2 shrink-0 border-pos-edge" />
-            <NavLink item={SETTINGS} activeId={activeId} where="drawer" onDone={onClose} />
             <SupportButton className={cx(ITEM, "gap-3 px-3 font-medium text-pos-slate hover:bg-pos-soft")} />
             <SizeRow />
             <div className="flex shrink-0 items-center justify-between pl-3">

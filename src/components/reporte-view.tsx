@@ -11,6 +11,7 @@ import { businessDateToday, dateRangeError, formatBusinessDate, formatDateRange,
 import type { ProfitSummary, RangeReport, Report, Shift, ShiftReport } from "@/lib/types";
 import { useBusiness } from "./business-context";
 import { ChannelBars, IncomeExpenseChart, TopProductsDonut } from "./charts";
+import { ReportesTabs } from "./reportes-tabs";
 import { useShift } from "./shift-context";
 import { useTurnoRequest } from "./url-request";
 import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, inputClass, Kpi, MoneyInput, Segmented, Textarea, useToast } from "./ui";
@@ -60,6 +61,7 @@ export function ReporteView() {
 
   return (
     <div className="flex flex-col gap-4">
+      <ReportesTabs />
       {/* Barra de herramientas */}
       <Card className="no-print flex flex-col gap-3 p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">

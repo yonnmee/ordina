@@ -1,22 +1,24 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ClipboardCheck, Package, PackageX, Plus, RefreshCw, TriangleAlert } from "lucide-react";
+import { ArrowDown, ArrowUp, ClipboardCheck, Package, PackageX, Plus, RefreshCw, Tag, TriangleAlert } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useNewParam } from "./new-menu";
 import { isLow } from "@/lib/business";
 import { api } from "@/lib/client";
+import { unitsFromStock } from "@/lib/costs";
 import { MOVEMENT_LABEL, unitLabel } from "@/lib/labels";
 import { formatRD, parseRdToCents } from "@/lib/money";
 import { formatQty, parseQty } from "@/lib/quantity";
 import { formatDateTime } from "@/lib/time";
 import type { ScanResult } from "@/lib/scan-types";
-import type { InventoryItem, InventoryMovement } from "@/lib/types";
+import type { CatalogItem, InventoryItem, InventoryMovement } from "@/lib/types";
 import { ScanButton, useScanEnabled } from "./document-scan";
 import { InventoryScanReview } from "./scan-review";
 import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, Modal, MoneyInput, Segmented, Select, useToast, SearchInput } from "./ui";
 import { useApi } from "./use-api";
 
-type Filter = "all" | "low";
+type Filter = "all" | "supplies" | "products";
 type Kind = "purchase" | "waste" | "adjustment";
 
 const KIND_OPTIONS: { value: Kind; label: string }[] = [
@@ -56,6 +58,17 @@ function Oversold({ item }: { item: InventoryItem }) {
 
 const NO_ITEMS: InventoryItem[] = [];
 const NO_MOVEMENTS: InventoryMovement[] = [];
+const NO_PRODUCTS: CatalogItem[] = [];
+
+/** Los productos no se cuentan: se dice para cuántas unidades alcanzan los insumos de su receta. */
+function ProductStock({ units }: { units: number | null | undefined }) {
+  if (units === undefined) return <span className="font-normal text-pos-slate">—</span>;
+  if (units === null) return <span className="text-xs font-normal text-pos-slate">Sin receta</span>;
+  return <span className={cx(units === 0 && "text-pos-amber-ink")}>{units.toLocaleString("en-US")}</span>;
+}
+
+const productLinkClass =
+  "inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-medium whitespace-nowrap text-pos-link transition-colors hover:bg-pos-fill hover:text-pos-brand-ink";
 
 export function InventarioView() {
   const toast = useToast();
@@ -63,7 +76,9 @@ export function InventarioView() {
   const items = data?.items ?? NO_ITEMS;
   const movements = data?.movements ?? NO_MOVEMENTS;
   const [search, setSearch] = useState("");
+  const { data: catalog, error: catalogError, reload: reloadCatalog } = useApi<{ items: CatalogItem[]; recipes?: boolean }>("/api/catalog");
   const [filter, setFilter] = useState<Filter>("all");
+  const [onlyLow, setOnlyLow] = useState(false);
   const [moving, setMoving] = useState<{ item: InventoryItem; kind: Kind } | null>(null);
   const [creating, setCreating] = useState(false);
   const [scanned, setScanned] = useState<Extract<ScanResult, { target: "inventory" }> | null>(null);
@@ -77,23 +92,39 @@ export function InventarioView() {
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items
-      .filter((i) => (filter === "all" || isLow(i)) && (!q || i.name.toLowerCase().includes(q)))
+      .filter((i) => filter !== "products" && (!onlyLow || isLow(i)) && (!q || i.name.toLowerCase().includes(q)))
       .sort((a, b) => Number(b.status === "active") - Number(a.status === "active") || Number(isLow(b)) - Number(isLow(a)) || a.name.localeCompare(b.name, "es"));
-  }, [items, search, filter]);
+  }, [items, search, filter, onlyLow]);
+
+  // La receta solo le llega a quien administra; a los demás, `units` sin dato.
+  const withRecipes = !!catalog?.recipes;
+  const products = useMemo(() => {
+    if (filter === "supplies" || onlyLow) return [];
+    const q = search.trim().toLowerCase();
+    const stock = new Map(items.map((i) => [i.id, i.stock_qty]));
+    return (catalog?.items ?? NO_PRODUCTS)
+      .filter((p) => p.is_active && (!q || p.name.toLowerCase().includes(q)))
+      .map((p) => ({ product: p, units: withRecipes ? unitsFromStock(p.costs, stock) : undefined }));
+  }, [catalog, withRecipes, items, search, filter, onlyLow]);
+  const reloadAll = () => Promise.all([load(), reloadCatalog()]);
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <SearchInput label="Buscar insumos" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <SearchInput label="Buscar insumos o productos" value={search} onChange={(e) => setSearch(e.target.value)} />
         <div className="flex flex-col gap-3 min-[400px]:flex-row">
           <div className="min-[400px]:flex-1 sm:w-60">
             <Segmented<Filter>
-              label="Filtrar insumos"
+              label="Ver insumos, productos o todo"
               value={filter}
-              onChange={setFilter}
+              onChange={(f) => {
+                setFilter(f);
+                if (f === "products") setOnlyLow(false);
+              }}
               options={[
-                { value: "all", label: "Todos" },
-                { value: "low", label: `Stock bajo (${low.length})` },
+                { value: "all", label: "Todo" },
+                { value: "supplies", label: "Insumos" },
+                { value: "products", label: "Productos" },
               ]}
             />
           </div>
@@ -130,9 +161,24 @@ export function InventarioView() {
         <Card className="min-w-0">
           <CardTitle
             action={
-              <Button size="sm" variant="ghost" onClick={() => load()}>
-                <RefreshCw aria-hidden /> Actualizar
-              </Button>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {(low.length > 0 || onlyLow) && (
+                  <Button
+                    size="sm"
+                    variant={onlyLow ? "primary" : undefined}
+                    aria-pressed={onlyLow}
+                    onClick={() => {
+                      setOnlyLow(!onlyLow);
+                      if (filter === "products") setFilter("all");
+                    }}
+                  >
+                    <TriangleAlert aria-hidden /> Stock bajo ({low.length})
+                  </Button>
+                )}
+                <Button size="sm" variant="ghost" onClick={() => reloadAll()}>
+                  <RefreshCw aria-hidden /> Actualizar
+                </Button>
+              </div>
             }
           >
             Existencias
@@ -146,8 +192,12 @@ export function InventarioView() {
             </div>
           ) : loading ? (
             <Empty>Cargando inventario…</Empty>
-          ) : visible.length === 0 ? (
-            <Empty>{items.length ? "Ningún insumo coincide con el filtro." : scanEnabled ? "Todavía no hay insumos. Escanea una factura de compra y Ordina los crea, o usa Nuevo insumo." : "Todavía no hay insumos. Crea el primero con Nuevo insumo."}</Empty>
+          ) : catalogError && filter === "products" ? (
+            <div className="p-5">
+              <Alert tone="error">{catalogError}</Alert>
+            </div>
+          ) : visible.length + products.length === 0 ? (
+            <Empty>{filter === "products" ? (!catalog ? "Cargando productos…" : catalog.items.length ? "Ningún producto coincide con la búsqueda." : "Todavía no hay productos. Créalos en Catálogo.") : items.length ? "Nada coincide con el filtro." : scanEnabled ? "Todavía no hay insumos. Escanea una factura de compra y Ordina los crea, o usa Nuevo insumo." : "Todavía no hay insumos. Crea el primero con Nuevo insumo."}</Empty>
           ) : (
             <>
             <ul className="divide-y divide-pos-line md:hidden">
@@ -185,12 +235,27 @@ export function InventarioView() {
                   </li>
                 );
               })}
+              {products.map(({ product: p, units }) => (
+                <li key={p.id} className="flex items-start justify-between gap-3 px-5 py-4">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-pos-ink">{p.name}</p>
+                    <p className="mt-0.5 text-xs text-pos-slate">Producto · {p.category_name}</p>
+                    <Link href="/catalogo" className={cx(productLinkClass, "-ml-3")}>
+                      <Tag aria-hidden className="h-4 w-4" /> Ver en Catálogo
+                    </Link>
+                  </div>
+                  <p className="shrink-0 text-right text-lg font-bold whitespace-nowrap text-pos-ink tabular-nums">
+                    <ProductStock units={units} />
+                    {units ? ` ${unitLabel("unit")}` : ""}
+                  </p>
+                </li>
+              ))}
             </ul>
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[680px] text-sm">
                 <thead>
                   <tr className="text-left text-xs text-pos-slate">
-                    <th className="px-5 py-2.5 font-medium">Insumo</th>
+                    <th className="px-5 py-2.5 font-medium">Nombre</th>
                     <th className="px-3 py-2.5 font-medium">Unidad</th>
                     <th className="px-3 py-2.5 text-right font-medium">Disponible</th>
                     <th className="px-3 py-2.5 text-right font-medium">Mínimo</th>
@@ -231,9 +296,30 @@ export function InventarioView() {
                       </tr>
                     );
                   })}
+                  {products.map(({ product: p, units }) => (
+                    <tr key={p.id}>
+                      <td className="max-w-[240px] px-5 py-3">
+                        <p className="truncate font-semibold text-pos-ink">{p.name}</p>
+                        <p className="truncate text-xs text-pos-slate">Producto · {p.category_name}</p>
+                      </td>
+                      <td className="px-3 py-3">{unitLabel("unit")}</td>
+                      <td className="px-3 py-3 text-right font-semibold whitespace-nowrap text-pos-ink tabular-nums">
+                        <ProductStock units={units} />
+                      </td>
+                      <td className="px-3 py-3 text-right text-pos-slate">—</td>
+                      <td className="px-5 py-3 text-right">
+                        <Link href="/catalogo" className={productLinkClass}>
+                          <Tag aria-hidden className="h-4 w-4" /> Ver en Catálogo
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
+            {withRecipes && products.length > 0 && (
+              <p className="border-t border-pos-line px-5 py-3 text-xs text-pos-slate">En los productos, las unidades son las que alcanzan a salir con los insumos que hay, según su receta.</p>
+            )}
             </>
           )}
         </Card>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fineUsage, recipeUnitCost, settleUsage, summarizeProfit, toProductCosts, type SoldRow } from "../src/lib/costs.ts";
+import { fineUsage, recipeUnitCost, settleUsage, summarizeProfit, toProductCosts, unitsFromStock, type SoldRow } from "../src/lib/costs.ts";
 
 const line = (qty: number, unit_cost_cents: number | null) => ({ inventory_item_id: "i", name: "Harina", unit: "lb", qty, unit_cost_cents });
 
@@ -55,4 +55,17 @@ test("productos libres: se avisan, pero no bloquean la ganancia", () => {
   assert.equal(p.free_sales_cents, 700);
   assert.equal(summarizeProfit(totals, [free], () => null, 0).complete, false);
   assert.equal(summarizeProfit(totals, [], () => null, 0).complete, false);
+});
+
+test("unidades que alcanzan con lo que hay: manda el insumo que se acaba primero", () => {
+  const costs = { recipe_yield: 40, recipe: [
+    { ...line(500, null), inventory_item_id: "harina" },
+    { ...line(250, null), inventory_item_id: "queso" },
+  ] };
+  assert.equal(unitsFromStock(costs, new Map([["harina", 1000], ["queso", 300]])), 48);
+  // Sin existencias, vendido de más o insumo que ya no está: no alcanza.
+  assert.equal(unitsFromStock(costs, new Map([["harina", 1000], ["queso", -50]])), 0);
+  assert.equal(unitsFromStock(costs, new Map([["harina", 1000]])), 0);
+  assert.equal(unitsFromStock({ recipe_yield: 1, recipe: [] }, new Map()), null);
+  assert.equal(unitsFromStock(undefined, new Map()), null);
 });
