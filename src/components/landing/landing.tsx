@@ -25,7 +25,7 @@ const FEATURES: { icon: LucideIcon; title: string; text: string }[] = [
 
 const landingContainer = "mx-auto w-full max-w-6xl px-4 sm:px-6";
 
-/** Página de entrada. El inicio de sesión (`form`) va en una ventana que abre el botón INGRESAR. */
+/** Página de entrada. El inicio de sesión (`form`) va en una ventana que abre el botón «Ingresar». */
 export function Landing({ form, loginOpen }: { form: ReactNode; loginOpen: boolean }) {
   return (
     <LoginDialog form={form} initialOpen={loginOpen}>

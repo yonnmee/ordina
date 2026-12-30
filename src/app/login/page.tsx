@@ -39,7 +39,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     : (GOOGLE_NOTICES[result === "conectar" ? "vencido" : result] ?? null);
   return (
     <Landing
-      // Abierta de una vez si hay algo que explicar o si vino de un enlace de «Inicia sesión» (/login?entrar=1).
+      // Abierta de una vez si hay algo que explicar o si vino de un enlace de «Ingresar» (/login?entrar=1).
       loginOpen={!!notice || entrar === "1"}
       form={<LoginForm google={googleReady()} notice={notice} initialEmail={connect?.email ?? ""} siteKey={turnstileSiteKey()} />}
     />

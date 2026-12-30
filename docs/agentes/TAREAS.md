@@ -23,7 +23,7 @@ en su informe; no lo arregla por su cuenta.
 ## Disi — diseño y UI
 
 - [x] **D8. Inicio nuevo y página de Certificación DGII.** Inicio: franja azul (fecha, saludo, Nueva venta, buscador y
-  aviso de la DGII), "Lo que más usas", "En vivo" (vendido hoy/ayer/7 días, este mes, te deben), "Para atender",
+  aviso de la DGII), "En vivo" (vendido hoy/ayer/7 días, este mes, te deben), "Para atender",
   "Últimas ventas" y "Más detalles" con todo lo que ya había (`src/components/home/*`). Nueva `/certificacion` con los
   8 pasos (`src/components/impuestos/certificacion.tsx`), solo dueño y administrador.
 - [x] **D7. Apariencia: tonos y modo oscuro.** Ajustes → Apariencia (Blanco Ordina por defecto, Piedra, Gris pizarra,
@@ -78,8 +78,8 @@ en su informe; no lo arregla por su cuenta.
   (Ctrl+K, ⌘K o `/`) y en móvil barra inferior con «Cobrar» al centro y cajón «Más». Toques, antes → después.
   Mejora: ir a Venta en escritorio, 2 (+ y «Venta») → 1; en móvil, Transacciones 2 → 1 y Caja 2 → 1; en Venta móvil,
   llegar al detalle para cobrar, desplazar → 1. Empeora por agrupar el menú: en escritorio, Pedidos, Transacciones,
-  Caja y Reportes 1 → 2; en móvil, Pedidos, Productos y Reportes 1 → 3 por «Más» (2 con Ctrl+K o las tarjetas de
-  Inicio). De paso: atajo `/` de F5 (faltan `N` y la ayuda).
+  Caja y Reportes 1 → 2; en móvil, Pedidos, Productos y Reportes 1 → 3 por «Más» (2 con Ctrl+K; Pedidos también
+  desde «Te deben», en Inicio). De paso: atajo `/` de F5 (faltan `N` y la ayuda).
 
 ## Servi — servidor, datos y costos en Azure
 

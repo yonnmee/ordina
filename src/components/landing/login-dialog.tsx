@@ -11,7 +11,7 @@ export function LoginDialog({ form, initialOpen, children }: { form: ReactNode; 
   return (
     <OpenLogin value={() => setOpen(true)}>
       {children}
-      <Modal open={open} title="Inicia sesión" onClose={() => setOpen(false)}>
+      <Modal open={open} title="Ingresar" onClose={() => setOpen(false)}>
         {form}
       </Modal>
     </OpenLogin>
@@ -22,7 +22,7 @@ export function LoginButton({ size, className }: { size?: "md" | "lg"; className
   const openLogin = useContext(OpenLogin);
   return (
     <Button type="button" variant="primary" size={size} aria-haspopup="dialog" onClick={openLogin} className={className}>
-      INGRESAR
+      Ingresar
     </Button>
   );
 }

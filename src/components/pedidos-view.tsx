@@ -103,7 +103,7 @@ function CellSelect<T extends string>({
 }: {
   label: string;
   value: T | "";
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; disabled?: boolean }[];
   onChange: (value: T) => void;
   disabled?: boolean;
   tone?: "neutral" | "amber" | "green" | "rose";
@@ -132,7 +132,7 @@ function CellSelect<T extends string>({
           </option>
         )}
         {options.map((o) => (
-          <option key={o.value} value={o.value} className="bg-pos-card text-pos-ink">
+          <option key={o.value} value={o.value} disabled={o.disabled} className="bg-pos-card text-pos-ink">
             {o.label}
           </option>
         ))}
@@ -157,7 +157,9 @@ const NO_ORDERS: Order[] = [];
 const NO_ITEMS: CatalogItem[] = [];
 
 export function PedidosView() {
-  const { shift, refresh: refreshShift } = useShift();
+  const { shift, loading: shiftLoading, error: shiftError, refresh: refreshShift } = useShift();
+  // Solo si se sabe que la caja está cerrada; si no se pudo consultar, decide el servidor.
+  const noShift = !shift && !shiftLoading && !shiftError;
   const toast = useToast();
   const columns = useColumnWidths("ordina.pedidos.columnas", COLUMNS);
   const { data, loading, error: loadError, reload: load } = useApi<{ orders: Order[] }>("/api/orders");
@@ -213,7 +215,8 @@ export function PedidosView() {
       setRowError((e as Error).message);
     } finally {
       setBusyId(null);
-      await load();
+      // El turno también: si otro equipo lo abrió o lo cerró, la pantalla se pone al día.
+      await Promise.all([load(), refreshShift()]);
     }
   }
 
@@ -288,7 +291,10 @@ export function PedidosView() {
           value={state}
           tone={STATE_TONE[state]}
           disabled={busy}
-          options={ORDER_STATE_OPTIONS.map((s) => ({ value: s, label: ORDER_STATE_LABEL[s] }))}
+          options={ORDER_STATE_OPTIONS.map((s) => {
+            const blocked = s === "delivered" && state !== "delivered" && noShift;
+            return { value: s, label: blocked ? "Entregado (abre un turno)" : ORDER_STATE_LABEL[s], disabled: blocked };
+          })}
           onChange={(to) => changeState(o, to)}
         />
         {busy && <p className="mt-1 text-[11px] text-pos-slate">Guardando…</p>}
@@ -299,9 +305,9 @@ export function PedidosView() {
 
   return (
     <div className="flex flex-col gap-4">
-      {!shift && (
+      {noShift && (
         <Alert>
-          Sin turno abierto puedes crear, entregar y cancelar pedidos, pero para marcarlos como pagados{" "}
+          Sin turno abierto puedes crear y cancelar pedidos, pero para marcarlos como entregados o pagados{" "}
           <Link href="/flujo-de-caja" className="font-semibold text-pos-link underline underline-offset-2">
             abre un turno
           </Link>

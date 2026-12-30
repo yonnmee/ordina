@@ -62,7 +62,7 @@ export function LoginForm({ google, notice, initialEmail, siteKey }: { google: b
         {human.widget}
         {error && <Alert tone="error">{error}</Alert>}
         <Button type="submit" variant="primary" size="lg" disabled={busy || !email || !password || !human.ready}>
-          {busy ? "Entrando…" : "Entrar"}
+          {busy ? "Ingresando…" : "Ingresar"}
         </Button>
         <p className="-my-2.5 text-center text-sm text-pos-slate">
           ¿Aún no tienes cuenta?{" "}

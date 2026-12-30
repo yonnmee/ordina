@@ -11,7 +11,7 @@ import { schemaFeatures } from "@/lib/schema";
  * Estado del pedido desde el menú de PEDIDOS: Pendiente, Entregado o Cancelado.
  * Cuerpo: { from, to: 'pending' | 'delivered' | 'cancelled', reason?, refund?: { method, transfer_bank? } }
  * - from es el estado que ve la pantalla: si otro equipo ya lo cambió, se rechaza (409).
- * - Entregar no cobra: el cobro va aparte, en la columna Pago (no necesita turno abierto).
+ * - Entregar necesita turno abierto, pero no cobra: el cobro va aparte, en la columna Pago.
  * - Al cancelar, refund devuelve el abono: el dinero sale del turno abierto. Sin refund, el abono se queda en el negocio.
  * - Un pedido pagado con venta no se puede cancelar: primero se anula la venta en Venta.
  */
@@ -30,8 +30,10 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     const refundMethod = refund ? readDepositMethod(refund.method) : null;
 
     await withTransaction(async (conn) => {
-      const shift = refundMethod ? await getOpenShift(conn, businessId, { forUpdate: true }) : null;
+      // Primero el turno, luego el pedido (igual que al cobrar); bloqueado, no se cierra a mitad de la entrega.
+      const shift = refundMethod || to === "delivered" ? await getOpenShift(conn, businessId, { forUpdate: true }) : null;
       if (refundMethod && !shift) throw new HttpError(409, "No hay turno abierto para devolver el abono. Abre uno en Flujo de caja.");
+      if (to === "delivered" && !shift) throw new HttpError(409, "No hay turno abierto para entregar el pedido. Abre uno en Flujo de caja.");
       const order = await lockOrder(conn, businessId, id);
       if (order.status !== from) throw new HttpError(409, "Este pedido ya cambió de estado. Se actualizó la lista.");
       const deliveredAt = schemaFeatures().ordersDeliveredAt;

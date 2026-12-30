@@ -74,7 +74,7 @@ export function RecoverForm({ siteKey }: { siteKey: string | null }) {
         </Button>
         <p className="text-center text-sm text-pos-slate">
           <Link href="/login?entrar=1" className="font-semibold text-pos-link underline-offset-2 hover:underline">
-            Volver a iniciar sesión
+            Volver a ingresar
           </Link>
         </p>
       </form>

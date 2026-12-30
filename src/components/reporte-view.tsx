@@ -4,7 +4,7 @@ import { ArrowLeftRight, Banknote, CircleDollarSign, Download, Lock, Printer, Sc
 import { useState, type Ref } from "react";
 import { api } from "@/lib/client";
 import { depositRows } from "@/lib/deposit-rows";
-import { CHANNEL_LABEL, PAYMENT_SOURCE_LABEL, type Channel } from "@/lib/labels";
+import { PAYMENT_SOURCE_LABEL } from "@/lib/labels";
 import { describeDifference, formatRD, parseRdToCents } from "@/lib/money";
 import { parsePersonName, withoutDigits } from "@/lib/person-name";
 import { businessDateToday, dateRangeError, formatBusinessDate, formatDateRange, formatDateTime } from "@/lib/time";
@@ -16,7 +16,6 @@ import { useTurnoRequest } from "./url-request";
 import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, inputClass, Kpi, MoneyInput, Segmented, Textarea, useToast } from "./ui";
 import { useApi } from "./use-api";
 
-type ChannelFilter = "all" | Exclude<Channel, "whatsapp">;
 type Mode = "shift" | "range";
 
 const NO_SHIFTS: Shift[] = [];
@@ -32,7 +31,6 @@ export function ReporteView() {
   // Rango inicial: del primer día del mes a hoy.
   const [from, setFrom] = useState(() => `${businessDateToday().slice(0, 8)}01`);
   const [to, setTo] = useState(() => businessDateToday());
-  const [channel, setChannel] = useState<ChannelFilter>("all");
   const rangeError = mode === "range" ? dateRangeError(from, to) : null;
 
   const query = new URLSearchParams();
@@ -40,7 +38,6 @@ export function ReporteView() {
     query.set("from", from);
     query.set("to", to);
   } else if (shiftId) query.set("shift_id", shiftId);
-  if (channel !== "all") query.set("channel", channel);
   const qs = query.toString();
 
   // Mientras se actualiza, lo que se ve puede ser viejo: se atenúa y no se puede imprimir ni cerrar el turno con eso.
@@ -82,7 +79,7 @@ export function ReporteView() {
               aria-label="Turno a revisar"
               value={shiftId}
               onChange={(e) => setShiftId(e.target.value)}
-              className={cx(inputClass, "select-field sm:w-72")}
+              className={cx(inputClass, "select-field sm:w-auto sm:min-w-48 sm:max-w-72 sm:flex-1")}
             >
               <option value="">Turno de hoy</option>
               {shifts.map((s) => (
@@ -103,32 +100,20 @@ export function ReporteView() {
               </label>
             </div>
           )}
-          <div className="sm:w-72">
-            <Segmented<ChannelFilter>
-              label="Filtrar por canal"
-              value={channel}
-              onChange={setChannel}
-              options={[
-                { value: "all", label: "Todos" },
-                { value: "counter", label: "Mostrador" },
-                { value: "app", label: "App" },
-              ]}
-            />
+          <div className="grid grid-cols-2 gap-2 sm:flex">
+            <a
+              href={`/api/reports/csv${qs ? `?${qs}` : ""}`}
+              className={cx(
+                "inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-pos-edge bg-pos-card px-4 text-sm font-medium whitespace-nowrap transition-colors hover:border-pos-brand sm:h-10",
+                !report && "pointer-events-none opacity-50",
+              )}
+            >
+              <Download aria-hidden className="h-4 w-4" /> Exportar CSV
+            </a>
+            <Button variant="soft" onClick={() => window.print()} disabled={!report || loading}>
+              <Printer aria-hidden /> Imprimir cierre
+            </Button>
           </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <a
-            href={`/api/reports/csv${qs ? `?${qs}` : ""}`}
-            className={cx(
-              "inline-flex h-11 items-center gap-1.5 rounded-xl border border-pos-edge bg-pos-card px-4 text-sm font-medium transition-colors hover:border-pos-brand",
-              !report && "pointer-events-none opacity-50",
-            )}
-          >
-            <Download aria-hidden className="h-4 w-4" /> Exportar CSV
-          </a>
-          <Button variant="soft" onClick={() => window.print()} disabled={!report || loading}>
-            <Printer aria-hidden /> Imprimir cierre
-          </Button>
         </div>
       </Card>
 
@@ -165,7 +150,6 @@ export function ReporteView() {
                   {report.shifts.some((s) => s.status === "open") && " · Incluye el turno abierto"}
                 </>
               )}
-              {report.channel && <> · Canal: {CHANNEL_LABEL[report.channel]}</>}
             </p>
           </div>
           {receiptFooter && <p className="print-only text-xs text-pos-slate">{receiptFooter}</p>}
@@ -176,13 +160,13 @@ export function ReporteView() {
                 icon={Scale}
                 label={report.kind === "shift" ? "Balance neto del día" : "Balance neto del rango"}
                 value={formatRD(t.net_balance_cents)}
-                sub={`Ventas pagadas menos gastos${report.channel ? " · todos los canales" : ""}`}
+                sub="Ventas pagadas menos gastos"
                 accent
               />
             </div>
             {report.profit?.complete && (
               <div className="sm:col-span-2">
-                <Kpi icon={CircleDollarSign} label="Utilidades" value={formatRD(report.profit.profit_cents)} sub={`Ventas menos costo y gastos${report.channel ? " · todos los canales" : ""}`} />
+                <Kpi icon={CircleDollarSign} label="Utilidades" value={formatRD(report.profit.profit_cents)} sub="Ventas menos costo y gastos" />
               </div>
             )}
             <Kpi tone="income" icon={TrendingUp} label="Ventas totales" value={formatRD(f.total_cents)} sub={`${f.count} ${f.count === 1 ? "venta pagada" : "ventas pagadas"}`} />
@@ -192,7 +176,7 @@ export function ReporteView() {
                 icon={Wallet}
                 label="Efectivo esperado en caja"
                 value={formatRD(report.totals.expected_cash_cents)}
-                sub={report.channel ? "Todo el turno (sin filtro de canal)" : `Fondo inicial ${formatRD(report.totals.opening_cash_cents)}`}
+                sub={`Fondo inicial ${formatRD(report.totals.opening_cash_cents)}`}
               />
             ) : (
               <Kpi icon={Banknote} label="Ventas en efectivo" value={formatRD(f.cash_cents)} />
@@ -351,7 +335,6 @@ function RangeShifts({ report }: { report: RangeReport }) {
           </li>
         ))}
       </ul>
-      {report.channel && <p className="border-t border-pos-line px-5 py-3 text-xs text-pos-slate">Ventas de todos los canales (sin filtro).</p>}
     </Card>
   );
 }

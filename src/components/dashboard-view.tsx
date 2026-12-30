@@ -7,7 +7,6 @@ import { Details } from "./home/details";
 import { Hero } from "./home/hero";
 import { LiveSection } from "./home/live";
 import { RecentSales } from "./home/recent-sales";
-import { Shortcuts } from "./home/shortcuts";
 import { usePeriodReport } from "./period-report";
 
 export function DashboardView() {
@@ -21,7 +20,6 @@ export function DashboardView() {
       <BusinessTabs income={known ? (report?.totals.sales_total_cents ?? 0) : null} expenses={known ? (report?.totals.expenses_total_cents ?? 0) : null} />
       <Hero />
       <GettingStarted />
-      <Shortcuts />
       <LiveSection />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:gap-5 xl:grid-cols-3">
         <Attention />

@@ -1,4 +1,4 @@
-// Mapa de las secciones del panel: lo usan el menú, la barra inferior, el buscador de funciones y "Lo que más usas".
+// Mapa de las secciones del panel: lo usan el menú, la barra inferior y el buscador de funciones.
 // Solo hay entradas para pantallas que existen. Sin dependencias de React: los iconos los pone cada componente por `id`.
 
 export type NavItem = {
