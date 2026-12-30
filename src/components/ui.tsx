@@ -34,7 +34,7 @@ export function Button({ variant = "outline", size = "md", className, ...rest }:
   return (
     <button
       className={cx(
-        "inline-flex items-center justify-center gap-1.5 rounded-xl font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow] [&_svg]:h-[1.15em] [&_svg]:w-[1.15em] [&_svg]:shrink-0 disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex items-center justify-center gap-1.5 rounded-xl font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,scale] active:scale-[0.97] [&_svg]:h-[1.15em] [&_svg]:w-[1.15em] [&_svg]:shrink-0 disabled:cursor-not-allowed disabled:opacity-50",
         size === "sm" && "h-9 px-3 text-[13px]",
         size === "md" && "h-11 px-4 text-sm sm:h-10",
         size === "lg" && "h-12 px-5 text-base",
@@ -284,7 +284,7 @@ export function Kpi({
   );
   const box = "print-card @container block h-full min-w-0 rounded-card border border-pos-edge bg-pos-card p-4 sm:p-5 shadow-card";
   return href ? (
-    <Link href={href} className={cx(box, "transition-[border-color,box-shadow] hover:border-pos-field hover:shadow-hover")}>
+    <Link href={href} className={cx(box, "transition-[border-color,box-shadow,translate] hover:-translate-y-0.5 hover:border-pos-field hover:shadow-hover")}>
       {body}
     </Link>
   ) : (
@@ -327,7 +327,7 @@ export function PageAction({ children }: { children: ReactNode }) {
 
 /** Enlace con forma de botón principal. */
 export const linkButtonClass =
-  "inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-pos-brand px-5 text-sm font-semibold text-white shadow-[0_2px_6px_rgb(8_102_232/0.24)] transition-colors hover:bg-pos-brand-hover";
+  "inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-pos-brand px-5 text-sm font-semibold text-white shadow-[0_2px_6px_rgb(8_102_232/0.24)] transition-[background-color,scale] hover:bg-pos-brand-hover active:scale-[0.97]";
 
 export function Alert({ children, tone = "info" }: { children: ReactNode; tone?: "info" | "error" }) {
   return (
@@ -489,7 +489,7 @@ export function useToast() {
   const node = message ? (
     <div
       role="status"
-      className="no-print fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-pos-navy px-5 py-3 text-center text-sm font-medium text-white shadow-float md:bottom-8"
+      className="anim-line no-print fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-pos-navy px-5 py-3 text-center text-sm font-medium text-white shadow-float md:bottom-8"
     >
       {message}
     </div>

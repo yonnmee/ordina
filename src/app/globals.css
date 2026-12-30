@@ -354,6 +354,66 @@ body {
   }
 }
 
+/* Movimiento: siempre responde a un toque o a un dato nuevo, y dura menos de medio segundo. */
+@keyframes pop {
+  from { scale: 0.6; }
+  60% { scale: 1.12; }
+}
+@keyframes line-in {
+  from { opacity: 0; translate: 0 -0.375rem; }
+}
+@keyframes print-in {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0); }
+}
+@keyframes scan {
+  from { translate: 0 -100%; }
+  to { translate: 0 13rem; }
+}
+@keyframes sheet-in {
+  from { opacity: 0; translate: 0 1.5rem; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+@keyframes grow-x {
+  from { scale: 0 1; }
+}
+@layer components {
+  .anim-pop { animation: pop 260ms ease-out; }
+  .anim-line { animation: line-in 220ms ease-out backwards; }
+  .anim-print { animation: print-in 450ms ease-out; }
+  .anim-scan { animation: scan 1.5s linear; }
+  /* Línea bajo la barra de la entrada: cuánto falta por leer. Donde el navegador no la soporta, no aparece. */
+  .scroll-progress { display: none; transform-origin: left; }
+  @supports (animation-timeline: scroll()) {
+    .scroll-progress { display: block; animation: grow-x linear both; animation-timeline: scroll(root); }
+  }
+  /* Preguntas frecuentes: la respuesta se despliega. */
+  .faq-item { interpolate-size: allow-keywords; }
+  .faq-item::details-content {
+    height: 0;
+    overflow: clip;
+    transition: height 260ms ease-out, content-visibility 260ms allow-discrete;
+  }
+  .faq-item[open]::details-content { height: auto; }
+}
+dialog[open] { animation: sheet-in 220ms ease-out; }
+dialog[open]::backdrop { animation: fade-in 220ms ease-out; }
+html:has([data-landing]) { scroll-behavior: smooth; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after, ::backdrop {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+  .scroll-progress { display: none !important; }
+  html { scroll-behavior: auto !important; }
+}
+
 /* Foco visible y consistente */
 :focus-visible {
   outline: 2px solid var(--pos-brand);

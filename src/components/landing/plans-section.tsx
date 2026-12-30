@@ -19,7 +19,7 @@ export function PlansSection() {
             {PLANS.map((plan, i) => (
               <li
                 key={plan.name}
-                className={cx("relative flex flex-col rounded-panel bg-pos-card p-6", plan.recommended ? "ring-4 ring-pos-cyan lg:-my-4 lg:py-10" : "")}
+                className={cx("relative flex flex-col rounded-panel bg-pos-card p-6 transition-[translate,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-float", plan.recommended ? "ring-4 ring-pos-cyan lg:-my-4 lg:py-10" : "")}
               >
                 {plan.recommended && (
                   <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-pos-navy px-4 py-1 text-[0.8125rem] font-bold whitespace-nowrap text-white">Recomendado</span>

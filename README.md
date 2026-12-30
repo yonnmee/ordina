@@ -248,6 +248,10 @@ Letra Segoe UI y, donde no exista, la del sistema; los montos llevan la clase `t
   Iconos: `lucide-react`.
 - Menú: completo desde 1024 px, solo iconos desde 768 px y barra inferior en móvil (`src/components/nav.tsx`).
 - Entrada (`/login`): acceso arriba de todo, funciones, planes, comparativa y preguntas (`src/components/landing/`).
+  Los ejemplos se pueden usar (caja, cierre, lectura de factura y una pestaña por función): son datos inventados que
+  viven solo en la página; no llaman a la API ni guardan nada.
+- Movimiento: clases `anim-*` en `globals.css` y `useRollingNumber` en `src/components/motion.tsx`. Responde a un toque
+  o a un dato nuevo, dura menos de medio segundo y se apaga si la persona pidió menos movimiento en su equipo.
   Los precios de los planes están solo en `src/lib/plans.ts`; la app no cobra en línea ni limita funciones por plan.
 - Google: solo puede mostrar la página de entrada, en `https://ordinapos.com/`. Todo lo demás hereda `noindex` de
   `src/app/layout.tsx`. El mapa del sitio (`src/app/sitemap.ts`) lista solo lo que se puede mostrar.

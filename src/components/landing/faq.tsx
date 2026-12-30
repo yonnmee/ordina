@@ -22,7 +22,7 @@ export function Faq() {
       </h2>
       <div className="mt-8 flex flex-col gap-3">
         {QUESTIONS.map(({ q, a }) => (
-          <details key={q} className="group rounded-card border border-pos-edge bg-pos-card open:border-pos-field">
+          <details key={q} className="faq-item group rounded-card border border-pos-edge bg-pos-card open:border-pos-field">
             <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-card px-5 py-3 font-semibold text-pos-ink [&::-webkit-details-marker]:hidden">
               {q}
               <ChevronDown aria-hidden className="h-5 w-5 shrink-0 text-pos-brand transition-transform group-open:rotate-180" />

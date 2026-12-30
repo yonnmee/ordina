@@ -6,6 +6,7 @@ import { isOverdue, orderBalance, periodRange, previousRange, trendPercent } fro
 import { formatRD } from "@/lib/money";
 import { businessDateToday, datesInRange, formatDateTime, formatShortDate, formatTime } from "@/lib/time";
 import type { Order, RangeReport } from "@/lib/types";
+import { useRollingNumber } from "../motion";
 import { useShift } from "../shift-context";
 import { Alert, Amount, Card, cx, Trend } from "../ui";
 import { useApi } from "../use-api";
@@ -33,6 +34,12 @@ export function LiveSection() {
   );
 }
 
+/** Monto que corre hasta la cifra nueva; "—" si no se sabe. */
+function RollingAmount({ cents }: { cents: number | null }) {
+  const shown = useRollingNumber(cents);
+  return <Amount value={cents === null ? "—" : formatRD(shown ?? 0)} />;
+}
+
 const VIEWS = [
   { value: "today", label: "Hoy", title: "Vendido hoy" },
   { value: "yesterday", label: "Ayer", title: "Vendido ayer" },
@@ -40,7 +47,7 @@ const VIEWS = [
 ] as const;
 
 function SoldCard() {
-  const [view, setView] = useState<(typeof VIEWS)[number]["value"]>("today");
+  const [view, setView] = useState<string>("today"); // una de VIEWS, o la fecha del día tocado en la gráfica
   const { shift } = useShift();
   const today = businessDateToday();
   const { from } = periodRange("7d", today);
@@ -49,7 +56,8 @@ function SoldCard() {
   const perDay = days.map((date) => report?.daily.find((d) => d.date === date)?.sales_cents ?? 0);
   const max = Math.max(1, ...perDay);
 
-  const date = view === "today" ? today : days[days.length - 2];
+  const yesterday = days[days.length - 2];
+  const date = view === "today" ? today : view === "yesterday" ? yesterday : view;
   const cents = view === "week" ? (report?.totals.sales_total_cents ?? 0) : perDay[days.indexOf(date)];
   const count = view === "week" ? (report?.totals.sales_count ?? 0) : (report?.shifts.filter((s) => s.business_date === date).reduce((sum, s) => sum + s.totals.sales_count, 0) ?? 0);
   // Un turno que quedó abierto de otro día lleva la fecha, para que no parezca de hoy.
@@ -57,7 +65,7 @@ function SoldCard() {
 
   return (
     <div className="brand-band flex min-w-0 flex-col gap-3 rounded-card p-5 text-white shadow-card sm:col-span-2">
-      <h3 className="text-base font-semibold">{VIEWS.find((v) => v.value === view)!.title}</h3>
+      <h3 className="text-base font-semibold">{VIEWS.find((v) => v.value === view)?.title ?? `Vendido el ${formatShortDate(date)}`}</h3>
       <div role="radiogroup" aria-label="Qué días ver" className="flex w-fit gap-1 rounded-full bg-pos-scrim/35 p-1">
         {VIEWS.map((v) => (
           <button
@@ -66,7 +74,7 @@ function SoldCard() {
             role="radio"
             aria-checked={view === v.value}
             onClick={() => setView(v.value)}
-            className={cx("h-11 min-w-16 rounded-full px-3 text-sm font-semibold focus-visible:outline-white", view === v.value ? "bg-white text-pos-navy" : "hover:bg-white/15")}
+            className={cx("h-11 min-w-16 rounded-full px-3 text-sm font-semibold transition-colors focus-visible:outline-white", view === v.value ? "bg-white text-pos-navy" : "hover:bg-white/15")}
           >
             {v.label}
           </button>
@@ -75,19 +83,33 @@ function SoldCard() {
       <div className="flex flex-1 flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div className="min-w-0">
           <p className="text-[clamp(1.75rem,1.2rem+2vw,2.25rem)] leading-tight font-bold">
-            <Amount value={known ? formatRD(cents) : "—"} />
+            <RollingAmount cents={known ? cents : null} />
           </p>
           <p className="mt-1 text-sm tabular-nums">{known ? `${count} ${count === 1 ? "venta" : "ventas"}` : "—"}</p>
           <p className="text-sm">{since ? `Caja abierta desde ${since}` : "Sin turno abierto"}</p>
         </div>
-        <div
-          role="img"
-          aria-label={known ? `Ventas de los últimos 7 días: ${days.map((d, i) => `${formatShortDate(d)} ${formatRD(perDay[i])}`).join(", ")}` : "Ventas de los últimos 7 días: sin datos"}
-          className="flex h-20 w-full max-w-56 items-end gap-1.5"
-        >
-          {days.map((d, i) => (
-            <span key={d} title={known ? `${formatShortDate(d)}: ${formatRD(perDay[i])}` : undefined} className={cx("min-h-1 flex-1 rounded-t-md", d === today ? "bg-white" : "bg-white/35")} style={{ height: `${known ? (perDay[i] / max) * 100 : 0}%` }} />
-          ))}
+        {/* Cada barra es un día: al tocarla se ve lo vendido ese día. */}
+        <div role="group" aria-label="Ventas de los últimos 7 días" className="flex h-20 w-full max-w-56 gap-1.5">
+          {days.map((d, i) => {
+            const lit = view === "week" || d === date;
+            return (
+              <button
+                key={d}
+                type="button"
+                disabled={!known}
+                aria-pressed={lit}
+                aria-label={`${formatShortDate(d)}: ${known ? formatRD(perDay[i]) : "sin datos"}`}
+                title={known ? `${formatShortDate(d)}: ${formatRD(perDay[i])}` : undefined}
+                onClick={() => setView(d === today ? "today" : d === yesterday ? "yesterday" : d)}
+                className="group flex min-w-0 flex-1 items-end rounded-md focus-visible:outline-white"
+              >
+                <span
+                  className={cx("min-h-1 w-full rounded-t-md transition-[height,background-color] duration-500 ease-out", lit ? "bg-white" : "bg-white/35 group-enabled:group-hover:bg-white/60")}
+                  style={{ height: `${known ? (perDay[i] / max) * 100 : 0}%` }}
+                />
+              </button>
+            );
+          })}
         </div>
       </div>
       {error && <p className="text-sm font-semibold" role="alert">No se pudieron cargar las ventas.</p>}
@@ -112,7 +134,7 @@ function MonthCard() {
       <h3 className="text-base font-semibold text-pos-slate">Vendido este mes</h3>
       <p className="@container">
         <span className="block text-[clamp(1.25rem,10cqi,1.75rem)] leading-tight font-bold">
-          <Amount value={now === null ? "—" : formatRD(now)} />
+          <RollingAmount cents={now} />
         </span>
       </p>
       {trend !== null && (
@@ -121,8 +143,8 @@ function MonthCard() {
         </p>
       )}
       <div aria-hidden className="flex flex-col gap-1">
-        <span className="h-1.5 rounded-full bg-pos-brand" style={{ width: `${((now ?? 0) / max) * 100}%` }} />
-        <span className="h-1.5 rounded-full bg-pos-field" style={{ width: `${((past ?? 0) / max) * 100}%` }} />
+        <span className="h-1.5 rounded-full bg-pos-brand transition-[width] duration-500 ease-out" style={{ width: `${((now ?? 0) / max) * 100}%` }} />
+        <span className="h-1.5 rounded-full bg-pos-field transition-[width] duration-500 ease-out" style={{ width: `${((past ?? 0) / max) * 100}%` }} />
       </div>
       <p className="text-[0.8125rem] text-pos-slate">
         Mes pasado a esta fecha
@@ -137,11 +159,11 @@ function OwedCard({ orders, failed }: { orders: Order[] | null; failed: boolean 
   const owed = orders?.reduce((sum, o) => sum + orderBalance(o), 0);
   const overdue = orders?.filter((o) => isOverdue(o, Date.now())).length;
   return (
-    <Link href="/pedidos" className="flex min-w-0 flex-col gap-2 rounded-card border border-pos-edge bg-pos-card p-5 shadow-card transition-[border-color,box-shadow] hover:border-pos-field hover:shadow-hover">
+    <Link href="/pedidos" className="flex min-w-0 flex-col gap-2 rounded-card border border-pos-edge bg-pos-card p-5 shadow-card transition-[border-color,box-shadow,translate] hover:-translate-y-0.5 hover:border-pos-field hover:shadow-hover">
       <h3 className="text-base font-semibold text-pos-slate">Te deben</h3>
       <p className="@container">
         <span className="block text-[clamp(1.25rem,10cqi,1.75rem)] leading-tight font-bold">
-          <Amount value={owed === undefined ? "—" : formatRD(owed)} />
+          <RollingAmount cents={owed ?? null} />
         </span>
       </p>
       <p className={cx("text-sm font-semibold", overdue ? "text-pos-rose-ink" : "text-pos-slate")}>

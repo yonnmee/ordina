@@ -310,7 +310,7 @@ export function VentaView() {
                         type="button"
                         onClick={() => addItem(item)}
                         className={cx(
-                          "relative flex min-h-28 flex-col justify-between rounded-card border p-4 text-left shadow-card transition-[border-color,box-shadow,background-color] hover:border-pos-brand hover:shadow-hover active:bg-pos-brand-soft",
+                          "relative flex min-h-28 flex-col justify-between rounded-card border p-4 text-left shadow-card transition-[border-color,box-shadow,background-color,scale] hover:border-pos-brand hover:shadow-hover active:scale-[0.97] active:bg-pos-brand-soft",
                           inCart ? "border-pos-brand bg-pos-brand-soft/60 ring-1 ring-pos-brand" : "border-pos-edge bg-pos-input",
                         )}
                       >
@@ -321,7 +321,7 @@ export function VentaView() {
                           <Amount value={formatRD(item.price_cents)} />
                         </span>
                         {inCart > 0 && (
-                          <span className="absolute -top-2 -right-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-pos-brand px-1.5 text-xs font-semibold text-white tabular-nums">
+                          <span key={inCart} className="anim-pop absolute -top-2 -right-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-pos-brand px-1.5 text-xs font-semibold text-white tabular-nums">
                             {inCart}
                           </span>
                         )}
