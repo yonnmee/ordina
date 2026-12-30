@@ -18,6 +18,7 @@ export function createCache(fetcher: (url: string) => Promise<unknown>, now: () 
   const entries = new Map<string, Entry>();
   const inflight = new Map<string, Promise<void>>();
   const listeners = new Set<() => void>();
+  const inUse = new Map<string, number>();
 
   const get = (url: string): Entry => entries.get(url) ?? EMPTY;
   const put = (url: string, patch: Partial<Entry>) => {
@@ -66,5 +67,21 @@ export function createCache(fetcher: (url: string) => Promise<unknown>, now: () 
     };
   }
 
-  return { get, load, update, subscribe };
+  /** Marca que una pantalla está mostrando la ruta. Devuelve cómo soltarla. */
+  function retain(url: string) {
+    inUse.set(url, (inUse.get(url) ?? 0) + 1);
+    return () => {
+      const left = (inUse.get(url) ?? 1) - 1;
+      if (left > 0) inUse.set(url, left);
+      else inUse.delete(url);
+    };
+  }
+
+  /** "Actualizar": vuelve a leer lo que está en pantalla y da por viejo lo demás, que se leerá al volver a abrirlo. */
+  function refresh(): Promise<void> {
+    for (const [url, entry] of entries) if (!inUse.has(url)) entries.set(url, { ...entry, at: 0 });
+    return Promise.all([...inUse.keys()].map((url) => load(url, { fresh: true }))).then(() => {});
+  }
+
+  return { get, load, update, subscribe, retain, refresh };
 }

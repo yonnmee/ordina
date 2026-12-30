@@ -3,7 +3,7 @@ import type { RowDataPacket } from "mysql2/promise";
 import { num, type Queryable } from "./db";
 import { receiptsBySale } from "./fiscal/saleReceipts";
 import { schemaFeatures } from "./schema";
-import type { Expense, Sale } from "./types";
+import type { Expense, RecentSale, Sale } from "./types";
 
 function iso(value: unknown): string {
   return value instanceof Date ? value.toISOString() : String(value);
@@ -66,6 +66,40 @@ async function readSales(db: Queryable, businessId: string, by: "shift_id" | "id
     created_at: iso(r.created_at),
     items: bySale.get(r.id) ?? [],
     receipt: receipts.get(r.id) ?? null,
+  }));
+}
+
+/**
+ * Las ventas más recientes del negocio, de cualquier turno y también las anuladas.
+ * `sales` no tiene índice por fecha. Como solo hay un turno abierto a la vez, las últimas N ventas están en los últimos N
+ * turnos con ventas: se leen solo esos (idx_sales_business_shift) y no todo el historial.
+ */
+export async function listRecentSales(db: Queryable, businessId: string, limit = 5): Promise<RecentSale[]> {
+  const [rows] = await db.query<RowDataPacket[]>(
+    `SELECT s.id, ${schemaFeatures().salesCustomer ? "s.customer_name" : "NULL AS customer_name"}, s.total_cents, s.status, s.created_at, s.channel
+       FROM (SELECT sh.id FROM shifts sh
+              WHERE sh.business_id = ? AND (SELECT x.id FROM sales x WHERE x.business_id = ? AND x.shift_id = sh.id LIMIT 1) IS NOT NULL
+              ORDER BY sh.opened_at DESC LIMIT ?) recent
+      STRAIGHT_JOIN sales s ON s.business_id = ? AND s.shift_id = recent.id
+      ORDER BY s.created_at DESC, s.id LIMIT ?`,
+    [businessId, businessId, limit, businessId, limit],
+  );
+  if (rows.length === 0) return [];
+  const ids = rows.map((r) => r.id as string);
+  const [[orders], receipts] = await Promise.all([
+    // Las ventas de pedidos no guardan el cliente: está en el pedido.
+    db.query<RowDataPacket[]>(`SELECT sale_id, customer_name FROM orders WHERE business_id = ? AND sale_id IN (?)`, [businessId, ids]),
+    schemaFeatures().fiscal ? receiptsBySale(db, businessId, ids) : null,
+  ]);
+  const orderCustomer = new Map(orders.map((o) => [o.sale_id as string, o.customer_name as string]));
+  return rows.map((r) => ({
+    id: r.id,
+    customer_name: r.customer_name ?? orderCustomer.get(r.id) ?? null,
+    total_cents: num(r.total_cents),
+    status: r.status,
+    created_at: iso(r.created_at),
+    channel: r.channel,
+    ncf: receipts?.get(r.id)?.ncf ?? null,
   }));
 }
 

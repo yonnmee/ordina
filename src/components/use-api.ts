@@ -9,6 +9,26 @@ const cache = createCache((url) => api<unknown>(url));
 /** Cambia al instante lo que muestran las pantallas que usan esa ruta. */
 export const updateApi = cache.update;
 
+/** Pantallas que leen con api() directo: registran aquí cómo volver a leer para que "Actualizar" las incluya. */
+const reloaders = new Set<() => unknown>();
+
+/** Botón "Actualizar": vuelve a leer lo que está en pantalla. */
+export async function refreshApi() {
+  await Promise.all([cache.refresh(), ...[...reloaders].map((run) => run())]);
+}
+
+export function useRefresh(run: () => unknown) {
+  const latest = useRef(run);
+  latest.current = run;
+  useEffect(() => {
+    const call = () => latest.current();
+    reloaders.add(call);
+    return () => {
+      reloaders.delete(call);
+    };
+  }, []);
+}
+
 type Options = {
   /** No volver a leer si lo guardado tiene menos de estos milisegundos. Por defecto se lee siempre al abrir. */
   maxAge?: number;
@@ -28,6 +48,7 @@ export function useApi<T>(url: string | null, { maxAge = 0, keepPrevious = false
   useEffect(() => {
     if (url) cache.load(url, { maxAge });
   }, [url, maxAge, reloadKey]);
+  useEffect(() => (url ? cache.retain(url) : undefined), [url]);
   /** Después de guardar un cambio: vuelve a leer. No falla; el problema queda en `error`. */
   const reload = useCallback(() => (url ? cache.load(url, { fresh: true }) : Promise.resolve()), [url]);
 

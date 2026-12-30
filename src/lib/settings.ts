@@ -1,6 +1,7 @@
 import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
 import type { Queryable } from "./db";
+import type { DgiiStepKey } from "./fiscal/onboarding";
 import { HttpError } from "./http";
 import { CHANNELS, type Channel } from "./labels";
 import { schemaFeatures } from "./schema";
@@ -45,7 +46,7 @@ export async function getSettings(db: Queryable, businessId: string): Promise<Ap
   return out;
 }
 
-export async function saveSetting(db: Queryable, businessId: string, key: SettingKey, value: string | null): Promise<void> {
+export async function saveSetting(db: Queryable, businessId: string, key: SettingKey | DgiiStepKey, value: string | null): Promise<void> {
   if (!schemaFeatures().appSettings) {
     throw new HttpError(409, "Falta la tabla de ajustes (business_settings). Corre db/migrations/009_multitenant.sql.");
   }

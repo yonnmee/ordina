@@ -5,7 +5,7 @@ import { useState } from "react";
 import { api } from "@/lib/client";
 import { cx } from "./ui";
 
-export function LogoutButton({ className }: { className?: string }) {
+export function LogoutButton({ className, label = "Cerrar sesión", labelClassName }: { className?: string; label?: string; labelClassName?: string }) {
   const [leaving, setLeaving] = useState(false);
   return (
     <button
@@ -19,7 +19,7 @@ export function LogoutButton({ className }: { className?: string }) {
       className={cx("disabled:opacity-50", className)}
     >
       <LogOut aria-hidden className="h-[18px] w-[18px] shrink-0 text-pos-slate" strokeWidth={1.8} />
-      Cerrar sesión
+      <span className={labelClassName}>{label}</span>
     </button>
   );
 }

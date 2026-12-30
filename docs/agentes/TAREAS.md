@@ -22,6 +22,10 @@ en su informe; no lo arregla por su cuenta.
 
 ## Disi — diseño y UI
 
+- [x] **D8. Inicio nuevo y página de Certificación DGII.** Inicio: franja azul (fecha, saludo, Nueva venta, buscador y
+  aviso de la DGII), "Lo que más usas", "En vivo" (vendido hoy/ayer/7 días, este mes, te deben), "Para atender",
+  "Últimas ventas" y "Más detalles" con todo lo que ya había (`src/components/home/*`). Nueva `/certificacion` con los
+  8 pasos (`src/components/impuestos/certificacion.tsx`), solo dueño y administrador.
 - [x] **D7. Apariencia: tonos y modo oscuro.** Ajustes → Apariencia (Blanco Ordina por defecto, Piedra, Gris pizarra,
   Salvia) y un interruptor sol/luna junto a la campana. Se guarda en el dispositivo (`localStorage`, `src/lib/appearance.ts`),
   solo cambia el panel con sesión y lo impreso sale siempre en blanco. En teléfono, la píldora del turno ya no dice
@@ -50,6 +54,8 @@ en su informe; no lo arregla por su cuenta.
 - [ ] **B4. Pruebas de la lógica de dinero:** ventas con descuento, pago mixto, cierre de turno, pedido entregado que crea
   una sola venta, movimientos de inventario sin existencias negativas.
 - [ ] **B5. Propuesta (sin implementar) de invitaciones y miembros** (`ADMIN`/`CASHIER`): tablas, rutas y riesgos.
+- [x] **B6. Avance ante la DGII y ventas recientes.** `GET/PUT /api/fiscal/onboarding` (una clave por paso en
+  `business_settings`, sin migración; certificado y secuencias se marcan solos) y `GET /api/sales/recent` (5 últimas ventas).
 
 ## Faci — menos clicks
 
@@ -66,6 +72,14 @@ en su informe; no lo arregla por su cuenta.
   «Ver flujo de caja») y deja el formulario a la vista con el foco puesto. Clics hasta poder escribir, antes → después:
   abrir, 2 (píldora y campo «Abre») → 2 (píldora y «Abrir turno»); cerrar, 3 (píldora, «Ir a Reportes» y campo
   «Cierra», más desplazar) → 2, sin desplazar.
+
+- [x] **F7. Navegación nueva** (estructura de referencia): menú lateral por grupos (completo, solo iconos u oculto, con
+  «Tamaño» de 90 a 125 %), barra superior con negocio, turno, Actualizar, Buscar, tema, avisos y +, buscador de funciones
+  (Ctrl+K, ⌘K o `/`) y en móvil barra inferior con «Cobrar» al centro y cajón «Más». Toques, antes → después.
+  Mejora: ir a Venta en escritorio, 2 (+ y «Venta») → 1; en móvil, Transacciones 2 → 1 y Caja 2 → 1; en Venta móvil,
+  llegar al detalle para cobrar, desplazar → 1. Empeora por agrupar el menú: en escritorio, Pedidos, Transacciones,
+  Caja y Reportes 1 → 2; en móvil, Pedidos, Productos y Reportes 1 → 3 por «Más» (2 con Ctrl+K o las tarjetas de
+  Inicio). De paso: atajo `/` de F5 (faltan `N` y la ayuda).
 
 ## Servi — servidor, datos y costos en Azure
 

@@ -105,6 +105,23 @@
   --pos-age-3: var(--ordina-blue-hover); /* más de 60 días */
 }
 
+/* Menú lateral. `wide:` es el menú completo (computadora y sin contraer); sin él, la franja de iconos (tableta o "Solo iconos").
+   `menu-off:` es "Ocultar menú". Los atributos de <html> los pone lib/appearance.ts antes del primer pintado. */
+@custom-variant wide {
+  @media screen and (width >= 64rem) {
+    :root:not([data-menu="icons"]) & {
+      @slot;
+    }
+  }
+}
+@custom-variant menu-off {
+  @media screen and (width >= 48rem) {
+    :root[data-menu-hidden] & {
+      @slot;
+    }
+  }
+}
+
 @theme inline {
   --color-pos-ink: var(--pos-ink);
   --color-pos-slate: var(--pos-slate);
@@ -252,6 +269,13 @@
     -webkit-text-fill-color: var(--text-primary);
     box-shadow: inset 0 0 0 100px var(--field-bg);
   }
+}
+
+/* "Tamaño" del menú: agranda o achica todo (las medidas van en rem). Solo en el panel con sesión y solo en pantalla. */
+@media screen {
+  :root[data-size="90"]:has([data-panel]) { font-size: 90%; }
+  :root[data-size="110"]:has([data-panel]) { font-size: 110%; }
+  :root[data-size="125"]:has([data-panel]) { font-size: 125%; }
 }
 
 /* Muestra de cada tono en Ajustes: se ve con sus colores aunque haya otro puesto. */

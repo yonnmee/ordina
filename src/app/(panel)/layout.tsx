@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { BusinessProvider } from "@/components/business-context";
+import { CommandSearch } from "@/components/command-search";
 import { MobileTabBar, PageTitle, Sidebar } from "@/components/nav";
 import { ShiftProvider } from "@/components/shift-context";
 import { TopBar } from "@/components/top-bar";
@@ -26,8 +27,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Distribución: menú lateral azul marino (246 px en computadora, solo iconos en tableta) y barra superior;
- * en móvil, encabezado con el título y barra inferior fija.
+ * Distribución: menú lateral (completo en computadora, solo iconos en tableta, o contraído u oculto a elección) y
+ * barra superior; en móvil, encabezado con el título y barra inferior fija.
  */
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const ctx = await loadPanelContext();
@@ -38,7 +39,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     <ShiftProvider>
       {/* En móvil toda sección mide más que la pantalla. Si una casi cabe justa (Catálogo con pocos productos), el iPhone
           esconde la barra del navegador al abrirla y a veces deja la página corrida: los toques caen en otro botón. */}
-      <div data-panel className="min-h-dvh max-md:min-h-[calc(100lvh+6rem)] print:min-h-0 md:pl-rail lg:pl-sidebar print:pl-0">
+      <div data-panel className="min-h-dvh max-md:min-h-[calc(100lvh+6rem)] print:min-h-0 md:pl-rail wide:pl-sidebar menu-off:pl-0 print:pl-0">
         <Sidebar />
         <TopBar />
         <div className="mx-auto flex max-w-[1600px] flex-col gap-4 px-4 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 md:pb-10 lg:px-8 xl:px-10">
@@ -47,6 +48,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         </div>
       </div>
       <MobileTabBar />
+      <CommandSearch />
     </ShiftProvider>
     </BusinessProvider>
   );
