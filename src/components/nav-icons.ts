@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Boxes, ChartColumn, ClipboardList, createLucideIcon, FileCheck, FileInput, FileText, House, Inbox, Landmark, Package, Receipt, ScrollText, Send, Settings, ShieldCheck, ShoppingCart, Store, Tag, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, ChartColumn, ChartLine, ClipboardList, createLucideIcon, FileCheck, FileInput, FileText, Inbox, Landmark, LayoutDashboard, Package, Percent, Receipt, ScrollText, Send, Settings, ShieldCheck, Store, Tag, type LucideIcon } from "lucide-react";
 
 /** Caja registradora (lucide no la trae), dibujada con su misma cuadrícula. */
 const CashRegister = createLucideIcon("cash-register", [
@@ -10,25 +10,22 @@ const CashRegister = createLucideIcon("cash-register", [
   ["path", { d: "M10 18h4", key: "gaveta" }],
 ]);
 
-// Un icono por `id` de src/lib/navigation.ts (grupos y opciones).
+// Un icono por `id` de src/lib/navigation.ts (desplegables y opciones).
 const ICONS: Record<string, LucideIcon> = {
-  inicio: House,
+  inicio: LayoutDashboard,
   cobrar: CashRegister,
   ajustes: Settings,
-  ventas: ShoppingCart,
   transacciones: ArrowLeftRight,
   pedidos: ClipboardList,
   comprobantes: FileText,
-  inventario: Boxes,
+  inventario: Package,
   catalogo: Tag,
-  insumos: Package,
-  finanzas: Wallet,
-  caja: Wallet,
+  caja: ChartLine,
   gastos: Receipt,
   compras: FileInput,
   recibidos: Inbox,
   reportes: ChartColumn,
-  reporte: ChartColumn,
+  impuestos: Percent,
   declaraciones: Landmark,
   "cierre-z": ScrollText,
   envios: Send,

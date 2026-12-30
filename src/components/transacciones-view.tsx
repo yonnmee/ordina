@@ -10,6 +10,7 @@ import { businessDateToday, formatShortDate, formatTime } from "@/lib/time";
 import type { DepositMovement, Expense, Sale, Shift } from "@/lib/types";
 import { BusinessTabs } from "./business-tabs";
 import { useRefresh } from "./use-api";
+import { ReportesTabs } from "./reportes-tabs";
 import { ReceiptButton } from "./sale-receipt";
 import { Alert, Badge, Button, Card, cx, Empty, SearchInput } from "./ui";
 
@@ -173,9 +174,10 @@ export function TransaccionesView() {
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
       <BusinessTabs income={ready ? sum("income") : null} expenses={ready ? sum("expense") : null} />
+      <ReportesTabs />
 
-      <div className="-mx-4 -mt-4 flex flex-col gap-3 sm:-mx-6 sm:-mt-5 md:mx-0 md:mt-0 md:flex-row md:items-center">
-        <div role="radiogroup" aria-label="Filtrar transacciones" className="mx-4 mt-4 flex rounded-full border border-pos-edge bg-pos-card p-1 shadow-card sm:mx-6 md:mx-0 md:mt-0 md:w-80">
+      <div className="-mx-4 flex flex-col gap-3 sm:-mx-6 md:mx-0 md:flex-row md:items-center">
+        <div role="radiogroup" aria-label="Filtrar transacciones" className="mx-4 flex rounded-full border border-pos-edge bg-pos-card p-1 shadow-card sm:mx-6 md:mx-0 md:w-80">
           {FILTERS.map((f) => (
             <button
               key={f.value}

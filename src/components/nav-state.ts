@@ -2,9 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useSyncExternalStore, type MouseEvent } from "react";
-import { HOME, NAV_GROUPS, SETTINGS, CHARGE, type NavItem } from "@/lib/navigation";
-
-const ALL: NavItem[] = [HOME, CHARGE, SETTINGS, ...NAV_GROUPS.flatMap((g) => g.items)];
+import { SCREENS } from "@/lib/navigation";
 
 const split = (href: string) => {
   const [path, hash] = href.split("#");
@@ -42,11 +40,11 @@ function useHash(): string {
   );
 }
 
-/** La única opción del menú que corresponde a la pantalla actual. */
+/** La opción del menú que corresponde a la pantalla actual (Transacciones marca Reportes, por ejemplo). */
 export function useActiveId(): string | null {
   const pathname = usePathname();
   const hash = useHash();
-  const here = ALL.filter((i) => isUnder(pathname, split(i.href).path));
+  const here = SCREENS.filter((i) => isUnder(pathname, split(i.href).path));
   // En Impuestos varias opciones comparten pantalla: manda el #; sin # (o uno desconocido) es la primera pestaña.
   return (here.find((i) => split(i.href).hash === hash) ?? here[0])?.id ?? null;
 }

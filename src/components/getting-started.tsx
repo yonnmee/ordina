@@ -23,7 +23,7 @@ export function GettingStarted() {
   const steps = [
     { done: products > 0, name: "Crear tu primer producto", title: "Aún no tienes productos en tu catálogo", text: "Crea tu primer producto para empezar a vender.", href: "/catalogo", cta: canManage ? "Crear mi primer producto" : "Ver catálogo" },
     { done: hasShift, name: "Abrir tu primer turno", title: "No hay un turno abierto", text: "Abre tu primer turno para registrar ventas.", href: "/flujo-de-caja", cta: "Abrir mi primer turno" },
-    { done: (totals?.sales_count ?? 0) > 0 || shiftsEver > 1, name: "Registrar tu primera venta", title: "Todavía no registras ventas", text: "Toca Nueva venta en Inicio, elige los productos y cobra.", href: "/venta", cta: "Ir a Ventas" },
+    { done: (totals?.sales_count ?? 0) > 0 || shiftsEver > 1, name: "Registrar tu primera venta", title: "Todavía no registras ventas", text: "Toca Cobrar, elige los productos y confirma el pago.", href: "/venta", cta: "Ir a Ventas" },
   ];
   const pending = steps.find((s) => !s.done);
   if (!pending) return null;
