@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   }
 }
 
-/** Lectura de un documento puede tardar: foto o PDF → Claude → datos. */
+/** Lectura de un documento puede tardar: foto o PDF → Google Vision o Claude → datos. */
 export const maxDuration = 95;
 
 /**

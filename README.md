@@ -134,8 +134,8 @@ código sale en la consola del servidor.
 ## Subir documentos en vez de escribir (OCR)
 
 En **CATÁLOGO**, **GASTOS** e **INVENTARIO** hay un botón para subir una foto o un PDF (menú, lista de precios,
-factura, recibo o conduce). Ordina lo lee con Claude (visión + salida JSON estructurada, `src/lib/ocr.ts`) y muestra
-lo leído para revisarlo antes de guardar; nunca guarda nada solo.
+factura, recibo o conduce). Ordina lo lee con Google Cloud Vision (`src/lib/google-vision.ts`), ordena el texto en
+productos, cantidades y montos (`src/lib/ocr-text.ts`) y muestra lo leído para revisarlo antes de guardar; nunca guarda nada solo.
 
 - **Catálogo:** crea los productos nuevos y actualiza el precio de los que ya existen (`POST /api/catalog/import`).
 - **Gastos:** llena el formulario (descripción, monto, categoría); la persona elige el origen y guarda.
@@ -143,8 +143,34 @@ lo leído para revisarlo antes de guardar; nunca guarda nada solo.
 - **Desde el teléfono:** "Desde el teléfono" muestra un código QR con un enlace de un solo uso (`/subir/<token>`,
   20 minutos, solo se guarda su hash en `document_scans`). El teléfono toma la foto sin iniciar sesión y la computadora
   recibe los datos sola. En local, el teléfono debe estar en el mismo Wi-Fi; en producción pon `PUBLIC_APP_URL`.
-- Necesita `ANTHROPIC_API_KEY` en el servidor (`.env.local`). Las fotos se achican en el
-  navegador antes de subir (máximo 4 MB). El archivo no se guarda: solo se lee.
+- Las fotos se achican en el navegador antes de subir (máximo 4 MB). De un PDF se leen las primeras 5 páginas (límite de
+  Google). Ordina no guarda el archivo: solo lo lee.
+- Necesita `GOOGLE_VISION_CREDENTIALS`. Sin ella, y si tampoco está `ANTHROPIC_API_KEY` (lectura con Claude, la opción
+  anterior), los botones no aparecen y todo lo demás funciona igual. Si están las dos, lee Google.
+
+**Conectar Google Cloud Vision** (<https://console.cloud.google.com>, sirve el mismo proyecto de "Continuar con Google"):
+
+1. **Facturación:** vincula una cuenta de facturación al proyecto. Las primeras 1,000 páginas de cada mes son gratis; después,
+   US$1.50 por cada 1,000 ([precios](https://cloud.google.com/vision/pricing)). Cada foto cuenta como una página.
+2. **APIs y servicios → Biblioteca:** busca **Cloud Vision API** y pulsa **Habilitar**.
+3. **IAM y administración → Cuentas de servicio → Crear cuenta de servicio**, con el nombre `ordina-vision` y sin ningún rol.
+4. Entra en esa cuenta → **Claves → Agregar clave → Crear clave nueva → JSON**. Se descarga un archivo: es secreto, no se
+   manda por chat ni se sube al repositorio.
+5. En el portal de Azure, máquina virtual → **Operaciones → Ejecutar comando → RunShellScript**, corre esto con el
+   contenido completo del archivo en el lugar indicado:
+
+   ```bash
+   cat > /tmp/vision.json <<'FIN'
+   PEGA AQUÍ TODO EL CONTENIDO DEL ARCHIVO
+   FIN
+   curl -fsSL https://raw.githubusercontent.com/yonnmee/ordina/main/scripts/conectar-vision.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/yonnmee/ordina/main/scripts/publicar.sh | bash
+   ```
+
+   `conectar-vision.sh` prueba la clave con Google, la guarda en `.env.local` solo si funciona, borra el archivo temporal y
+   dice qué falta si algo falla.
+
+No se usa una API key porque Google no las acepta para leer PDF.
 
 ## Correr en local
 

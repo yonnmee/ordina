@@ -2,8 +2,10 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { listCategories } from "./categories";
 import type { Queryable } from "./db";
+import { isVisionConfigured, readWithVision } from "./google-vision";
 import { HttpError, logServerError } from "./http";
 import { listInventoryItems } from "./inventory";
+import { buildRows, findDate, findInvoiceNumber, findSupplier, findTotal, guessCategory, looksLikeInvoice, matchName, parseInvoiceLines, parseMenu } from "./ocr-text";
 import { MAX_QTY_HUNDREDTHS } from "./quantity";
 import {
   INVENTORY_UNITS,
@@ -16,26 +18,35 @@ import {
   type ScanResult,
   type ScanTarget,
 } from "./scan-types";
+import { businessDateToday } from "./time";
 
 /**
- * Lectura de facturas, recibos, menús y listas de precios con Claude (visión + salida estructurada).
- * Claude lee la imagen o el PDF y devuelve JSON con un esquema fijo; aquí se valida y se pasa a centavos
- * y centésimas. Nada se guarda solo: la interfaz muestra lo leído para que la persona lo revise.
+ * Lectura de facturas, recibos, menús y listas de precios. Nada se guarda solo: la interfaz muestra lo leído
+ * para que la persona lo revise. Aquí se valida lo leído y se pasa a centavos y centésimas.
+ *
+ * - Con GOOGLE_VISION_CREDENTIALS lee Google Cloud Vision (google-vision.ts) y ocr-text.ts ordena el texto.
+ * - Si no, con ANTHROPIC_API_KEY lee Claude (visión + salida estructurada).
+ * - Sin ninguna, la interfaz no muestra los botones de escanear.
  *
  * Cloudflare (delante de Azure) corta cada solicitud a los 100 s: una sola llamada de máximo 80 s.
- * Variables: ANTHROPIC_API_KEY (obligatoria en el servidor) y ORDINA_OCR_MODEL (opcional).
+ * ORDINA_OCR_MODEL (opcional) cambia el modelo de Claude.
  */
 const MODEL = process.env.ORDINA_OCR_MODEL || "claude-opus-5-6";
 
-/** La lectura está disponible solo con una API key de Anthropic real (sk-ant-…) o un token de acceso. */
+/** Si el servidor puede leer documentos, con Google o con Claude. */
 export function isOcrConfigured(): boolean {
+  return isVisionConfigured() || isClaudeConfigured();
+}
+
+/** Claude necesita una API key de Anthropic real (sk-ant-…) o un token de acceso. */
+function isClaudeConfigured(): boolean {
   return (process.env.ANTHROPIC_API_KEY ?? "").trim().startsWith("sk-ant-") || !!process.env.ANTHROPIC_AUTH_TOKEN;
 }
 
 let client: Anthropic | null = null;
 function getClient(): Anthropic {
-  if (!isOcrConfigured()) {
-    throw new HttpError(503, "La lectura de documentos no está configurada: falta ANTHROPIC_API_KEY en el servidor.");
+  if (!isClaudeConfigured()) {
+    throw new HttpError(503, "La lectura de documentos no está configurada en el servidor.");
   }
   if (!client) client = new Anthropic({ timeout: 80_000, maxRetries: 0 });
   return client;
@@ -207,16 +218,53 @@ const norm = (s: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-/** Lee el documento y devuelve los datos listos para revisar en la sección indicada. */
-export async function scanDocument(db: Queryable, businessId: string, target: ScanTarget, file: ScanFile): Promise<ScanResult> {
-  const ctx = await loadContext(db, businessId, target);
+/** Google lee el texto y ocr-text.ts lo convierte en los mismos campos que pide SCHEMAS. */
+async function readWithGoogle(target: ScanTarget, file: ScanFile, ctx: Context): Promise<Record<string, unknown>> {
+  const { pages, skipped } = await readWithVision(file.bytes, file.mime);
+  const { rows, confidence } = buildRows(pages);
+  if (rows.length === 0) throw new HttpError(422, "No se pudo leer el documento. Intenta con una foto más clara.");
+  const warnings: string[] = [];
+  if (confidence < 0.8) warnings.push("La foto se ve poco clara: compara todos los datos con el papel.");
+  if (skipped > 0) warnings.push(`Se leyeron las primeras 5 páginas; ${skipped === 1 ? "falta 1" : `faltan ${skipped}`}.`);
+  const supplier = findSupplier(rows);
+
+  if (target === "catalog") {
+    if (looksLikeInvoice(rows)) {
+      const lines = parseInvoiceLines(rows);
+      if (lines.length > 0) {
+        warnings.push("Es una factura de compra: el precio leído es lo que te costó. Cámbialo por tu precio de venta.");
+        return { supplier, items: lines.map((l) => ({ name: l.name, category: null, sku: l.sku, price: l.unitCost })), warnings };
+      }
+    }
+    return { supplier: null, items: parseMenu(rows, ctx.productCategories), warnings };
+  }
+
+  const today = businessDateToday();
+  const head = { supplier, date: findDate(rows, today), invoice_number: findInvoiceNumber(rows) };
+  const lines = parseInvoiceLines(rows);
+  if (target === "expense") {
+    const { total, sure } = findTotal(rows);
+    if (total !== null && !sure) warnings.push("No encontré el total con claridad: puse el monto más alto. Compáralo con la factura.");
+    const what = lines.slice(0, 3).map((l) => l.name).join(", ");
+    const description = what ? `${what}${lines.length > 3 ? " y más" : ""}${supplier ? ` - ${supplier}` : ""}` : null;
+    return { ...head, total, description, category: guessCategory(rows, ctx.expenseCategories), warnings };
+  }
+  if (lines.some((l) => !l.sure)) warnings.push("En algunas líneas la cantidad o el costo por unidad no se ven con claridad.");
+  return {
+    ...head,
+    lines: lines.map((l) => ({ name: l.name, quantity: l.quantity, unit: l.unit, unit_cost: l.unitCost, matches: matchName(l.name, ctx.inventoryNames) })),
+    warnings,
+  };
+}
+
+/** Claude mira la imagen o el PDF y devuelve JSON con el esquema de la sección. */
+async function readWithClaude(target: ScanTarget, file: ScanFile, ctx: Context): Promise<Record<string, unknown>> {
   const data = file.bytes.toString("base64");
   const documentBlock: Anthropic.Beta.BetaContentBlockParam =
     file.mime === "application/pdf"
       ? { type: "document", source: { type: "base64", media_type: "application/pdf", data } }
       : { type: "image", source: { type: "base64", media_type: file.mime, data } };
 
-  let raw: Record<string, unknown>;
   try {
     const response = await getClient().beta.messages.create({
       model: MODEL,
@@ -232,8 +280,9 @@ export async function scanDocument(db: Queryable, businessId: string, target: Sc
       throw new HttpError(422, "No se pudo leer el documento. Intenta con una foto más clara.");
     }
     const text = [...response.content].reverse().find((b) => b.type === "text");
-    raw = JSON.parse(text && text.type === "text" ? text.text : "null");
+    const raw = JSON.parse(text && text.type === "text" ? text.text : "null") as Record<string, unknown> | null;
     if (!raw || typeof raw !== "object") throw new Error("respuesta vacía");
+    return raw;
   } catch (error) {
     if (error instanceof HttpError) throw error;
     if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
@@ -248,6 +297,12 @@ export async function scanDocument(db: Queryable, businessId: string, target: Sc
     logServerError("ocr", error);
     throw new HttpError(502, "No se pudo leer el documento en este momento. Intenta de nuevo.");
   }
+}
+
+/** Lee el documento y devuelve los datos listos para revisar en la sección indicada. */
+export async function scanDocument(db: Queryable, businessId: string, target: ScanTarget, file: ScanFile): Promise<ScanResult> {
+  const ctx = await loadContext(db, businessId, target);
+  const raw = isVisionConfigured() ? await readWithGoogle(target, file, ctx) : await readWithClaude(target, file, ctx);
 
   const warnings = strings(raw.warnings).slice(0, 8);
   if (raw.is_readable === false) {

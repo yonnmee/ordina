@@ -11,7 +11,7 @@ import { Alert, Button, cx, Modal, Segmented } from "./ui";
  * Lectura de documentos (OCR) para Catálogo, Gastos e Inventario:
  * - "Subir archivo": foto o PDF desde la computadora (arrastrar o elegir).
  * - "Desde el teléfono": un código QR abre un enlace de un solo uso para tomar la foto con el teléfono.
- * Ordina lee el documento con IA y entrega el resultado a la sección, que lo muestra para revisar antes de guardar.
+ * Ordina lee el documento y entrega el resultado a la sección, que lo muestra para revisar antes de guardar.
  */
 
 const COPY: Record<ScanTarget, { title: string; what: string }> = {
@@ -20,7 +20,7 @@ const COPY: Record<ScanTarget, { title: string; what: string }> = {
   inventory: { title: "Registrar entradas desde una factura", what: "la factura o el conduce de la compra" },
 };
 
-/** Se pregunta una sola vez por página si el servidor tiene configurada la lectura (ANTHROPIC_API_KEY). */
+/** Se pregunta una sola vez por página si el servidor tiene configurada la lectura. */
 let enabledPromise: Promise<boolean> | null = null;
 export function useScanEnabled(): boolean {
   const [enabled, setEnabled] = useState(false);
@@ -204,7 +204,7 @@ function Reading({ fileName, text = "Ordina está leyendo tu documento…" }: { 
     <div role="status" className="flex flex-col items-center gap-3 rounded-2xl bg-pos-soft px-6 py-12 text-center">
       <LoaderCircle aria-hidden className="h-8 w-8 animate-spin text-pos-link" />
       <p className="font-semibold text-pos-ink">{text}</p>
-      <p className="text-[13px] text-pos-slate">{fileName ? `${fileName} · ` : ""}Suele tardar entre 10 y 30 segundos.</p>
+      <p className="text-[13px] text-pos-slate">{fileName ? `${fileName} · ` : ""}Suele tardar unos segundos.</p>
     </div>
   );
 }
