@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import Link from "next/link";
 import type { DgiiProgress } from "@/lib/dgii-steps";
 import { businessDateToday } from "@/lib/time";
@@ -15,21 +15,14 @@ function longDate(date: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** Franja de arriba de Inicio: fecha, saludo, venta nueva, buscador de funciones y avance con la DGII. */
+/** Franja de arriba de Inicio: fecha, saludo, buscador de funciones y avance con la DGII. */
 export function Hero() {
   const { canManage } = useBusiness();
   const hello = useGreeting();
   return (
     <section className="brand-band no-print rounded-panel p-4 text-white shadow-hover sm:p-6">
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold">{longDate(businessDateToday())}</p>
-          <h2 className="text-title leading-tight font-bold break-words">{hello}</h2>
-        </div>
-        <Link href="/venta" prefetch className="inline-flex h-12 items-center gap-2 rounded-xl border border-white/80 px-4 text-sm font-semibold hover:bg-white/15 focus-visible:outline-white">
-          <Plus aria-hidden className="h-5 w-5" strokeWidth={2.4} /> Nueva venta
-        </Link>
-      </div>
+      <p className="text-sm font-semibold">{longDate(businessDateToday())}</p>
+      <h2 className="text-title leading-tight font-bold break-words">{hello}</h2>
 
       <label className="mt-4 flex h-14 cursor-text items-center gap-3 rounded-2xl bg-white px-4 text-pos-navy-2 shadow-card focus-within:ring-3 focus-within:ring-pos-cyan">
         <Search aria-hidden className="h-5 w-5 shrink-0" />
