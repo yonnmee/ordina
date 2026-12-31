@@ -1,5 +1,6 @@
 import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
+import { clearAttempts, countAttempt } from "./attempts";
 import { getDb, isDuplicateKey, type Queryable } from "./db";
 import { HttpError } from "./http";
 import { DUMMY_HASH, NO_PASSWORD, verifyPassword } from "./password";
@@ -115,16 +116,19 @@ export async function createAccount(conn: Queryable, input: NewAccount): Promise
 
 /**
  * Comprueba correo + contraseña y devuelve el usuario. El mensaje de error es el mismo si el correo no existe
- * o la contraseña no coincide.
+ * o la contraseña no coincide. `ip` es solo para el límite de intentos (attempts.ts).
  */
-export async function authenticate(email: string, password: string): Promise<string> {
+export async function authenticate(email: string, password: string, ip: string | null): Promise<string> {
   const db = await getDb();
-  const [users] = await db.query<RowDataPacket[]>(`SELECT id, password_hash FROM users WHERE email = ? LIMIT 1`, [email]);
+  const [users] = await db.query<RowDataPacket[]>(`SELECT id, email, password_hash FROM users WHERE email = ? LIMIT 1`, [email]);
   const user = users[0];
+  // Por el correo guardado: la base compara sin acentos, y "josé@…" no puede dar intentos aparte de "jose@…".
+  const attempt = await countAttempt(db, "login", user ? String(user.email) : email, ip);
   // Sin cuenta o sin contraseña se compara con el hash de relleno, para tardar lo mismo.
   const hash = user && user.password_hash !== NO_PASSWORD ? String(user.password_hash) : null;
   const ok = await verifyPassword(password, hash ?? DUMMY_HASH);
   if (!user || !hash || !ok) throw new HttpError(401, "Correo o contraseña incorrectos.");
+  await attempt.succeeded();
   return String(user.id);
 }
 
@@ -147,7 +151,7 @@ export async function sessionFor(userId: string): Promise<{ businessId: string; 
  * servir, y los demás códigos de recuperación pendientes también. Devuelve el usuario.
  */
 export async function changePassword(conn: Queryable, email: string, passwordHash: string): Promise<string> {
-  const [users] = await conn.query<RowDataPacket[]>(`SELECT id FROM users WHERE email = ? LIMIT 1 FOR UPDATE`, [email]);
+  const [users] = await conn.query<RowDataPacket[]>(`SELECT id, email FROM users WHERE email = ? LIMIT 1 FOR UPDATE`, [email]);
   if (!users[0]) throw new HttpError(410, "Esta cuenta ya no existe.");
   const userId = String(users[0].id);
   await conn.query(
@@ -156,6 +160,7 @@ export async function changePassword(conn: Queryable, email: string, passwordHas
     [passwordHash, userId],
   );
   await conn.query(`UPDATE email_codes SET used_at = UTC_TIMESTAMP() WHERE email = ? AND purpose = 'reset' AND used_at IS NULL`, [email]);
+  await clearAttempts(conn, "login", String(users[0].email));
   return userId;
 }
 

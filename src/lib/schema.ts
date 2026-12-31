@@ -4,6 +4,7 @@ import type { RowDataPacket } from "mysql2/promise";
 import { EMAIL_CODES_TABLE } from "./email-codes-ddl";
 import { FISCAL_COLUMNS, FISCAL_LINKS, FISCAL_TABLE_NAMES, FISCAL_TABLES } from "./fiscal/ddl";
 import { logServerError } from "./http";
+import { AUTH_ATTEMPTS_TABLE, SCAN_USAGE_TABLE } from "./limits-ddl";
 import { DOCUMENT_SCANS_TABLE } from "./scans";
 
 /**
@@ -24,6 +25,7 @@ import { DOCUMENT_SCANS_TABLE } from "./scans";
  * 14. db/migrations/015_google.sql: cuenta de Google conectada a cada usuario (obligatorio, igual que 014).
  * 15. db/migrations/016_abonos.sql: abonos de pedidos como dinero recibido (obligatorio: el cuadre de caja los suma).
  * 16. db/migrations/017_recetas_costos.sql: recetas, costo de los productos y descuento de insumos (si falla, la app sigue sin eso).
+ * 17. db/migrations/018_limites.sql: contraseñas falladas (obligatorio: el acceso depende de esto) y lecturas de documentos por día.
  * Las tablas que ya existen no se vuelven a declarar. Nunca borra tablas ni datos.
  */
 
@@ -330,6 +332,8 @@ async function migrate(pool: mysql.Pool): Promise<void> {
   await required("users.email_verified_at", () => addColumn(pool, "users", "email_verified_at", "DATETIME NULL"));
   await required("users.session_version", () => addColumn(pool, "users", "session_version", "INT NOT NULL DEFAULT 0"));
   if (!tables.has("email_codes")) await required("crear email_codes", () => pool.query(EMAIL_CODES_TABLE));
+  // 018: límite de contraseñas falladas.
+  if (!tables.has("auth_attempts")) await required("crear auth_attempts", () => pool.query(AUTH_ATTEMPTS_TABLE));
   // 015: Google.
   await required("users.google_sub", () => addColumn(pool, "users", "google_sub", "VARCHAR(255) COLLATE utf8mb4_bin NULL"));
   await required("índice uq_users_google_sub", async () => {
@@ -395,6 +399,8 @@ async function migrate(pool: mysql.Pool): Promise<void> {
 
   // 013: subir facturas desde el teléfono con un QR.
   if (!tables.has("document_scans")) await optional("crear document_scans", () => pool.query(DOCUMENT_SCANS_TABLE));
+  // 018: tope diario de lecturas. Sin esta tabla no se lee ningún documento.
+  if (!tables.has("scan_usage")) await optional("crear scan_usage", () => pool.query(SCAN_USAGE_TABLE));
 
   await recipeTables(pool, tables);
 
