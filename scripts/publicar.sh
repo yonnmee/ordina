@@ -22,6 +22,20 @@ for pid in $(pgrep -f 'PM2 v.*God Daemon'); do
 done
 [ -n "$PM2_USER" ] || fail "no encontré \"ordina\" en pm2."
 
+# Sin un SESSION_SECRET de 32 caracteres la app no arranca: se revisa antes de tocar la versión que está funcionando.
+# Mismo orden que Next: primero el entorno del proceso y después los archivos. Solo se mira el largo.
+APP_PID=$(cd / && sudo -H -u "$PM2_USER" env PATH="$PATH" pm2 pid ordina 2>/dev/null | tail -n 1)
+SECRET_LENGTH=$(node -e '
+const fs = require("fs"), { parseEnv } = require("util");
+const read = (f) => { try { return fs.readFileSync(f, "utf8"); } catch { return ""; } };
+const env = {};
+for (const f of [".env", ".env.production", ".env.local", ".env.production.local"]) Object.assign(env, parseEnv(read(f)));
+if (+process.argv[1] > 0) for (const l of read(`/proc/${process.argv[1]}/environ`).split("\0")) {
+  const i = l.indexOf("="); if (i > 0) env[l.slice(0, i)] = l.slice(i + 1);
+}
+console.log((env.SESSION_SECRET ?? env.ADMIN_SESSION_SECRET ?? "").trim().length);' "$APP_PID")
+[ "${SECRET_LENGTH:-0}" -ge 32 ] || fail "SESSION_SECRET tiene ${SECRET_LENGTH:-0} caracteres y necesita 32 o más. Cámbialo en $APP/.env.local (openssl rand -hex 32). Todos tendrán que volver a entrar."
+
 # Git rechaza la carpeta si la usa alguien que no es su dueño ("dubious ownership"): cada paso corre como el dueño.
 OWNER=$(stat -c %U .)
 [ "$OWNER" != UNKNOWN ] || fail "el dueño de $APP no es un usuario de esta máquina."

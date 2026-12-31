@@ -7,7 +7,7 @@ import { clientIp } from "./request-info";
  * entrega un token de un solo uso, y aquí se valida con Cloudflare: sin este paso el widget no protege nada.
  * https://developers.cloudflare.com/turnstile/get-started/server-side-validation/
  */
-export type HumanAction = "login" | "register" | "recover";
+export type HumanAction = "login" | "register" | "recover" | "resend";
 
 const VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const MAX_TOKEN_LENGTH = 2048;
@@ -17,8 +17,8 @@ const TEST_SECRET = /^[123]x0+AA$/;
 let warned = false;
 
 /**
- * Solo se activa con las DOS claves: con una sola nadie podría entrar. Sin ellas los formularios funcionan sin widget,
- * para no dejar a los negocios fuera de su punto de venta, y en producción queda un aviso en los logs.
+ * Solo se activa con las DOS claves: con una sola nadie podría entrar. Sin ellas, en local los formularios funcionan
+ * sin widget; en producción requireHuman los rechaza.
  */
 function keys(): { siteKey: string; secret: string } | null {
   const siteKey = process.env.TURNSTILE_SITE_KEY?.trim();
@@ -33,7 +33,7 @@ function keys(): { siteKey: string; secret: string } | null {
   }
   if (!warned && (production || siteKey || secret)) {
     warned = true;
-    console.error("[ordina] Turnstile está apagado: faltan TURNSTILE_SITE_KEY o TURNSTILE_SECRET_KEY.");
+    console.error("[ordina] Turnstile está apagado y en producción nadie puede entrar con contraseña: faltan TURNSTILE_SITE_KEY o TURNSTILE_SECRET_KEY.");
   }
   return null;
 }
@@ -46,7 +46,10 @@ export function turnstileSiteKey(): string | null {
 /** Corta la solicitud si el token falta, no es válido, ya se usó o es de otro formulario. */
 export async function requireHuman(request: Request, token: unknown, action: HumanAction): Promise<void> {
   const config = keys();
-  if (!config) return;
+  if (!config) {
+    if (process.env.NODE_ENV !== "production") return;
+    throw new HttpError(503, "La verificación de seguridad no está disponible en este momento. Intenta más tarde.");
+  }
   if (typeof token !== "string" || !token || token.length > MAX_TOKEN_LENGTH) {
     throw new HttpError(400, "Espera a que termine la verificación de seguridad e intenta de nuevo.");
   }

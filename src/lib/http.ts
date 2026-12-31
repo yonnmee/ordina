@@ -97,7 +97,7 @@ export function describeServerError(error: unknown): string {
   const code = e?.code ?? "";
   const message = e?.message ?? "";
   if (message.includes("DATABASE_URL")) return "Falta DATABASE_URL en la configuración de Azure (variables de entorno).";
-  if (message.includes("SESSION_SECRET")) return "Falta SESSION_SECRET (mínimo 16 caracteres) en la configuración de Azure (variables de entorno).";
+  if (message.includes("SESSION_SECRET")) return "Falta SESSION_SECRET (mínimo 32 caracteres) en la configuración de Azure (variables de entorno).";
   if (code === "ER_ACCESS_DENIED_ERROR" || code === "ER_DBACCESS_DENIED_ERROR") {
     return "La base de datos rechazó el usuario o la contraseña de DATABASE_URL.";
   }

@@ -90,8 +90,8 @@ contraseña se queda con ella y saca al otro. Quien se registra con Google no ti
 autorizar descuentos de más de 5 %) la crea en `/recuperar`.
 
 **Turnstile.** Registro, login y recuperar contraseña muestran la verificación de Cloudflare, y el servidor valida cada token
-con Cloudflare antes de revisar la contraseña o enviar un código. Se activa solo cuando están las dos claves; si falta alguna,
-los formularios funcionan sin verificación y queda un aviso en los logs. Si Cloudflare no responde, el formulario no pasa
+con Cloudflare antes de revisar la contraseña o enviar un código, también al pedir otro. Hacen falta las dos claves: si falta
+alguna, en producción esos formularios se rechazan y en local funcionan sin verificación. Si Cloudflare no responde, el formulario no pasa
 (se puede entrar con Google o intentar de nuevo).
 
 ### Qué hay que crear
@@ -191,7 +191,7 @@ No se usa una API key porque Google no las acepta para leer PDF.
    > Si el servidor no es local (por ejemplo TiDB Cloud) la app usa TLS automáticamente.
    > `DATABASE_SSL=false` lo desactiva; `DATABASE_SSL=true` lo fuerza.
 
-2. **Variables de entorno.** Copia `.env.example` a `.env.local`: `DATABASE_URL` y `SESSION_SECRET` (obligatorios).
+2. **Variables de entorno.** Copia `.env.example` a `.env.local`: `DATABASE_URL` y `SESSION_SECRET` (obligatorios; el secreto, de 32 caracteres o más, o la app no arranca).
 
 3. **Instala y arranca:**
 
@@ -218,7 +218,8 @@ actualiza sola; hay que entrar al servidor y correr:
 cd /var/www/ordina && git pull --ff-only && npm ci && npm run build && pm2 restart ordina
 ```
 
-Al arrancar aplica las migraciones que falten.
+Al arrancar aplica las migraciones que falten. `SESSION_SECRET` debe tener 32 caracteres o más: si no, la app no arranca
+(`scripts/publicar.sh` lo revisa antes de tocar nada). Cambiarlo cierra las sesiones abiertas.
 
 Sin terminal (por ejemplo, desde el celular): en el [portal de Azure](https://portal.azure.com), abre la máquina virtual →
 **Operaciones → Ejecutar comando → RunShellScript** y corre:

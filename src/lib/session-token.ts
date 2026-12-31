@@ -12,10 +12,13 @@ export type SessionPayload = { uid: string; bid: string; role: Role; sv: number;
 
 const encoder = new TextEncoder();
 
+const MIN_SECRET_LENGTH = 32;
+
+/** Clave de las sesiones. No hay valor por defecto: si falta o es corta, lanza un error y no se firma nada. */
 export function sessionSecret(): string {
   const value = process.env.SESSION_SECRET ?? process.env.ADMIN_SESSION_SECRET;
-  if (!value || value.length < 16) {
-    throw new Error("SESSION_SECRET falta o es muy corto (mínimo 16 caracteres).");
+  if (!value || value.trim().length < MIN_SECRET_LENGTH) {
+    throw new Error(`SESSION_SECRET falta o es muy corto (mínimo ${MIN_SECRET_LENGTH} caracteres).`);
   }
   return value;
 }
