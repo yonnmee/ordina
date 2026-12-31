@@ -6,12 +6,15 @@ import { describeServerError, errorDetails, handleError, HttpError, logServerErr
 export const dynamic = "force-dynamic";
 
 /**
- * Diagnóstico para el administrador: qué versión del código está publicada en el servidor
+ * En producción responde solo { status }, sin sesión: 200 si la base contesta y 503 si no. El detalle queda en los logs.
+ *
+ * En local, diagnóstico para el administrador: qué versión del código está publicada en el servidor
  * y si la base de datos responde. No muestra DATABASE_URL ni contraseñas.
  * db.latency_ms es la ida y vuelta de una consulta mínima: 1 a 3 ms si la app y la base están en la misma región de Azure;
  * decenas de ms si están lejos, y eso lo paga cada consulta de cada pantalla.
  */
 export async function GET(request: Request) {
+  if (process.env.NODE_ENV === "production") return publicStatus();
   try {
     const session = await signedSession(request);
     if (!session) throw new HttpError(401, "Sesión no iniciada o vencida.");
@@ -46,6 +49,17 @@ export async function GET(request: Request) {
       { ok: false, version, server, db, error: describeServerError(error), detail: errorDetails(error) },
       { status: 500, headers },
     );
+  }
+}
+
+async function publicStatus(): Promise<Response> {
+  const headers = { "Cache-Control": "no-store" };
+  try {
+    await getPool().query("SELECT 1");
+    return Response.json({ status: "ok" }, { headers });
+  } catch (error) {
+    logServerError("GET /api/health", error);
+    return Response.json({ status: "error" }, { status: 503, headers });
   }
 }
 

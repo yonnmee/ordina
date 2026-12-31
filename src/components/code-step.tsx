@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/client";
+import { useTurnstile } from "./turnstile";
 import { Alert, Button, Field, Input } from "./ui";
 
 /** Lo que devuelven /api/auth/register, /password/forgot y /code/resend. */
@@ -10,6 +11,7 @@ export type IssuedCode = { verification_id: string; resend_seconds: number; expi
 /** Paso "escribe el código que te llegó por correo". Sirve para el registro y para recuperar la contraseña. */
 export function CodeStep({
   issued: first,
+  siteKey,
   intro,
   submitLabel,
   busyLabel,
@@ -19,6 +21,8 @@ export function CodeStep({
   children,
 }: {
   issued: IssuedCode;
+  /** Clave de Turnstile: pedir otro código manda un correo, así que también se verifica. null = apagado. */
+  siteKey: string | null;
   intro: ReactNode;
   submitLabel: string;
   busyLabel: string;
@@ -30,6 +34,7 @@ export function CodeStep({
   onBack?: () => void;
   children?: ReactNode;
 }) {
+  const human = useTurnstile(siteKey, "resend");
   const [issued, setIssued] = useState(first);
   const [code, setCode] = useState("");
   const [wait, setWait] = useState(first.resend_seconds);
@@ -48,7 +53,7 @@ export function CodeStep({
     setError(null);
     setNotice(null);
     try {
-      const next = await api<IssuedCode>("/api/auth/code/resend", { body: { verification_id: issued.verification_id } });
+      const next = await api<IssuedCode>("/api/auth/code/resend", { body: { verification_id: issued.verification_id, turnstile_token: human.token } });
       setIssued(next);
       setWait(next.resend_seconds);
       setCode("");
@@ -56,6 +61,7 @@ export function CodeStep({
     } catch (err) {
       setError((err as Error).message);
     }
+    human.reset();
     setBusy(false);
   }
 
@@ -97,13 +103,14 @@ export function CodeStep({
       <Button type="submit" variant="primary" size="lg" disabled={busy || code.length !== 6 || !ready}>
         {busy ? busyLabel : submitLabel}
       </Button>
+      {wait <= 0 && human.widget}
       <div className="flex flex-wrap items-center justify-between gap-2">
         {onBack && (
           <Button type="button" variant="ghost" size="sm" onClick={onBack} disabled={busy}>
             Cambiar el correo
           </Button>
         )}
-        <Button type="button" variant="ghost" size="sm" onClick={resend} disabled={busy || wait > 0}>
+        <Button type="button" variant="ghost" size="sm" onClick={resend} disabled={busy || wait > 0 || !human.ready}>
           {wait > 0 ? `Enviar otro código en ${wait} s` : "Enviar otro código"}
         </Button>
       </div>

@@ -25,6 +25,7 @@ export function RegisterForm({ google, siteKey }: { google: boolean; siteKey: st
       <AuthShell title="Confirma tu correo">
         <CodeStep
           issued={issued}
+          siteKey={siteKey}
           intro={
             <>
               Enviamos un correo a <b className="break-all text-pos-ink">{email.trim()}</b>. Escribe el código que trae para terminar de crear tu cuenta.

@@ -21,6 +21,7 @@ export function RecoverForm({ siteKey }: { siteKey: string | null }) {
       <AuthShell title="Crea una contraseña nueva">
         <CodeStep
           issued={issued}
+          siteKey={siteKey}
           intro={
             <>
               Si <b className="break-all text-pos-ink">{email.trim()}</b> tiene una cuenta en Ordina, le enviamos un código.

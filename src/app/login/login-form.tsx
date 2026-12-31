@@ -9,21 +9,21 @@ import { api } from "@/lib/client";
 
 export type LoginNotice = { tone: "info" | "error"; text: string };
 
-export function LoginForm({ google, notice, initialEmail, siteKey }: { google: boolean; notice: LoginNotice | null; initialEmail: string; siteKey: string | null }) {
+export function LoginForm({ google, notice, siteKey }: { google: boolean; notice: LoginNotice | null; siteKey: string | null }) {
   const human = useTurnstile(siteKey, "login");
-  const [email, setEmail] = useState(initialEmail);
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
 
-  // Foco en el primer campo que falta. Espera un cuadro: la ventana se abre después de este efecto y pone el foco en «Cerrar».
+  // Foco en el correo. Espera un cuadro: la ventana se abre después de este efecto y pone el foco en «Cerrar».
   useEffect(() => {
     const frame = requestAnimationFrame(() =>
-      form.current?.querySelector<HTMLInputElement>(initialEmail ? "input[type=password]" : "input[type=email]")?.focus({ preventScroll: true }),
+      form.current?.querySelector<HTMLInputElement>("input[type=email]")?.focus({ preventScroll: true }),
     );
     return () => cancelAnimationFrame(frame);
-  }, [initialEmail]);
+  }, []);
 
   return (
     <div className="flex flex-col gap-4">

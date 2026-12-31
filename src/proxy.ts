@@ -8,9 +8,9 @@ import { verifySession } from "@/lib/session-token";
  */
 const COOKIE = "ordina_session";
 
-/** Pantallas y APIs que no necesitan sesión (integraciones y cron traen su propia llave). */
+/** Pantallas y APIs que no necesitan sesión (integraciones y cron traen su propia llave; health solo dice si Ordina responde). */
 const PUBLIC_PAGES = ["/login", "/register", "/register/google"];
-const PUBLIC_API = ["/api/auth/", "/api/integrations/", "/api/fiscal/cron", "/api/public/"];
+const PUBLIC_API = ["/api/auth/", "/api/integrations/", "/api/fiscal/cron", "/api/public/", "/api/health"];
 /**
  * Páginas abiertas con o sin sesión: /subir/<token> es el enlace del QR que se abre en el teléfono, y /recuperar
  * también sirve con la sesión abierta, para crear o cambiar la contraseña.

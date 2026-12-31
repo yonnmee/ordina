@@ -7,7 +7,7 @@ import { CodeStep, type IssuedCode } from "@/components/code-step";
 import { Alert, Button, Field, Input } from "@/components/ui";
 import { api } from "@/lib/client";
 
-export function GoogleRegisterForm({ email, name }: { email: string; name: string }) {
+export function GoogleRegisterForm({ email, name, siteKey }: { email: string; name: string; siteKey: string | null }) {
   const [fullName, setFullName] = useState(name);
   const [businessName, setBusinessName] = useState("");
   const [currency, setCurrency] = useState("RD$");
@@ -20,6 +20,7 @@ export function GoogleRegisterForm({ email, name }: { email: string; name: strin
       <AuthShell title="Confirma tu correo">
         <CodeStep
           issued={issued}
+          siteKey={siteKey}
           intro={
             <>
               Enviamos un correo a <b className="break-all text-pos-ink">{email}</b>. Escribe el código que trae para terminar de crear tu cuenta.
