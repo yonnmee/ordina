@@ -70,6 +70,8 @@ y con él se crea una contraseña nueva; las sesiones que estaban abiertas se ci
 - La pantalla responde lo mismo exista o no la cuenta. Si alguien intenta registrar un correo que ya tiene cuenta, el aviso
   le llega por correo a su dueño.
 - Las cuentas creadas antes de esto siguen entrando igual, sin confirmar nada.
+- Contraseñas falladas (`src/lib/attempts.ts`): 5 en 15 minutos por cuenta y conexión, 20 por hora por cuenta y 50 por hora por
+  conexión. Es una espera, no un bloqueo, y recuperar la contraseña la quita. Autorizar un descuento tiene el mismo límite por usuario.
 - La IP sale de `cf-connecting-ip` (Cloudflare). Para que nadie la invente entrando directo a la IP del servidor, deja los
   puertos 80 y 443 abiertos solo a las IPs de Cloudflare (Azure → máquina virtual → Redes → reglas de puerto de entrada).
 
@@ -325,9 +327,14 @@ Letra Segoe UI y, donde no exista, la del sistema; los montos llevan la clase `t
 - Las ventas sin costo guardado (de antes) usan el costo actual del producto. Los productos libres no llevan costo: se avisa cuánto suman.
 - El ITBIS no se separa: si el negocio lo cobra, está dentro de las ventas y de las utilidades.
 
+## Tope de lecturas
+
+Cada negocio puede leer 30 documentos al día con Google (10 con Claude) y todos juntos, 500. Se cambia con `ORDINA_SCAN_DAILY_LIMIT` y
+`ORDINA_SCAN_TOTAL_DAILY_LIMIT` (`src/lib/scan-usage.ts`). Las lecturas que fallan también cuentan, porque se cobran.
+
 ## Limitaciones conocidas
 
-Sin invitaciones ni gestión de miembros (solo el dueño que se registra), sin límite de intentos de login por cuenta (lo frena Turnstile), la zona horaria es
+Sin invitaciones ni gestión de miembros (solo el dueño que se registra), la zona horaria es
 fija (`America/Santo_Domingo`) y la membresía solo se comprueba al iniciar sesión (la contraseña cambiada sí cierra las sesiones).
 Se usa `scrypt` de `node:crypto` y un JWT HS256 propio en lugar de `bcrypt`/`argon2`/`jose`, para no añadir dependencias.
 

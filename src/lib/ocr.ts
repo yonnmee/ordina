@@ -7,6 +7,7 @@ import { HttpError, logServerError } from "./http";
 import { listInventoryItems } from "./inventory";
 import { buildRows, findDate, findInvoiceNumber, findSupplier, findTotal, guessCategory, looksLikeInvoice, matchName, parseInvoiceLines, parseMenu } from "./ocr-text";
 import { MAX_QTY_HUNDREDTHS } from "./quantity";
+import { reserveScan } from "./scan-usage";
 import {
   INVENTORY_UNITS,
   SCAN_MAX_BYTES,
@@ -28,9 +29,11 @@ import { businessDateToday } from "./time";
  * - Si no, con ANTHROPIC_API_KEY lee Claude (visión + salida estructurada).
  * - Sin ninguna, la interfaz no muestra los botones de escanear.
  *
- * Cloudflare (delante de Azure) corta cada solicitud a los 100 s: una sola llamada de máximo 80 s.
+ * Cloudflare (delante de Azure) corta cada solicitud a los 100 s: la lectura tiene máximo 80 s (y contar un PDF, 15 s).
  * ORDINA_OCR_MODEL (opcional) cambia el modelo de Claude.
  */
+/** Unas 5 páginas con mucho texto. Google ya corta en 5 páginas; un PDF largo en Claude cuesta varios dólares. */
+const PDF_MAX_TOKENS = 50_000;
 const MODEL = process.env.ORDINA_OCR_MODEL || "claude-opus-5-6";
 
 /** Si el servidor puede leer documentos, con Google o con Claude. */
@@ -266,6 +269,11 @@ async function readWithClaude(target: ScanTarget, file: ScanFile, ctx: Context):
       : { type: "image", source: { type: "base64", media_type: file.mime, data } };
 
   try {
+    if (file.mime === "application/pdf") {
+      // Contar no cuesta y evita abrir aquí un PDF que podría venir preparado para agotar la memoria.
+      const { input_tokens } = await getClient().beta.messages.countTokens({ model: MODEL, messages: [{ role: "user", content: [documentBlock] }] }, { timeout: 15_000 });
+      if (input_tokens > PDF_MAX_TOKENS) throw new HttpError(413, "El PDF es muy largo. Sube solo las páginas de la factura (5 como máximo).");
+    }
     const response = await getClient().beta.messages.create({
       model: MODEL,
       max_tokens: 16000,
@@ -302,6 +310,8 @@ async function readWithClaude(target: ScanTarget, file: ScanFile, ctx: Context):
 /** Lee el documento y devuelve los datos listos para revisar en la sección indicada. */
 export async function scanDocument(db: Queryable, businessId: string, target: ScanTarget, file: ScanFile): Promise<ScanResult> {
   const ctx = await loadContext(db, businessId, target);
+  if (!isOcrConfigured()) throw new HttpError(503, "La lectura de documentos no está configurada en el servidor.");
+  await reserveScan(db, businessId, isVisionConfigured() ? "google" : "claude");
   const raw = isVisionConfigured() ? await readWithGoogle(target, file, ctx) : await readWithClaude(target, file, ctx);
 
   const warnings = strings(raw.warnings).slice(0, 8);

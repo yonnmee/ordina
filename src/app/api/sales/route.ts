@@ -2,6 +2,7 @@ import type { RowDataPacket } from "mysql2/promise";
 import { requireBusinessSession } from "@/lib/auth";
 import { getDb, num, withTransaction } from "@/lib/db";
 import { hasManagerPassword, isManagerPassword } from "@/lib/accounts";
+import { countAttempt } from "@/lib/attempts";
 import { afterIssue } from "@/lib/fiscal/contingency";
 import type { Receipt } from "@/lib/fiscal/receipts";
 import { issueForSale, resolveSaleFiscal } from "@/lib/fiscal/saleReceipts";
@@ -80,12 +81,14 @@ export async function POST(request: Request) {
       const password = typeof body.admin_password === "string" ? body.admin_password : "";
       if (!password) throw new HttpError(403, "Un descuento de más de 5 % necesita la autorización del admin.");
       const db = await getDb();
+      const attempt = await countAttempt(db, "discount", businessId, userId);
       if (password.length > 200 || !(await isManagerPassword(db, businessId, password))) {
         if (!(await hasManagerPassword(db, businessId))) {
           throw new HttpError(403, "El dueño entra con Google y todavía no tiene contraseña. Puede crearla en la página /recuperar.");
         }
         throw new HttpError(403, "Contraseña de admin incorrecta. El descuento no se autorizó.");
       }
+      await attempt.succeeded();
     }
 
     if (method === "card" && !schemaFeatures().fiscal) throw new HttpError(409, "El cobro con tarjeta todavía no está activo en la base de datos (falta la migración 012).");

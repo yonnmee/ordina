@@ -50,7 +50,7 @@ en su informe; no lo arregla por su cuenta.
   lo contado. Con migración idempotente y pruebas.
 - [ ] **B2. Auditoría multi-negocio:** confirmar en cada consulta de `src/lib` que filtra por `businessId`, y que las rutas
   sin sesión (`auth/*`, `integrations/*`, `public/scans/*`, `fiscal/cron`, `health`) no filtran datos de otro negocio.
-- [ ] **B3. Límite de intentos de login por cuenta** (hoy solo lo frena Turnstile, según "Limitaciones conocidas").
+- [x] **B3. Límite de intentos por cuenta**, al entrar y al autorizar descuentos (`src/lib/attempts.ts`, migración 018).
 - [ ] **B4. Pruebas de la lógica de dinero:** ventas con descuento, pago mixto, cierre de turno, pedido entregado que crea
   una sola venta, movimientos de inventario sin existencias negativas.
 - [ ] **B5. Propuesta (sin implementar) de invitaciones y miembros** (`ADMIN`/`CASHIER`): tablas, rutas y riesgos.
