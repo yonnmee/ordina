@@ -14,8 +14,8 @@ fail() { echo "NO SE CONECTÓ: $1"; exit 1; }
 [ -s "$KEY" ] || fail "falta $KEY con el contenido del archivo JSON de Google."
 chmod 600 "$KEY"
 
-# El mismo Node con el que corre la app (puede no estar en el PATH de root).
-for pid in $(pgrep -f 'PM2 v.*God Daemon'); do PATH="$(dirname "$(readlink "/proc/$pid/exe")"):$PATH"; done
+# Solo carpetas de root: este script corre como root y no debe usar un Node que otro usuario pueda cambiar.
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 command -v node >/dev/null || fail "no encontré Node."
 
 APP="$APP" KEY="$KEY" node <<'JS'

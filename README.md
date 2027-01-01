@@ -166,8 +166,9 @@ productos, cantidades y montos (`src/lib/ocr-text.ts`) y muestra lo leído para 
    cat > /tmp/vision.json <<'FIN'
    PEGA AQUÍ TODO EL CONTENIDO DEL ARCHIVO
    FIN
-   curl -fsSL https://raw.githubusercontent.com/yonnmee/ordina/main/scripts/conectar-vision.sh | bash
-   curl -fsSL https://raw.githubusercontent.com/yonnmee/ordina/main/scripts/publicar.sh | bash
+   V=VERSIÓN_COMPLETA
+   curl -fsSL https://raw.githubusercontent.com/yonnmee/ordina/$V/scripts/conectar-vision.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/yonnmee/ordina/$V/scripts/publicar.sh | bash -s $V
    ```
 
    `conectar-vision.sh` prueba la clave con Google, la guarda en `.env.local` solo si funciona, borra el archivo temporal y
@@ -215,23 +216,22 @@ No se usa una API key porque Google no las acepta para leer PDF.
 ## Publicar en el servidor
 
 Ordina corre con `pm2` en una máquina virtual de Azure, en `/var/www/ordina`, detrás de Cloudflare. Subir a GitHub no la
-actualiza sola; hay que entrar al servidor y correr:
+actualiza sola. En el [portal de Azure](https://portal.azure.com), abre la máquina virtual → **Operaciones → Ejecutar comando →
+RunShellScript** y corre, con la versión que quieres publicar:
 
 ```bash
-cd /var/www/ordina && git pull --ff-only && npm ci && npm run build && pm2 restart ordina
+V=VERSIÓN_COMPLETA
+curl -fsSL https://raw.githubusercontent.com/yonnmee/ordina/$V/scripts/publicar.sh | bash -s $V
 ```
+
+La versión son las 40 letras y números del commit: se copian con el botón de copiar en
+[la lista de cambios de `main`](https://github.com/yonnmee/ordina/commits/main). El script y el código salen de esa versión exacta,
+así que un cambio posterior en `main` no llega al servidor sin que lo indiques. Descargar, instalar y compilar lo hace el usuario
+de la app, nunca root. Para volver atrás, revierte el cambio en GitHub y publica la versión nueva.
 
 Al arrancar aplica las migraciones que falten. `SESSION_SECRET` debe tener 32 caracteres o más: si no, la app no arranca
-(`scripts/publicar.sh` lo revisa antes de tocar nada). Cambiarlo cierra las sesiones abiertas.
-
-Sin terminal (por ejemplo, desde el celular): en el [portal de Azure](https://portal.azure.com), abre la máquina virtual →
-**Operaciones → Ejecutar comando → RunShellScript** y corre:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/yonnmee/ordina/main/scripts/publicar.sh | bash
-```
-
-`scripts/publicar.sh` hace lo mismo con los usuarios correctos y, al final, muestra la demora con la base y el tamaño de la máquina.
+(el script lo revisa antes de tocar nada). Cambiarlo cierra las sesiones abiertas. Al final muestra la demora con la base y el
+tamaño de la máquina.
 
 ## Base que ya tenía datos de un solo negocio
 
