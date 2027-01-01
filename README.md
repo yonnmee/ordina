@@ -147,8 +147,7 @@ productos, cantidades y montos (`src/lib/ocr-text.ts`) y muestra lo leído para 
   recibe los datos sola. En local, el teléfono debe estar en el mismo Wi-Fi; en producción pon `PUBLIC_APP_URL`.
 - Las fotos se achican en el navegador antes de subir (máximo 4 MB). De un PDF se leen las primeras 5 páginas (límite de
   Google). Ordina no guarda el archivo: solo lo lee.
-- Necesita `GOOGLE_VISION_CREDENTIALS`. Sin ella, y si tampoco está `ANTHROPIC_API_KEY` (lectura con Claude, la opción
-  anterior), los botones no aparecen y todo lo demás funciona igual. Si están las dos, lee Google.
+- Necesita `GOOGLE_VISION_CREDENTIALS`. Sin ella, los botones no aparecen y todo lo demás funciona igual.
 
 **Conectar Google Cloud Vision** (<https://console.cloud.google.com>, sirve el mismo proyecto de "Continuar con Google"):
 
@@ -329,7 +328,7 @@ Letra Segoe UI y, donde no exista, la del sistema; los montos llevan la clase `t
 
 ## Tope de lecturas
 
-Cada negocio puede leer 30 documentos al día con Google (10 con Claude) y todos juntos, 500. Se cambia con `ORDINA_SCAN_DAILY_LIMIT` y
+Cada negocio puede leer 30 documentos al día y todos juntos, 500. Se cambia con `ORDINA_SCAN_DAILY_LIMIT` y
 `ORDINA_SCAN_TOTAL_DAILY_LIMIT` (`src/lib/scan-usage.ts`). Las lecturas que fallan también cuentan, porque se cobran.
 
 ## Limitaciones conocidas

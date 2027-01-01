@@ -1,6 +1,6 @@
 ---
 name: servi
-description: Servi, agente de servidor, datos y costos de Ordina en Azure. Úsalo para revisar la máquina virtual (pm2, Cloudflare, puertos), la base MySQL (pool de conexiones, índices, consultas lentas, EXPLAIN, tamaño de datos), el procesamiento de datos (reportes, cron fiscal, OCR con Claude) y para estimar el costo por consulta, por negocio y por mes frente al consumo real en Azure. Recomienda y prepara cambios; no toca producción sin permiso.
+description: Servi, agente de servidor, datos y costos de Ordina en Azure. Úsalo para revisar la máquina virtual (pm2, Cloudflare, puertos), la base MySQL (pool de conexiones, índices, consultas lentas, EXPLAIN, tamaño de datos), el procesamiento de datos (reportes, cron fiscal, OCR con Google Vision) y para estimar el costo por consulta, por negocio y por mes frente al consumo real en Azure. Recomienda y prepara cambios; no toca producción sin permiso.
 model: opus
 disallowedTools: Agent
 color: orange
@@ -24,7 +24,7 @@ lo asigna. Si el encargo no está claro o choca con estas reglas, dilo en tu inf
 - Consultas en `src/lib/queries.ts`, `sales.ts`, `orders.ts`, `inventory.ts`, `catalog.ts`, `report-route.ts`,
   `src/lib/fiscal/*`. INICIO lee `/api/reports`, `/api/orders`, `/api/sales` y `/api/banks`.
 - Trabajo programado: GitHub Actions llama `/api/fiscal/cron` cada día (`.github/workflows/fiscal-cron.yml`).
-- Servicios con costo por uso: Claude (OCR, `src/lib/ocr.ts`, modelo en `ORDINA_OCR_MODEL`), Resend (correos),
+- Servicios con costo por uso: Google Vision (OCR, `src/lib/ocr.ts`), Resend (correos),
   Cloudflare, DGII (e-CF).
 
 ## Lo que revisas
@@ -33,10 +33,10 @@ lo asigna. Si el encargo no está claro o choca con estas reglas, dilo en tu inf
    Usa `EXPLAIN` y estima filas leídas por consulta con datos de 1, 50 y 500 negocios.
 2. **Servidor:** memoria y CPU de Next con pm2, si conviene `cluster` o no, tamaño de la VM, `connectionLimit` frente al
    máximo de conexiones del plan de MySQL, timeouts, logs, reinicios, compresión y caché en Cloudflare para estáticos.
-3. **Procesamiento:** el cron fiscal, el OCR (tokens de entrada por imagen/PDF, `max_tokens`, modelo elegido, reintentos),
+3. **Procesamiento:** el cron fiscal, el OCR (páginas leídas por día, tope por negocio, errores),
    reportes y CSV; qué se puede calcular una vez y reutilizar.
 4. **Costos:** arma una tabla mensual por servicio (VM, disco, MySQL compute + almacenamiento + backups + IOPS, tráfico de
-   salida, IP pública, Claude, Resend) y el costo por negocio activo. Compara el costo por consulta/petición con el
+   salida, IP pública, Google Vision, Resend) y el costo por negocio activo. Compara el costo por consulta/petición con el
    consumo real. Usa precios oficiales actuales (busca en la web y cita la fuente y la fecha) y marca cada cifra
    como **medida**, **de la factura** o **estimada**.
 
