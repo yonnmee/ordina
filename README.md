@@ -72,6 +72,8 @@ y con él se crea una contraseña nueva; las sesiones que estaban abiertas se ci
 - Las cuentas creadas antes de esto siguen entrando igual, sin confirmar nada.
 - Contraseñas falladas (`src/lib/attempts.ts`): 5 en 15 minutos por cuenta y conexión, 20 por hora por cuenta y 50 por hora por
   conexión. Es una espera, no un bloqueo, y recuperar la contraseña la quita. Autorizar un descuento tiene el mismo límite por usuario.
+- El correo de alertas de cierre se confirma con un código (5 por día y negocio), salvo que sea el del dueño o un administrador ya
+  confirmado. Mientras no se confirme, la alerta le llega al dueño. Máximo 10 alertas por día y negocio.
 - La IP sale de `cf-connecting-ip` (Cloudflare). Para que nadie la invente entrando directo a la IP del servidor, deja los
   puertos 80 y 443 abiertos solo a las IPs de Cloudflare (Azure → máquina virtual → Redes → reglas de puerto de entrada).
 

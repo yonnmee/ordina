@@ -21,6 +21,42 @@ export type AppSettings = {
 export const SETTING_KEYS = ["admin_email", "active_channels", "receipt_footer", "product_costs"] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
+/** El correo de alertas que ya se confirmó con un código. Aparte de AppSettings: la pantalla no lo necesita. */
+const CONFIRMED_KEY = "admin_email_confirmed";
+
+/** ¿Es el correo, ya confirmado, del dueño o de un administrador de ESTE negocio? */
+export async function isManagerEmail(db: Queryable, businessId: string, email: string): Promise<boolean> {
+  const [rows] = await db.query<RowDataPacket[]>(
+    `SELECT u.email FROM business_members m INNER JOIN users u ON u.id = m.user_id
+      WHERE m.business_id = ? AND m.role IN ('OWNER', 'ADMIN') AND u.email_verified_at IS NOT NULL`,
+    [businessId],
+  );
+  // Se compara aquí, letra por letra: la base no distingue "josé@…" de "jose@…".
+  return rows.some((r) => String(r.email).toLowerCase() === email);
+}
+
+export async function saveAlertEmail(db: Queryable, businessId: string, email: string | null): Promise<void> {
+  await saveSetting(db, businessId, "admin_email", email);
+  await saveSetting(db, businessId, CONFIRMED_KEY, email);
+}
+
+/**
+ * A quién se le manda la alerta de cierre, o null si está apagada. Un correo guardado antes de que se pidiera el código
+ * no se usa: la alerta le llega al dueño hasta que alguien lo confirme en AJUSTES.
+ */
+export async function alertRecipient(db: Queryable, businessId: string): Promise<{ email: string; confirmed: boolean } | null> {
+  const { admin_email: email } = await getSettings(db, businessId);
+  if (!email) return null;
+  const [rows] = await db.query<RowDataPacket[]>(
+    `SELECT u.email AS owner, (SELECT s.setting_value FROM business_settings s WHERE s.business_id = b.id AND s.setting_key = ?) AS confirmed
+       FROM businesses b INNER JOIN users u ON u.id = b.owner_user_id WHERE b.id = ?`,
+    [CONFIRMED_KEY, businessId],
+  );
+  if (!rows[0]) return null;
+  if (rows[0].confirmed === email || (await isManagerEmail(db, businessId, email))) return { email, confirmed: true };
+  return { email: String(rows[0].owner), confirmed: false };
+}
+
 /** Canales que el dueño puede activar a mano. "app" se activa solo al generar la llave de pedidos web. */
 export const SELECTABLE_CHANNELS: readonly Channel[] = ["counter", "whatsapp"];
 
@@ -46,7 +82,7 @@ export async function getSettings(db: Queryable, businessId: string): Promise<Ap
   return out;
 }
 
-export async function saveSetting(db: Queryable, businessId: string, key: SettingKey | DgiiStepKey, value: string | null): Promise<void> {
+export async function saveSetting(db: Queryable, businessId: string, key: SettingKey | DgiiStepKey | typeof CONFIRMED_KEY, value: string | null): Promise<void> {
   if (!schemaFeatures().appSettings) {
     throw new HttpError(409, "Falta la tabla de ajustes (business_settings). Corre db/migrations/009_multitenant.sql.");
   }

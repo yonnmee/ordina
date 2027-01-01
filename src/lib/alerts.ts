@@ -1,10 +1,11 @@
 import "server-only";
 import { getBusiness } from "./accounts";
+import { countAttempt } from "./attempts";
 import { getDb } from "./db";
 import { emailReady, escapeHtml, sendEmail } from "./email";
 import { logServerError } from "./http";
 import { formatRD } from "./money";
-import { getSettings } from "./settings";
+import { alertRecipient } from "./settings";
 import type { ShiftClosing } from "./types";
 
 /** Descuadre a partir del cual se avisa por correo: más de 100.00 en la moneda del negocio (faltante o sobrante). */
@@ -17,6 +18,7 @@ export function needsClosingAlert(differenceCents: number): boolean {
 /**
  * Alerta silenciosa: si el cierre tiene un descuadre mayor a 100.00, envía un correo al admin DE ESE NEGOCIO
  * (el correo se guarda en AJUSTES). Usa Resend con RESEND_API_KEY y ALERT_FROM_EMAIL.
+ * Máximo 10 por día y negocio (attempts.ts).
  * Nunca lanza errores: si algo falla, solo queda anotado en los logs y el cierre ya está guardado.
  */
 export async function sendClosingAlert(businessId: string, closing: ShiftClosing, businessDate: string): Promise<void> {
@@ -31,11 +33,13 @@ export async function sendClosingAlert(businessId: string, closing: ShiftClosing
     const business = await getBusiness(db, businessId);
     if (!business) return;
     const symbol = business.currency_symbol;
-    const { admin_email: to } = await getSettings(db, businessId);
+    const to = (await alertRecipient(db, businessId))?.email;
     if (!to) {
       console.warn("[ordina] Alerta de cierre sin enviar: no hay correo del admin en AJUSTES.");
       return;
     }
+
+    await countAttempt(db, "closing_alert", businessId, null);
 
     const diff = closing.difference_cents;
     const kind = diff < 0 ? "Faltante" : "Sobrante";
