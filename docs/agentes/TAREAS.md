@@ -89,11 +89,9 @@ en su informe; no lo arregla por su cuenta.
 ## Servi — servidor, datos y costos en Azure
 
 - [ ] **S1. Mapa de costos mensual.** Tabla por servicio: VM de Azure, disco, MySQL (cómputo, almacenamiento, backups,
-  IOPS), tráfico de salida, Claude (OCR), Resend y Cloudflare; costo por negocio activo con 1, 50 y 500 negocios.
+  IOPS), tráfico de salida, Google Vision (OCR), Resend y Cloudflare; costo por negocio activo con 1, 50 y 500 negocios.
   Pedir a la persona el tamaño de la VM, el plan de MySQL y la última factura.
-- [ ] **S2. Costo del OCR.** El modelo por defecto en `src/lib/ocr.ts` es `claude-opus-5-6` con `max_tokens` 16000.
-  Medir tokens por foto y PDF típicos y comparar calidad y costo con modelos más baratos; recomendar el valor de
-  `ORDINA_OCR_MODEL`.
+- [x] **S2. Costo del OCR.** Solo lee Google Cloud Vision, con tope diario por negocio y total (`src/lib/scan-usage.ts`).
 - [ ] **S3. Consultas e índices.** `EXPLAIN` de las consultas de INICIO, REPORTE (rango de hasta un año), TRANSACCIONES
   (7 turnos) y PEDIDOS (300 más recientes); índices que falten; preparar la migración.
 - [ ] **S4. Servidor:** `connectionLimit` (10) frente al máximo de conexiones del plan de MySQL, pm2 en un proceso o en

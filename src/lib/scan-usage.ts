@@ -5,11 +5,11 @@ import { HttpError } from "./http";
 import { businessDateToday } from "./time";
 
 /**
- * Tope diario de lecturas de documentos: cada una cuesta dinero en Google o Anthropic. Se cuenta antes de llamar al
+ * Tope diario de lecturas de documentos: cada una cuesta dinero en Google. Se cuenta antes de llamar al
  * servicio, y también si la lectura falla, porque se cobra igual. Vale para la computadora y para el QR del teléfono.
  * Se cambia con ORDINA_SCAN_DAILY_LIMIT (por negocio) y ORDINA_SCAN_TOTAL_DAILY_LIMIT (todos los negocios juntos).
  */
-const DEFAULT_PER_BUSINESS = { google: 30, claude: 10 };
+const DEFAULT_PER_BUSINESS = 30;
 const DEFAULT_TOTAL = 500;
 const EVERYONE = "*";
 
@@ -25,9 +25,9 @@ async function take(db: Queryable, scope: string, day: string, limit: number): P
   return res.affectedRows === 1;
 }
 
-export async function reserveScan(db: Queryable, businessId: string, provider: "google" | "claude"): Promise<void> {
+export async function reserveScan(db: Queryable, businessId: string): Promise<void> {
   const day = businessDateToday();
-  const limit = setting("ORDINA_SCAN_DAILY_LIMIT", DEFAULT_PER_BUSINESS[provider]);
+  const limit = setting("ORDINA_SCAN_DAILY_LIMIT", DEFAULT_PER_BUSINESS);
   if (!(await take(db, businessId, day, limit))) {
     throw new HttpError(429, `Llegaste al máximo de ${limit} lecturas de hoy. Escribe los datos a mano o vuelve a escanear mañana.`);
   }
