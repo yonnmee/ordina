@@ -1,6 +1,7 @@
 import "server-only";
 import { randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from "node:crypto";
 import { HttpError } from "./http";
+import { isWeakPassword } from "./weak-password";
 
 // scrypt con N=2^14: rápido en funciones serverless y todavía costoso para un ataque de fuerza bruta.
 const N = 16384;
@@ -41,10 +42,16 @@ export const NO_PASSWORD = "sin-contraseña";
 /** Hash de relleno: gasta el mismo tiempo cuando el correo no existe, para no revelar qué correos están registrados. */
 export const DUMMY_HASH = `scrypt$${N}$${R}$${P}$AAAAAAAAAAAAAAAAAAAAAA==$${"A".repeat(86)}==`;
 
-/** Reglas de una contraseña nueva (registro y recuperación). */
-export function newPassword(value: unknown): string {
+/**
+ * Reglas de una contraseña nueva (registro y recuperación). No se aplica al entrar: las de antes siguen sirviendo.
+ * `own`: correo, nombre y negocio de la persona, que no pueden ser la contraseña.
+ */
+export function newPassword(value: unknown, own: readonly string[] = []): string {
   const password = typeof value === "string" ? value : "";
   if (password.length < 8) throw new HttpError(400, "La contraseña debe tener al menos 8 caracteres.");
   if (password.length > 200) throw new HttpError(400, "La contraseña es muy larga (máximo 200 caracteres).");
+  if (isWeakPassword(password, own)) {
+    throw new HttpError(400, "Esa contraseña es muy fácil de adivinar. Prueba con tres o cuatro palabras que no tengan relación.");
+  }
   return password;
 }

@@ -1,5 +1,4 @@
 import { changePassword } from "@/lib/accounts";
-import { forgetSessionVersion } from "@/lib/auth";
 import { notifyPasswordChanged } from "@/lib/auth-emails";
 import { withTransaction } from "@/lib/db";
 import { checkCode, redeemCode } from "@/lib/email-codes";
@@ -17,12 +16,12 @@ export async function POST(request: Request) {
     const body = await readJson(request);
     const password = newPassword(body.password); // antes del código, para no gastar un intento por una contraseña corta
     const { id, email } = await checkCode("reset", body.verification_id, body.code);
+    newPassword(password, [email]);
     const passwordHash = await hashPassword(password);
     const userId = await withTransaction(async (conn) => {
       await redeemCode(conn, id);
       return changePassword(conn, email, passwordHash);
     });
-    forgetSessionVersion(userId);
     notifyPasswordChanged(email);
     await startSession(userId);
     await connectPendingGoogle(userId);

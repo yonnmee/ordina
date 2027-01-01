@@ -52,7 +52,8 @@ src/
 - **Un solo turno abierto por negocio** (`UNIQUE (business_id, open_lock)`).
 - La cookie `ordina_session` (`HttpOnly`, `SameSite=Lax`, `Secure` en producción, 7 días) lleva `userId`, `businessId` y `role`
   firmados con `SESSION_SECRET`. Cada ruta llama `requireBusinessSession(request)` y usa ese `businessId` en todos los
-  `WHERE` / `INSERT`; nunca se acepta un `business_id` del navegador.
+  `WHERE` / `INSERT`; nunca se acepta un `business_id` del navegador. En cada solicitud se comprueba en la base que el negocio
+  esté activo, que la persona siga en él y que su sesión no se haya cerrado, y el rol que vale es el de ese momento.
 - Permisos: `OWNER` y `ADMIN` administran catálogo, bancos, categorías, ajustes e integración; `CASHIER` vende, registra
   gastos, maneja pedidos y cierra turno.
 - Nombre, teléfono, dirección, moneda (por defecto `RD$`), canales activos y pie de recibo se leen del negocio en sesión.
@@ -72,6 +73,10 @@ y con él se crea una contraseña nueva; las sesiones que estaban abiertas se ci
 - Las cuentas creadas antes de esto siguen entrando igual, sin confirmar nada.
 - Contraseñas falladas (`src/lib/attempts.ts`): 5 en 15 minutos por cuenta y conexión, 20 por hora por cuenta y 50 por hora por
   conexión. Es una espera, no un bloqueo, y recuperar la contraseña la quita. Autorizar un descuento tiene el mismo límite por usuario.
+- Una contraseña nueva no puede ser una de las 10,000 más usadas, una secuencia, una palabra obvia con números ni el nombre, correo o
+  negocio de la persona (`src/lib/weak-password.ts`). Las que ya existían siguen sirviendo.
+- **AJUSTES → Cerrar todas las sesiones** saca la cuenta de todos los equipos, también del que lo pide (`POST /api/auth/logout/all`).
+- Los encabezados de seguridad están en `next.config.ts`. La política de contenido completa va en modo de aviso (Report-Only).
 - El correo de alertas de cierre se confirma con un código (5 por día y negocio), salvo que sea el del dueño o un administrador ya
   confirmado. Mientras no se confirme, la alerta le llega al dueño. Máximo 10 alertas por día y negocio.
 - La IP sale de `cf-connecting-ip` (Cloudflare). Para que nadie la invente entrando directo a la IP del servidor, deja los
@@ -335,8 +340,7 @@ Cada negocio puede leer 30 documentos al día y todos juntos, 500. Se cambia con
 
 ## Limitaciones conocidas
 
-Sin invitaciones ni gestión de miembros (solo el dueño que se registra), la zona horaria es
-fija (`America/Santo_Domingo`) y la membresía solo se comprueba al iniciar sesión (la contraseña cambiada sí cierra las sesiones).
+Sin invitaciones ni gestión de miembros (solo el dueño que se registra), y la zona horaria es fija (`America/Santo_Domingo`).
 Se usa `scrypt` de `node:crypto` y un JWT HS256 propio en lugar de `bcrypt`/`argon2`/`jose`, para no añadir dependencias.
 
 ## API
@@ -346,6 +350,7 @@ Todas las rutas piden sesión (`requireBusinessSession`), salvo `/api/auth/*` y 
 | Método y ruta | Uso |
 |---|---|
 | `POST /api/auth/login` · `POST /api/auth/logout` | Entrada y salida (cookie `HttpOnly` firmada, 7 días). |
+| `POST /api/auth/logout/all` | Cierra la sesión de la cuenta en todos los equipos. Pide sesión. |
 | `POST /api/auth/register` · `POST /api/auth/register/verify` | Alta de negocio: envía el código · con el código crea la cuenta y entra. |
 | `POST /api/auth/password/forgot` · `POST /api/auth/password/reset` | Recuperar contraseña: envía el código · con el código guarda la nueva y entra. |
 | `GET /api/auth/google` · `GET /api/auth/google/callback` · `POST /api/auth/google/register` | Manda a Google · vuelta de Google · nombre del negocio para crear la cuenta. |

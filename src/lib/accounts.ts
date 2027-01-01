@@ -146,6 +146,22 @@ export async function sessionFor(userId: string): Promise<{ businessId: string; 
   return { businessId: String(member.business_id), role: member.role as Role, sessionVersion: Number(member.session_version) };
 }
 
+/** El rol de la persona en ese negocio y su versión de sesión, ahora mismo. null si ya no está o el negocio no está activo. */
+export async function activeMembership(userId: string, businessId: string): Promise<{ role: Role; sessionVersion: number } | null> {
+  const [rows] = await (await getDb()).query<RowDataPacket[]>(
+    `SELECT m.role, u.session_version
+       FROM business_members m INNER JOIN businesses b ON b.id = m.business_id INNER JOIN users u ON u.id = m.user_id
+      WHERE m.business_id = ? AND m.user_id = ? AND b.is_active = TRUE LIMIT 1`,
+    [businessId, userId],
+  );
+  return rows[0] ? { role: rows[0].role as Role, sessionVersion: Number(rows[0].session_version) } : null;
+}
+
+/** Cierra la sesión del usuario en todos sus equipos: las cookies que tenía dejan de servir. */
+export async function closeAllSessions(userId: string): Promise<void> {
+  await (await getDb()).query(`UPDATE users SET session_version = session_version + 1 WHERE id = ?`, [userId]);
+}
+
 /**
  * Contraseña nueva después de confirmar el correo con un código. Sube session_version: las sesiones abiertas dejan de
  * servir, y los demás códigos de recuperación pendientes también. Devuelve el usuario.
