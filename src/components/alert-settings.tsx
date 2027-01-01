@@ -5,7 +5,9 @@ import { api } from "@/lib/client";
 import { formatRD } from "@/lib/money";
 import { Alert, Button, Card, CardTitle, Field, Input, useToast } from "./ui";
 
-type SettingsResponse = { settings: { admin_email: string | null }; editable: boolean; email_ready: boolean };
+type Saved = { settings: { admin_email: string | null } };
+type SettingsResponse = Saved & { editable: boolean; email_ready: boolean; alert_email_confirmed: boolean };
+type Pending = { verification_id: string; email: string };
 
 /** AJUSTES · correo del admin que recibe la alerta cuando un cierre descuadra más de 100.00 en la moneda del negocio. */
 export function AlertSettings() {
@@ -16,6 +18,9 @@ export function AlertSettings() {
   const [ready, setReady] = useState(true);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [confirmed, setConfirmed] = useState(true);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -26,10 +31,28 @@ export function AlertSettings() {
         setSaved(value);
         setEditable(d.editable);
         setReady(d.email_ready);
+        setConfirmed(d.alert_email_confirmed);
       })
       .catch((e) => setError((e as Error).message))
       .finally(() => setLoading(false));
   }, []);
+
+  function done(d: Saved) {
+    const value = d.settings.admin_email ?? "";
+    setEmail(value);
+    setSaved(value);
+    setConfirmed(true);
+    setPending(null);
+    setCode("");
+    toast.show(value ? "Correo guardado" : "Alertas por correo desactivadas");
+  }
+
+  async function save() {
+    const d = await api<Saved & { confirm: { verification_id: string } | null }>("/api/settings", { method: "PUT", body: { admin_email: email.trim() } });
+    if (!d.confirm) return done(d);
+    setCode("");
+    setPending({ verification_id: d.confirm.verification_id, email: email.trim() });
+  }
 
   return (
     <Card>
@@ -41,11 +64,8 @@ export function AlertSettings() {
           setError(null);
           setBusy(true);
           try {
-            const d = await api<SettingsResponse>("/api/settings", { method: "PUT", body: { admin_email: email.trim() } });
-            const value = d.settings.admin_email ?? "";
-            setEmail(value);
-            setSaved(value);
-            toast.show(value ? "Correo guardado" : "Alertas por correo desactivadas");
+            if (pending) done(await api<Saved>("/api/settings/alert-email", { body: { verification_id: pending.verification_id, code } }));
+            else await save();
           } catch (err) {
             setError((err as Error).message);
           } finally {
@@ -67,18 +87,49 @@ export function AlertSettings() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               maxLength={254}
-              disabled={loading || !editable}
+              disabled={loading || !editable || !!pending}
             />
           )}
         </Field>
         {!editable && <Alert tone="error">Falta la tabla de ajustes. Corre db/migrations/009_multitenant.sql en la base de datos.</Alert>}
         {editable && !ready && !loading && (
-          <Alert>El envío de correos todavía no está configurado en el servidor (falta RESEND_API_KEY). El correo se guarda igual.</Alert>
+          <Alert>El envío de correos todavía no está configurado en el servidor (falta RESEND_API_KEY). Solo puedes usar el correo de tu cuenta.</Alert>
+        )}
+        {!loading && !confirmed && !pending && (
+          <Alert>Falta confirmar este correo. Mientras tanto, las alertas le llegan al dueño del negocio.</Alert>
+        )}
+        {pending && (
+          <Field label="Código de 6 dígitos" hint={`Lo enviamos a ${pending.email}. Vence en 10 minutos.`}>
+            {(id) => (
+              <Input
+                id={id}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                autoFocus
+                placeholder="000000"
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              />
+            )}
+          </Field>
         )}
         {error && <Alert tone="error">{error}</Alert>}
-        <Button type="submit" variant="primary" disabled={busy || loading || !editable || email.trim() === saved}>
-          {busy ? "Guardando…" : "Guardar correo"}
+        <Button type="submit" variant="primary" disabled={busy || loading || !editable || (pending ? code.length !== 6 : email.trim() === saved && confirmed)}>
+          {busy ? "Guardando…" : pending ? "Confirmar correo" : email.trim() === saved && !confirmed ? "Enviar código" : "Guardar correo"}
         </Button>
+        {pending && (
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => {
+              setPending(null);
+              setError(null);
+            }}
+          >
+            Cambiar el correo o pedir otro código
+          </Button>
+        )}
       </form>
       {toast.node}
     </Card>

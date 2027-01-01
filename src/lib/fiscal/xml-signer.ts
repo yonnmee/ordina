@@ -4,6 +4,12 @@ import { DOMParser } from "@xmldom/xmldom";
 import forge from "node-forge";
 import { SignedXml } from "xml-crypto";
 
+/**
+ * El archivo dice cuántas vueltas cuesta abrirlo, y se abre en el hilo que atiende a todos los negocios. Un certificado
+ * normal usa entre 1,024 y 10,000 por parte; forge además no deja que todas sus partes sumen más de 10 veces este máximo.
+ */
+(forge.pki as unknown as { pbe: { maxIterations: number } }).pbe.maxIterations = 20_000; // falta en @types/node-forge
+
 export type SigningCredentials = { key: string; cert: string };
 export type CertificateInfo = SigningCredentials & { subject: string; serial_number: string; valid_from: Date; valid_to: Date };
 
@@ -12,7 +18,10 @@ export function openPkcs12(file: Buffer, password: string): CertificateInfo {
   let p12: forge.pkcs12.Pkcs12Pfx;
   try {
     p12 = forge.pkcs12.pkcs12FromAsn1(forge.asn1.fromDer(file.toString("binary")), password);
-  } catch {
+  } catch (error) {
+    if (/iteration count/.test((error as Error).message)) {
+      throw new Error("Este certificado usa un cifrado más pesado del que Ordina admite. Expórtalo de nuevo desde Windows o pide otra copia a tu entidad certificadora.");
+    }
     throw new Error("No se pudo abrir el certificado. Revisa que sea un archivo .p12 y que la contraseña sea correcta.");
   }
   const { pkcs8ShroudedKeyBag, keyBag, certBag } = forge.pki.oids;

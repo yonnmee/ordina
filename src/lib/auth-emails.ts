@@ -51,6 +51,14 @@ export function sendResetCode(to: string, code: string): Promise<void> {
   ], code);
 }
 
+/** Confirma el correo que recibirá las alertas de cierre. No nombra al negocio: el correo podría ser de otra persona. */
+export function sendAlertEmailCode(to: string, code: string): Promise<void> {
+  return deliver(to, `${code} es tu código para recibir alertas de Ordina`, "Confirma este correo", [
+    `Un negocio que usa Ordina quiere enviar aquí sus alertas de cierre de caja. Si es el tuyo, escribe este código en Ajustes. Vence en ${CODE_MINUTES} minutos.`,
+    "Si no sabes de qué se trata, ignora este correo: no recibirás nada más.",
+  ], code);
+}
+
 /** Alguien intentó registrarse con un correo que ya tiene cuenta. En pantalla no se dice; solo lo sabe el dueño del correo. */
 export function sendAlreadyRegistered(to: string): Promise<void> {
   return deliver(to, "Ya tienes una cuenta en Ordina", "Ya tienes una cuenta", [

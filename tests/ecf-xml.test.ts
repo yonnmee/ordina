@@ -9,7 +9,7 @@ import { NO_PAYMENTS } from "../src/lib/fiscal/types.ts";
 import { hasValidSignature, openPkcs12, parseXml, securityCode, signXml } from "../src/lib/fiscal/xml-signer.ts";
 
 /** Certificado autofirmado de prueba, hecho en memoria. */
-function testPkcs12(password: string): Buffer {
+function testPkcs12(password: string, count = 2048): Buffer {
   const keys = forge.pki.rsa.generateKeyPair(2048);
   const cert = forge.pki.createCertificate();
   cert.publicKey = keys.publicKey;
@@ -20,7 +20,7 @@ function testPkcs12(password: string): Buffer {
   cert.setSubject(name);
   cert.setIssuer(name);
   cert.sign(keys.privateKey, forge.md.sha256.create());
-  return Buffer.from(forge.asn1.toDer(forge.pkcs12.toPkcs12Asn1(keys.privateKey, [cert], password)).getBytes(), "binary");
+  return Buffer.from(forge.asn1.toDer(forge.pkcs12.toPkcs12Asn1(keys.privateKey, [cert], password, { count })).getBytes(), "binary");
 }
 const file = testPkcs12("clave");
 const credentials = openPkcs12(file, "clave");
@@ -163,4 +163,12 @@ test("QR y ticket impreso", async () => {
   assert.match(html, /Código de seguridad: a\+\/b==/);
   assert.match(html, /SIN VALIDEZ FISCAL/);
   assert.equal(Buffer.from(await renderPdf("E320000000001", blocks)).subarray(0, 5).toString(), "%PDF-");
+});
+
+test("un certificado preparado para tardar se rechaza sin abrirlo", () => {
+  const slow = testPkcs12("clave", 60_000);
+  const start = Date.now();
+  assert.throws(() => openPkcs12(slow, "clave"), /cifrado más pesado/);
+  assert.ok(Date.now() - start < 100);
+  assert.ok(openPkcs12(testPkcs12("clave", 10_000), "clave").key);
 });

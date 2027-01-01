@@ -1,5 +1,6 @@
 import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
-import { withTransaction } from "@/lib/db";
+import { countAttempt } from "@/lib/attempts";
+import { getDb, withTransaction } from "@/lib/db";
 import { requireProfile, saveCertificate } from "@/lib/fiscal/profile";
 import { handleError, HttpError } from "@/lib/http";
 
@@ -17,6 +18,7 @@ export async function POST(request: Request) {
     if (file.size > MAX_BYTES) throw new HttpError(400, "El archivo es muy grande para ser un certificado.");
     if (typeof password !== "string" || password.length > 200) throw new HttpError(400, "Escribe la contraseña del certificado.");
     const bytes = Buffer.from(await file.arrayBuffer());
+    await countAttempt(await getDb(), "certificate", session.businessId, null);
     await withTransaction(async (conn) => {
       await requireProfile(conn, session.businessId);
       await saveCertificate(conn, session.businessId, bytes, password);

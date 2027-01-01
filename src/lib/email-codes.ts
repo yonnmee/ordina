@@ -2,7 +2,7 @@ import "server-only";
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { after } from "next/server";
-import { CODE_MINUTES, requireAuthEmail, sendAlreadyRegistered, sendRegisterCode, sendResetCode } from "./auth-emails";
+import { CODE_MINUTES, requireAuthEmail, sendAlertEmailCode, sendAlreadyRegistered, sendRegisterCode, sendResetCode } from "./auth-emails";
 import { getDb, num, type Queryable } from "./db";
 import { HttpError, logServerError } from "./http";
 import { clientIp } from "./request-info";
@@ -16,7 +16,10 @@ import { sessionSecret } from "./session-token";
  *  - El correo sale siempre a la dirección guardada en users, no a la que se escribió: la base compara sin acentos,
  *    así que "josé@…" encuentra la cuenta de "jose@…" y el código no puede irse al buzón de otra persona.
  */
-export type CodePurpose = "register" | "reset";
+export type CodePurpose = "register" | "reset" | "alert";
+
+/** Correo de alertas a la espera del código: solo lo puede confirmar el negocio que lo pidió. */
+export type PendingAlertEmail = { businessId: string };
 
 /** Registro a la espera del código. La contraseña ya va con scrypt; con Google no hay contraseña y va google_sub. */
 export type PendingRegistration = { fullName: string; businessName: string; currencySymbol: string; passwordHash: string | null; googleSub?: string };
@@ -37,14 +40,14 @@ export type IssuedCode = { verification_id: string; resend_seconds: number; expi
 
 export async function issueCode(
   request: Request,
-  input: { purpose: "register"; email: string; registration: PendingRegistration } | { purpose: "reset"; email: string },
+  input: { purpose: "register"; email: string; registration: PendingRegistration } | { purpose: "reset"; email: string } | { purpose: "alert"; email: string; alert: PendingAlertEmail },
 ): Promise<IssuedCode> {
   requireAuthEmail();
   const db = await getDb();
   const [users] = await db.query<RowDataPacket[]>(`SELECT email FROM users WHERE email = ? LIMIT 1`, [input.email]);
   const account = users[0] ? String(users[0].email) : null;
-  const to = account ?? input.email;
-  const valid = input.purpose === "register" ? !account : !!account;
+  const to = input.purpose === "alert" ? input.email : (account ?? input.email);
+  const valid = input.purpose === "alert" || (input.purpose === "register" ? !account : !!account);
 
   const id = crypto.randomUUID();
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
@@ -59,7 +62,7 @@ export async function issueCode(
       input.purpose,
       to,
       valid ? hashCode(id, code) : randomBytes(32).toString("hex"),
-      input.purpose === "register" ? JSON.stringify(input.registration) : null,
+      input.purpose === "register" ? JSON.stringify(input.registration) : input.purpose === "alert" ? JSON.stringify(input.alert) : null,
       ipHash,
       CODE_MINUTES,
     ],
@@ -69,6 +72,8 @@ export async function issueCode(
     await enforceLimits(db, input.purpose, to, ipHash);
     if (input.purpose === "register") {
       await (valid ? sendRegisterCode(to, code) : sendAlreadyRegistered(to));
+    } else if (input.purpose === "alert") {
+      await sendAlertEmailCode(to, code);
     } else if (valid) {
       // Después de responder: si se esperara al envío, la demora diría qué correos tienen cuenta.
       after(() => sendResetCode(to, code).catch((error) => logServerError("correo de recuperación", error)));
@@ -88,8 +93,9 @@ async function enforceLimits(db: Queryable, purpose: CodePurpose, email: string,
     `SELECT COUNT(*) AS day,
             SUM(created_at > UTC_TIMESTAMP() - INTERVAL 1 HOUR) AS hour,
             SUM(purpose = ? AND created_at > UTC_TIMESTAMP() - INTERVAL ? SECOND) AS recent
-       FROM email_codes WHERE email = ? AND created_at > UTC_TIMESTAMP() - INTERVAL 1 DAY`,
-    [purpose, COOLDOWN_SECONDS, email],
+       FROM email_codes WHERE email = ? AND (purpose = 'alert') = ? AND created_at > UTC_TIMESTAMP() - INTERVAL 1 DAY`,
+    // Aparte: que otro negocio pida códigos de alertas para un correo no puede dejar a su dueño sin recuperar la contraseña.
+    [purpose, COOLDOWN_SECONDS, email, purpose === "alert"],
   );
   const counts = byEmail[0];
   if (num(counts?.recent) > 1) throw new HttpError(429, "Espera un minuto antes de pedir otro código.");
@@ -113,7 +119,7 @@ export async function resendCode(request: Request, verificationId: unknown): Pro
   const db = await getDb();
   const [rows] = await db.query<RowDataPacket[]>(
     `SELECT purpose, email, payload_json FROM email_codes
-      WHERE id = ? AND used_at IS NULL AND created_at > UTC_TIMESTAMP() - INTERVAL 1 HOUR`,
+      WHERE id = ? AND purpose IN ('register', 'reset') AND used_at IS NULL AND created_at > UTC_TIMESTAMP() - INTERVAL 1 HOUR`,
     [verificationId],
   );
   const row = rows[0];
@@ -133,7 +139,7 @@ export async function checkCode(
   purpose: CodePurpose,
   verificationId: unknown,
   code: unknown,
-): Promise<{ id: string; email: string; registration: PendingRegistration | null }> {
+): Promise<{ id: string; email: string; registration: PendingRegistration | null; alert: PendingAlertEmail | null }> {
   if (!isId(verificationId)) throw new HttpError(400, EXPIRED);
   const digits = typeof code === "string" ? code.replace(/\s/g, "") : "";
   if (!/^\d{6}$/.test(digits)) throw new HttpError(400, "Escribe los 6 dígitos del código.");
@@ -155,7 +161,8 @@ export async function checkCode(
   return {
     id: verificationId,
     email: String(row.email),
-    registration: row.payload_json ? (JSON.parse(String(row.payload_json)) as PendingRegistration) : null,
+    registration: purpose === "register" && row.payload_json ? (JSON.parse(String(row.payload_json)) as PendingRegistration) : null,
+    alert: purpose === "alert" && row.payload_json ? (JSON.parse(String(row.payload_json)) as PendingAlertEmail) : null,
   };
 }
 
