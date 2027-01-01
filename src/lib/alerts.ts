@@ -58,9 +58,9 @@ export async function sendClosingAlert(businessId: string, closing: ShiftClosing
 <table cellpadding="6" style="border-collapse:collapse">${rows
       .map(([k, v]) => `<tr><td style="color:#64748B">${escapeHtml(k)}</td><td><b>${escapeHtml(v)}</b></td></tr>`)
       .join("")}</table>
-<p style="color:#64748B;font-size:12px">Aviso automático de Ordina · ${escapeHtml(business.name)}. Se envía cuando el descuadre pasa de ${escapeHtml(formatRD(CLOSING_ALERT_THRESHOLD_CENTS, symbol))}.</p>
+<p style="margin:20px 0 0;padding-top:12px;border-top:1px solid #E2E8F0;font-size:13px;line-height:1.5;color:#64748B"><b style="color:#000">Ordina</b><br>Punto de venta para negocios en República Dominicana<br><a href="https://ordinapos.com" style="color:#64748B">ordinapos.com</a></p>
 </div>`;
-    const textBody = rows.map(([k, v]) => `${k}: ${v}`).join("\n");
+    const textBody = `${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n--\nOrdina\nPunto de venta para negocios en República Dominicana\nhttps://ordinapos.com`;
 
     await sendEmail({
       from,
