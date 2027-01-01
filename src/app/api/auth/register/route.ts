@@ -17,7 +17,7 @@ export async function POST(request: Request) {
     const fields = businessFields(body);
     const email = text(body.email, "el correo", { max: 254 })!.toLowerCase();
     if (!isEmail(email)) throw new HttpError(400, "Ese correo no es válido.");
-    const password = newPassword(body.password);
+    const password = newPassword(body.password, [email, fields.fullName, fields.businessName]);
     requireAuthEmail();
     await requireHuman(request, body.turnstile_token, "register");
     const issued = await issueCode(request, {

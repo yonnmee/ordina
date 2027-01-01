@@ -1,6 +1,5 @@
 import "server-only";
-import type { RowDataPacket } from "mysql2/promise";
-import { getDb } from "./db";
+import { activeMembership } from "./accounts";
 import { HttpError } from "./http";
 import { ROLES, signSession, verifySession, type Role, type SessionPayload } from "./session-token";
 
@@ -9,7 +8,7 @@ export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 días
 
 export type { Role };
 
-/** Datos de quien hace la solicitud. businessId sale SOLO de la cookie firmada. */
+/** Datos de quien hace la solicitud. businessId sale SOLO de la cookie firmada; el rol, de la base. */
 export type BusinessSession = { userId: string; businessId: string; role: Role };
 
 export function createSessionToken(userId: string, businessId: string, role: Role, sessionVersion: number): Promise<string> {
@@ -41,35 +40,18 @@ export function toBusinessSession(payload: SessionPayload | null): BusinessSessi
   return payload && ROLES.includes(payload.role) ? { userId: payload.uid, businessId: payload.bid, role: payload.role } : null;
 }
 
-declare global {
-  var __ordinaSessionVersions: Map<string, { version: number; at: number }> | undefined;
-}
-/** Cuánto se recuerda la versión de sesión de un usuario, para no consultar la base en cada solicitud. */
-const VERSION_CACHE_MS = 30_000;
-const versionCache = () => (globalThis.__ordinaSessionVersions ??= new Map());
-
-/** Olvida la versión guardada: la próxima solicitud la vuelve a leer (después de cambiar la contraseña). */
-export function forgetSessionVersion(userId: string): void {
-  versionCache().delete(userId);
-}
-
 /**
- * La firma de la cookie dice quién es; esto dice si sigue valiendo. Al cambiar la contraseña sube users.session_version
- * y las sesiones que estaban abiertas dejan de servir (en otra instancia del servidor, a lo sumo 30 segundos después).
+ * La firma de la cookie dice quién es; esto comprueba en la base, en CADA solicitud, que siga valiendo: que el negocio
+ * esté activo, que la persona siga en él y que sus sesiones no se hayan cerrado (users.session_version sube al cambiar la
+ * contraseña y con «Cerrar todas las sesiones»). El rol es el que tiene ahora, no el que tenía al entrar.
+ * Es una consulta por llaves únicas y no se guarda en memoria: quitar un permiso vale desde la siguiente solicitud.
  */
 export async function currentSession(payload: SessionPayload | null): Promise<BusinessSession | null> {
   const session = toBusinessSession(payload);
   if (!session || !payload) return null;
-  const cache = versionCache();
-  let known = cache.get(session.userId);
-  if (!known || Date.now() - known.at > VERSION_CACHE_MS) {
-    const [rows] = await (await getDb()).query<RowDataPacket[]>(`SELECT session_version FROM users WHERE id = ? LIMIT 1`, [session.userId]);
-    if (!rows[0]) return null;
-    known = { version: Number(rows[0].session_version), at: Date.now() };
-    if (cache.size > 5_000) cache.clear();
-    cache.set(session.userId, known);
-  }
-  return known.version === payload.sv ? session : null;
+  const member = await activeMembership(session.userId, session.businessId);
+  if (!member || member.sessionVersion !== payload.sv) return null;
+  return { ...session, role: member.role };
 }
 
 /** Solo comprueba la firma, sin tocar la base de datos. Es para /api/health, que tiene que responder aunque la base esté caída. */
