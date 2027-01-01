@@ -6,7 +6,7 @@ import { issueCode, type IssuedCode } from "@/lib/email-codes";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { CHANNELS, type Channel } from "@/lib/labels";
 import { schemaFeatures } from "@/lib/schema";
-import { alertRecipient, getSettings, isEmail, isManagerEmail, saveAlertEmail, saveSetting, SELECTABLE_CHANNELS } from "@/lib/settings";
+import { alertRecipient, getSettings, isEmail, saveAlertEmail, saveSetting, SELECTABLE_CHANNELS } from "@/lib/settings";
 
 /** Ajustes del negocio: correo del admin para alertas de cierre, canales activos y pie de recibo. */
 export async function GET(request: Request) {
@@ -28,7 +28,8 @@ export async function GET(request: Request) {
 /**
  * Cuerpo (cada campo es opcional): { admin_email, active_channels: ["counter", "whatsapp"], receipt_footer, product_costs (true o false) }.
  * Si admin_email es nuevo no se guarda todavía: se le manda un código, la respuesta trae `confirm` y se termina en
- * POST /api/settings/alert-email. El correo del dueño o de un administrador, si ya está confirmado, se guarda de una vez.
+ * POST /api/settings/alert-email. Siempre pide el código, también para el correo del dueño; solo se guarda de una vez
+ * quitar el correo o volver a guardar el que ya está confirmado.
  */
 export async function PUT(request: Request) {
   try {
@@ -42,7 +43,7 @@ export async function PUT(request: Request) {
       const email = text(body.admin_email, "el correo del admin", { max: 254, required: false })?.toLowerCase() ?? null;
       if (email && !isEmail(email)) throw new HttpError(400, "Ese correo no es válido.");
       const current = (await getSettings(db, businessId)).admin_email;
-      const known = !email || (await isManagerEmail(db, businessId, email)) || (email === current && !!(await alertRecipient(db, businessId))?.confirmed);
+      const known = !email || (email === current && !!(await alertRecipient(db, businessId))?.confirmed);
       if (known) {
         await saveAlertEmail(db, businessId, email);
       } else {

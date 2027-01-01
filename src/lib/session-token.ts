@@ -6,9 +6,10 @@ export type Role = (typeof ROLES)[number];
 
 /**
  * uid = usuario, bid = negocio activo, role = rol en ese negocio, sv = versión de sesión del usuario
- * (users.session_version; las cookies de antes no la traen y valen como 0).
+ * (users.session_version; las cookies de antes no la traen y valen como 0), did = dispositivo (auth_devices; las cookies de
+ * antes no lo traen y no se pueden cerrar una por una, solo con «Cerrar todas las sesiones»).
  */
-export type SessionPayload = { uid: string; bid: string; role: Role; sv: number; exp: number };
+export type SessionPayload = { uid: string; bid: string; role: Role; sv: number; exp: number; did?: string };
 
 const encoder = new TextEncoder();
 
@@ -44,7 +45,7 @@ async function hmacKey(usage: "sign" | "verify"): Promise<CryptoKey> {
 const HEADER = toBase64Url(encoder.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
 
 export async function signSession(
-  data: { uid: string; bid: string; role: Role; sv: number },
+  data: { uid: string; bid: string; role: Role; sv: number; did?: string },
   ttlSeconds: number,
   now = Date.now(),
 ): Promise<string> {
@@ -74,6 +75,7 @@ export async function verifySession(token: string | undefined | null, now = Date
       !ROLES.includes(data.role as Role) ||
       typeof data.exp !== "number" ||
       (data.sv !== undefined && typeof data.sv !== "number") ||
+      (data.did !== undefined && (typeof data.did !== "string" || data.did.length > 40)) ||
       data.exp * 1000 <= now
     ) {
       return null;

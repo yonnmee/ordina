@@ -416,6 +416,19 @@ CREATE TABLE IF NOT EXISTS auth_attempts (
   INDEX idx_auth_attempts_created (created_at)
 ) ENGINE=InnoDB;
 
+-- Un dispositivo es un navegador donde ya se entró con un código del correo. secret_hash: HMAC del secreto que guarda su
+-- cookie (nunca el secreto). Al cerrarlo desde Ajustes se llena revoked_at y esa sesión deja de servir en la siguiente solicitud.
+CREATE TABLE IF NOT EXISTS auth_devices (
+  id CHAR(36) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
+  user_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
+  secret_hash CHAR(64) NOT NULL,
+  label VARCHAR(60) NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_seen_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  revoked_at DATETIME NULL,
+  INDEX idx_auth_devices_user (user_id, revoked_at)
+) ENGINE=InnoDB;
+
 -- Documentos leídos por día. scope: id del negocio, o "*" para el total de Ordina.
 CREATE TABLE IF NOT EXISTS scan_usage (
   scope VARCHAR(36) COLLATE utf8mb4_bin NOT NULL,

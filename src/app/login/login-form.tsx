@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { CodeStep, type IssuedCode } from "@/components/code-step";
 import { useTurnstile } from "@/components/turnstile";
 import { Alert, Button, Field, Input } from "@/components/ui";
 import { GoogleOption } from "@/components/google-button";
@@ -15,6 +16,7 @@ export function LoginForm({ google, notice, siteKey }: { google: boolean; notice
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [issued, setIssued] = useState<IssuedCode | null>(null);
   const form = useRef<HTMLFormElement>(null);
 
   // Foco en el correo. Espera un cuadro: la ventana se abre después de este efecto y pone el foco en «Cerrar».
@@ -24,6 +26,30 @@ export function LoginForm({ google, notice, siteKey }: { google: boolean; notice
     );
     return () => cancelAnimationFrame(frame);
   }, []);
+
+  // Dispositivo que Ordina no conoce: la contraseña ya estaba bien, falta el código que se mandó al correo.
+  if (issued) {
+    return (
+      <CodeStep
+        issued={issued}
+        siteKey={siteKey}
+        className=""
+        intro={
+          <>
+            Entraste desde un dispositivo que no conocemos. Para cuidar tu cuenta, te enviamos un código a <b className="break-all text-pos-ink">{email.trim()}</b>.
+          </>
+        }
+        submitLabel="Confirmar y entrar"
+        busyLabel="Entrando…"
+        backLabel="Volver"
+        onBack={() => setIssued(null)}
+        onSubmit={async (verification_id, code) => {
+          const d = await api<{ redirect?: string }>("/api/auth/login/verify", { body: { verification_id, code } });
+          window.location.href = d.redirect ?? "/venta";
+        }}
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -37,7 +63,16 @@ export function LoginForm({ google, notice, siteKey }: { google: boolean; notice
           setBusy(true);
           setError(null);
           try {
-            const d = await api<{ redirect?: string }>("/api/auth/login", { body: { email: email.trim(), password, turnstile_token: human.token } });
+            const d = await api<{ redirect?: string; code_required?: boolean } & Partial<IssuedCode>>("/api/auth/login", {
+              body: { email: email.trim(), password, turnstile_token: human.token },
+            });
+            if (d.code_required) {
+              setIssued(d as IssuedCode);
+              setPassword("");
+              setBusy(false);
+              human.reset();
+              return;
+            }
             window.location.href = d.redirect ?? "/venta";
           } catch (err) {
             setError((err as Error).message);
