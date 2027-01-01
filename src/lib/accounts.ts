@@ -133,9 +133,9 @@ export async function authenticate(email: string, password: string, ip: string |
 }
 
 /** Datos para abrir la sesión: el negocio con el que se entra es el primero donde es dueño o, si no, donde es miembro. */
-export async function sessionFor(userId: string): Promise<{ businessId: string; role: Role; sessionVersion: number }> {
+export async function sessionFor(userId: string): Promise<{ businessId: string; role: Role; sessionVersion: number; email: string }> {
   const [members] = await (await getDb()).query<RowDataPacket[]>(
-    `SELECT m.business_id, m.role, u.session_version
+    `SELECT m.business_id, m.role, u.session_version, u.email
        FROM business_members m INNER JOIN businesses b ON b.id = m.business_id INNER JOIN users u ON u.id = m.user_id
       WHERE m.user_id = ? AND b.is_active = TRUE
       ORDER BY m.role = 'OWNER' DESC, m.created_at LIMIT 1`,
@@ -143,28 +143,40 @@ export async function sessionFor(userId: string): Promise<{ businessId: string; 
   );
   const member = members[0];
   if (!member) throw new HttpError(403, "Tu cuenta no tiene ningún negocio activo.");
-  return { businessId: String(member.business_id), role: member.role as Role, sessionVersion: Number(member.session_version) };
+  return { businessId: String(member.business_id), role: member.role as Role, sessionVersion: Number(member.session_version), email: String(member.email) };
+}
+
+/** El correo tal como está guardado. Los códigos salen a este, no al que se escribió: la base no distingue acentos. */
+export async function accountEmail(userId: string): Promise<string> {
+  const [rows] = await (await getDb()).query<RowDataPacket[]>(`SELECT email FROM users WHERE id = ? LIMIT 1`, [userId]);
+  if (!rows[0]) throw new HttpError(410, "Esta cuenta ya no existe.");
+  return String(rows[0].email);
 }
 
 /** El rol de la persona en ese negocio y su versión de sesión, ahora mismo. null si ya no está o el negocio no está activo. */
-export async function activeMembership(userId: string, businessId: string): Promise<{ role: Role; sessionVersion: number } | null> {
+export async function activeMembership(userId: string, businessId: string, deviceId: string | null): Promise<{ role: Role; sessionVersion: number } | null> {
   const [rows] = await (await getDb()).query<RowDataPacket[]>(
-    `SELECT m.role, u.session_version
+    `SELECT m.role, u.session_version, d.id AS device_id, d.revoked_at AS device_revoked
        FROM business_members m INNER JOIN businesses b ON b.id = m.business_id INNER JOIN users u ON u.id = m.user_id
+       LEFT JOIN auth_devices d ON d.id = ? AND d.user_id = m.user_id
       WHERE m.business_id = ? AND m.user_id = ? AND b.is_active = TRUE LIMIT 1`,
-    [businessId, userId],
+    [deviceId, businessId, userId],
   );
+  // Si la sesión trae un dispositivo, tiene que existir y no estar cerrado.
+  if (rows[0] && deviceId && (!rows[0].device_id || rows[0].device_revoked)) return null;
   return rows[0] ? { role: rows[0].role as Role, sessionVersion: Number(rows[0].session_version) } : null;
 }
 
-/** Cierra la sesión del usuario en todos sus equipos: las cookies que tenía dejan de servir. */
+/** Cierra la sesión del usuario en todos sus equipos y olvida sus dispositivos: al volver a entrar se pide el código. */
 export async function closeAllSessions(userId: string): Promise<void> {
-  await (await getDb()).query(`UPDATE users SET session_version = session_version + 1 WHERE id = ?`, [userId]);
+  const db = await getDb();
+  await db.query(`UPDATE users SET session_version = session_version + 1 WHERE id = ?`, [userId]);
+  await db.query(`UPDATE auth_devices SET revoked_at = UTC_TIMESTAMP() WHERE user_id = ? AND revoked_at IS NULL`, [userId]);
 }
 
 /**
  * Contraseña nueva después de confirmar el correo con un código. Sube session_version: las sesiones abiertas dejan de
- * servir, y los demás códigos de recuperación pendientes también. Devuelve el usuario.
+ * servir, y los demás códigos pendientes (de recuperación y de entrada) también. Devuelve el usuario.
  */
 export async function changePassword(conn: Queryable, email: string, passwordHash: string): Promise<string> {
   const [users] = await conn.query<RowDataPacket[]>(`SELECT id, email FROM users WHERE email = ? LIMIT 1 FOR UPDATE`, [email]);
@@ -175,7 +187,9 @@ export async function changePassword(conn: Queryable, email: string, passwordHas
       WHERE id = ?`,
     [passwordHash, userId],
   );
-  await conn.query(`UPDATE email_codes SET used_at = UTC_TIMESTAMP() WHERE email = ? AND purpose = 'reset' AND used_at IS NULL`, [email]);
+  // Los dispositivos de confianza también: quien tuviera la contraseña vieja no sigue entrando sin código.
+  await conn.query(`UPDATE auth_devices SET revoked_at = UTC_TIMESTAMP() WHERE user_id = ? AND revoked_at IS NULL`, [userId]);
+  await conn.query(`UPDATE email_codes SET used_at = UTC_TIMESTAMP() WHERE email = ? AND purpose IN ('reset', 'login') AND used_at IS NULL`, [email]);
   await clearAttempts(conn, "login", String(users[0].email));
   return userId;
 }

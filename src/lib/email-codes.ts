@@ -2,7 +2,7 @@ import "server-only";
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { after } from "next/server";
-import { CODE_MINUTES, requireAuthEmail, sendAlertEmailCode, sendAlreadyRegistered, sendRegisterCode, sendResetCode } from "./auth-emails";
+import { CODE_MINUTES, requireAuthEmail, sendAlertEmailCode, sendAlreadyRegistered, sendLoginCode, sendRegisterCode, sendResetCode } from "./auth-emails";
 import { getDb, num, type Queryable } from "./db";
 import { HttpError, logServerError } from "./http";
 import { clientIp } from "./request-info";
@@ -16,7 +16,10 @@ import { sessionSecret } from "./session-token";
  *  - El correo sale siempre a la dirección guardada en users, no a la que se escribió: la base compara sin acentos,
  *    así que "josé@…" encuentra la cuenta de "jose@…" y el código no puede irse al buzón de otra persona.
  */
-export type CodePurpose = "register" | "reset" | "alert";
+export type CodePurpose = "register" | "reset" | "alert" | "login";
+
+/** Entrada a la espera del código: la contraseña ya se comprobó; el código solo sirve para esta cuenta. */
+export type PendingLogin = { userId: string };
 
 /** Correo de alertas a la espera del código: solo lo puede confirmar el negocio que lo pidió. */
 export type PendingAlertEmail = { businessId: string };
@@ -40,14 +43,16 @@ export type IssuedCode = { verification_id: string; resend_seconds: number; expi
 
 export async function issueCode(
   request: Request,
-  input: { purpose: "register"; email: string; registration: PendingRegistration } | { purpose: "reset"; email: string } | { purpose: "alert"; email: string; alert: PendingAlertEmail },
+  input: { purpose: "register"; email: string; registration: PendingRegistration } | { purpose: "reset"; email: string } | { purpose: "alert"; email: string; alert: PendingAlertEmail } | { purpose: "login"; email: string; login: PendingLogin },
 ): Promise<IssuedCode> {
   requireAuthEmail();
   const db = await getDb();
   const [users] = await db.query<RowDataPacket[]>(`SELECT email FROM users WHERE email = ? LIMIT 1`, [input.email]);
   const account = users[0] ? String(users[0].email) : null;
-  const to = input.purpose === "alert" ? input.email : (account ?? input.email);
-  const valid = input.purpose === "alert" || (input.purpose === "register" ? !account : !!account);
+  // alert y login reciben el correo ya guardado (login: el de la cuenta que acaba de escribir bien su contraseña).
+  const direct = input.purpose === "alert" || input.purpose === "login";
+  const to = direct ? input.email : (account ?? input.email);
+  const valid = direct || (input.purpose === "register" ? !account : !!account);
 
   const id = crypto.randomUUID();
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
@@ -62,7 +67,7 @@ export async function issueCode(
       input.purpose,
       to,
       valid ? hashCode(id, code) : randomBytes(32).toString("hex"),
-      input.purpose === "register" ? JSON.stringify(input.registration) : input.purpose === "alert" ? JSON.stringify(input.alert) : null,
+      input.purpose === "register" ? JSON.stringify(input.registration) : input.purpose === "alert" ? JSON.stringify(input.alert) : input.purpose === "login" ? JSON.stringify(input.login) : null,
       ipHash,
       CODE_MINUTES,
     ],
@@ -74,6 +79,8 @@ export async function issueCode(
       await (valid ? sendRegisterCode(to, code) : sendAlreadyRegistered(to));
     } else if (input.purpose === "alert") {
       await sendAlertEmailCode(to, code);
+    } else if (input.purpose === "login") {
+      await sendLoginCode(to, code);
     } else if (valid) {
       // Después de responder: si se esperara al envío, la demora diría qué correos tienen cuenta.
       after(() => sendResetCode(to, code).catch((error) => logServerError("correo de recuperación", error)));
@@ -119,7 +126,7 @@ export async function resendCode(request: Request, verificationId: unknown): Pro
   const db = await getDb();
   const [rows] = await db.query<RowDataPacket[]>(
     `SELECT purpose, email, payload_json FROM email_codes
-      WHERE id = ? AND purpose IN ('register', 'reset') AND used_at IS NULL AND created_at > UTC_TIMESTAMP() - INTERVAL 1 HOUR`,
+      WHERE id = ? AND purpose IN ('register', 'reset', 'login') AND used_at IS NULL AND created_at > UTC_TIMESTAMP() - INTERVAL 1 HOUR`,
     [verificationId],
   );
   const row = rows[0];
@@ -128,7 +135,9 @@ export async function resendCode(request: Request, verificationId: unknown): Pro
     request,
     row.purpose === "register"
       ? { purpose: "register", email: row.email, registration: JSON.parse(row.payload_json) as PendingRegistration }
-      : { purpose: "reset", email: row.email },
+      : row.purpose === "login"
+        ? { purpose: "login", email: row.email, login: JSON.parse(row.payload_json) as PendingLogin }
+        : { purpose: "reset", email: row.email },
   );
   await db.query(`UPDATE email_codes SET used_at = UTC_TIMESTAMP(), payload_json = NULL WHERE id = ?`, [verificationId]);
   return issued;
@@ -139,7 +148,7 @@ export async function checkCode(
   purpose: CodePurpose,
   verificationId: unknown,
   code: unknown,
-): Promise<{ id: string; email: string; registration: PendingRegistration | null; alert: PendingAlertEmail | null }> {
+): Promise<{ id: string; email: string; registration: PendingRegistration | null; alert: PendingAlertEmail | null; login: PendingLogin | null }> {
   if (!isId(verificationId)) throw new HttpError(400, EXPIRED);
   const digits = typeof code === "string" ? code.replace(/\s/g, "") : "";
   if (!/^\d{6}$/.test(digits)) throw new HttpError(400, "Escribe los 6 dígitos del código.");
@@ -163,6 +172,7 @@ export async function checkCode(
     email: String(row.email),
     registration: purpose === "register" && row.payload_json ? (JSON.parse(String(row.payload_json)) as PendingRegistration) : null,
     alert: purpose === "alert" && row.payload_json ? (JSON.parse(String(row.payload_json)) as PendingAlertEmail) : null,
+    login: purpose === "login" && row.payload_json ? (JSON.parse(String(row.payload_json)) as PendingLogin) : null,
   };
 }
 

@@ -5,7 +5,7 @@ import { api } from "@/lib/client";
 import { useTurnstile } from "./turnstile";
 import { Alert, Button, Field, Input } from "./ui";
 
-/** Lo que devuelven /api/auth/register, /password/forgot y /code/resend. */
+/** Lo que devuelven /api/auth/register, /password/forgot, /auth/login (202) y /code/resend. */
 export type IssuedCode = { verification_id: string; resend_seconds: number; expires_minutes: number };
 
 /** Paso "escribe el código que te llegó por correo". Sirve para el registro y para recuperar la contraseña. */
@@ -18,6 +18,8 @@ export function CodeStep({
   ready = true,
   onSubmit,
   onBack,
+  backLabel = "Cambiar el correo",
+  className = "px-5 pt-5 pb-6 sm:px-8",
   children,
 }: {
   issued: IssuedCode;
@@ -32,6 +34,9 @@ export function CodeStep({
   onSubmit: (verificationId: string, code: string) => Promise<void>;
   /** Volver a escribir el correo. Sin esto no hay botón (con Google el correo no se puede cambiar). */
   onBack?: () => void;
+  backLabel?: string;
+  /** Margen del formulario; "" si ya va dentro de una tarjeta con el suyo. */
+  className?: string;
   children?: ReactNode;
 }) {
   const human = useTurnstile(siteKey, "resend");
@@ -67,7 +72,7 @@ export function CodeStep({
 
   return (
     <form
-      className="flex flex-col gap-4 px-5 pt-5 pb-6 sm:px-8"
+      className={`flex flex-col gap-4 ${className}`}
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
@@ -107,7 +112,7 @@ export function CodeStep({
       <div className="flex flex-wrap items-center justify-between gap-2">
         {onBack && (
           <Button type="button" variant="ghost" size="sm" onClick={onBack} disabled={busy}>
-            Cambiar el correo
+            {backLabel}
           </Button>
         )}
         <Button type="button" variant="ghost" size="sm" onClick={resend} disabled={busy || wait > 0 || !human.ready}>

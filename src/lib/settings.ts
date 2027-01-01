@@ -24,25 +24,14 @@ export type SettingKey = (typeof SETTING_KEYS)[number];
 /** El correo de alertas que ya se confirmó con un código. Aparte de AppSettings: la pantalla no lo necesita. */
 const CONFIRMED_KEY = "admin_email_confirmed";
 
-/** ¿Es el correo, ya confirmado, del dueño o de un administrador de ESTE negocio? */
-export async function isManagerEmail(db: Queryable, businessId: string, email: string): Promise<boolean> {
-  const [rows] = await db.query<RowDataPacket[]>(
-    `SELECT u.email FROM business_members m INNER JOIN users u ON u.id = m.user_id
-      WHERE m.business_id = ? AND m.role IN ('OWNER', 'ADMIN') AND u.email_verified_at IS NOT NULL`,
-    [businessId],
-  );
-  // Se compara aquí, letra por letra: la base no distingue "josé@…" de "jose@…".
-  return rows.some((r) => String(r.email).toLowerCase() === email);
-}
-
 export async function saveAlertEmail(db: Queryable, businessId: string, email: string | null): Promise<void> {
   await saveSetting(db, businessId, "admin_email", email);
   await saveSetting(db, businessId, CONFIRMED_KEY, email);
 }
 
 /**
- * A quién se le manda la alerta de cierre, o null si está apagada. Un correo guardado antes de que se pidiera el código
- * no se usa: la alerta le llega al dueño hasta que alguien lo confirme en AJUSTES.
+ * A quién se le manda la alerta de cierre, o null si está apagada. Solo se usa un correo confirmado con un código, sea cual sea
+ * (también el del dueño): mientras no se confirme en AJUSTES, la alerta le llega al dueño.
  */
 export async function alertRecipient(db: Queryable, businessId: string): Promise<{ email: string; confirmed: boolean } | null> {
   const { admin_email: email } = await getSettings(db, businessId);
@@ -53,7 +42,7 @@ export async function alertRecipient(db: Queryable, businessId: string): Promise
     [CONFIRMED_KEY, businessId],
   );
   if (!rows[0]) return null;
-  if (rows[0].confirmed === email || (await isManagerEmail(db, businessId, email))) return { email, confirmed: true };
+  if (rows[0].confirmed === email) return { email, confirmed: true };
   return { email: String(rows[0].owner), confirmed: false };
 }
 

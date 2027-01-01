@@ -18,7 +18,7 @@ export async function GET(request: Request) {
     const outcome = await resolveGoogle(identity);
     if (outcome.kind === "enter") {
       await clearPendingGoogle();
-      await startSession(outcome.userId);
+      await startSession(outcome.userId, { notifyNew: true });
       return goTo("/venta");
     }
     if (outcome.kind === "other-account") return goTo("/login?google=otra-cuenta");

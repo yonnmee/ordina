@@ -75,10 +75,20 @@ y con él se crea una contraseña nueva; las sesiones que estaban abiertas se ci
   conexión. Es una espera, no un bloqueo, y recuperar la contraseña la quita. Autorizar un descuento tiene el mismo límite por usuario.
 - Una contraseña nueva no puede ser una de las 10,000 más usadas, una secuencia, una palabra obvia con números ni el nombre, correo o
   negocio de la persona (`src/lib/weak-password.ts`). Las que ya existían siguen sirviendo.
-- **AJUSTES → Cerrar todas las sesiones** saca la cuenta de todos los equipos, también del que lo pide (`POST /api/auth/logout/all`).
+- **Dispositivo nuevo.** Escribir bien la contraseña en un navegador que Ordina no conoce no abre la sesión: manda un código de
+  6 dígitos al correo de la cuenta (`POST /api/auth/login` responde 202 y `POST /api/auth/login/verify` lo termina). Con el código
+  el navegador queda registrado (`auth_devices`, cookie `ordina_device` de 400 días, en la base solo un HMAC de su secreto), se
+  avisa por correo «entraron desde un dispositivo nuevo» y el correo de la cuenta queda confirmado: así se confirman las cuentas
+  de antes, la primera vez que entran. Las cuentas que entran con Google no pasan por el código, pero sí reciben el aviso.
+- **Si el correo falla** y los dueños no pueden entrar: pon `ORDINA_LOGIN_CODE=off` en `.env.local` y `pm2 restart ordina`.
+  Sin `RESEND_API_KEY` el código tampoco se pide.
+- **AJUSTES → Seguridad de tu cuenta** lista los dispositivos (`GET /api/auth/devices`) y cierra uno (`DELETE /api/auth/devices/<id>`,
+  vale desde la siguiente solicitud) o todos a la vez (`POST /api/auth/logout/all`, también del que lo pide). Cambiar la contraseña
+  o cerrar todas las sesiones olvida los dispositivos: al volver a entrar se pide el código. Las sesiones abiertas antes de existir
+  la lista no salen en ella; «Cerrar todas» las cierra.
 - Los encabezados de seguridad están en `next.config.ts`. La política de contenido completa va en modo de aviso (Report-Only).
-- El correo de alertas de cierre se confirma con un código (5 por día y negocio), salvo que sea el del dueño o un administrador ya
-  confirmado. Mientras no se confirme, la alerta le llega al dueño. Máximo 10 alertas por día y negocio.
+- El correo de alertas de cierre se confirma siempre con un código (5 por día y negocio), también si es el del dueño. Mientras no
+  se confirme, la alerta le llega al dueño. Máximo 10 alertas por día y negocio.
 - La IP sale de `cf-connecting-ip` (Cloudflare). Para que nadie la invente entrando directo a la IP del servidor, deja los
   puertos 80 y 443 abiertos solo a las IPs de Cloudflare (Azure → máquina virtual → Redes → reglas de puerto de entrada).
 
@@ -350,6 +360,8 @@ Todas las rutas piden sesión (`requireBusinessSession`), salvo `/api/auth/*` y 
 | Método y ruta | Uso |
 |---|---|
 | `POST /api/auth/login` · `POST /api/auth/logout` | Entrada y salida (cookie `HttpOnly` firmada, 7 días). |
+| `POST /api/auth/login/verify` | Entrada desde un dispositivo nuevo: con el código del correo abre la sesión y registra el dispositivo. |
+| `GET /api/auth/devices` · `DELETE /api/auth/devices/<id>` | Dispositivos de la cuenta · cierra uno. Piden sesión. |
 | `POST /api/auth/logout/all` | Cierra la sesión de la cuenta en todos los equipos. Pide sesión. |
 | `POST /api/auth/register` · `POST /api/auth/register/verify` | Alta de negocio: envía el código · con el código crea la cuenta y entra. |
 | `POST /api/auth/password/forgot` · `POST /api/auth/password/reset` | Recuperar contraseña: envía el código · con el código guarda la nueva y entra. |

@@ -1,5 +1,7 @@
 import "server-only";
 import { activeMembership } from "./accounts";
+import { touchDevice } from "./devices";
+import { logServerError } from "./http";
 import { HttpError } from "./http";
 import { ROLES, signSession, verifySession, type Role, type SessionPayload } from "./session-token";
 
@@ -9,10 +11,11 @@ export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 días
 export type { Role };
 
 /** Datos de quien hace la solicitud. businessId sale SOLO de la cookie firmada; el rol, de la base. */
-export type BusinessSession = { userId: string; businessId: string; role: Role };
+/** deviceId es null en las sesiones abiertas antes de existir los dispositivos: solo «Cerrar todas las sesiones» las cierra. */
+export type BusinessSession = { userId: string; businessId: string; role: Role; deviceId: string | null };
 
-export function createSessionToken(userId: string, businessId: string, role: Role, sessionVersion: number): Promise<string> {
-  return signSession({ uid: userId, bid: businessId, role, sv: sessionVersion }, SESSION_TTL_SECONDS);
+export function createSessionToken(userId: string, businessId: string, role: Role, sessionVersion: number, deviceId: string): Promise<string> {
+  return signSession({ uid: userId, bid: businessId, role, sv: sessionVersion, did: deviceId }, SESSION_TTL_SECONDS);
 }
 
 /** HttpOnly + Secure (en producción) + SameSite=Lax. */
@@ -37,20 +40,21 @@ function readCookie(request: Request, name: string): string | undefined {
 }
 
 export function toBusinessSession(payload: SessionPayload | null): BusinessSession | null {
-  return payload && ROLES.includes(payload.role) ? { userId: payload.uid, businessId: payload.bid, role: payload.role } : null;
+  return payload && ROLES.includes(payload.role) ? { userId: payload.uid, businessId: payload.bid, role: payload.role, deviceId: payload.did ?? null } : null;
 }
 
 /**
  * La firma de la cookie dice quién es; esto comprueba en la base, en CADA solicitud, que siga valiendo: que el negocio
- * esté activo, que la persona siga en él y que sus sesiones no se hayan cerrado (users.session_version sube al cambiar la
- * contraseña y con «Cerrar todas las sesiones»). El rol es el que tiene ahora, no el que tenía al entrar.
+ * esté activo, que la persona siga en él, que sus sesiones no se hayan cerrado (users.session_version sube al cambiar la
+ * contraseña y con «Cerrar todas las sesiones») y que su dispositivo no se haya cerrado desde Ajustes. El rol es el que tiene ahora, no el que tenía al entrar.
  * Es una consulta por llaves únicas y no se guarda en memoria: quitar un permiso vale desde la siguiente solicitud.
  */
 export async function currentSession(payload: SessionPayload | null): Promise<BusinessSession | null> {
   const session = toBusinessSession(payload);
   if (!session || !payload) return null;
-  const member = await activeMembership(session.userId, session.businessId);
+  const member = await activeMembership(session.userId, session.businessId, session.deviceId);
   if (!member || member.sessionVersion !== payload.sv) return null;
+  if (session.deviceId) touchDevice(session.deviceId).catch((error) => logServerError("dispositivo: última vez usado", error));
   return { ...session, role: member.role };
 }
 

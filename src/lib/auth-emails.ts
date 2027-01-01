@@ -51,6 +51,14 @@ export function sendResetCode(to: string, code: string): Promise<void> {
   ], code);
 }
 
+/** Código para entrar desde un dispositivo que Ordina no conoce. Sale después de escribir bien la contraseña. */
+export function sendLoginCode(to: string, code: string): Promise<void> {
+  return deliver(to, `${code} es tu código para entrar a Ordina`, "Confirma que eres tú", [
+    `Se escribió la contraseña de tu cuenta en un dispositivo que Ordina no conoce. Escribe este código para entrar. Vence en ${CODE_MINUTES} minutos.`,
+    "Si no fuiste tú, no compartas el código y cambia tu contraseña con «¿Olvidaste tu contraseña?». Sin el código, nadie entra.",
+  ], code);
+}
+
 /** Confirma el correo que recibirá las alertas de cierre. No nombra al negocio: el correo podría ser de otra persona. */
 export function sendAlertEmailCode(to: string, code: string): Promise<void> {
   return deliver(to, `${code} es tu código para recibir alertas de Ordina`, "Confirma este correo", [
@@ -78,6 +86,18 @@ export function notifyPasswordChanged(to: string): void {
     deliver(to, "Tu contraseña de Ordina cambió", "Tu contraseña cambió", [
       "La contraseña de tu cuenta se acaba de cambiar y se cerraron las sesiones que estaban abiertas.",
       "Si no fuiste tú, entra a Ordina, usa «¿Olvidaste tu contraseña?» y cambia también la contraseña de tu correo.",
+    ]),
+  );
+}
+
+/** Aviso de entrada desde un dispositivo nuevo. `device` sale de device-label.ts (palabras fijas, nada del navegador). */
+export function notifyNewDevice(to: string, device: string): void {
+  const when = new Intl.DateTimeFormat("es-DO", { dateStyle: "long", timeStyle: "short", timeZone: "America/Santo_Domingo" }).format(new Date());
+  notify("dispositivo nuevo", () =>
+    deliver(to, "Entraron a tu cuenta de Ordina desde un dispositivo nuevo", "Dispositivo nuevo", [
+      `Dispositivo: ${device}. Fecha: ${when} (hora de República Dominicana).`,
+      "Si fuiste tú, no tienes que hacer nada.",
+      "Si no fuiste tú, entra a Ordina, ve a Ajustes → Seguridad de tu cuenta y pulsa «Cerrar todas las sesiones». Después cambia tu contraseña con «¿Olvidaste tu contraseña?».",
     ]),
   );
 }
