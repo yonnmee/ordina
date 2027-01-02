@@ -1,5 +1,5 @@
 import type { RowDataPacket } from "mysql2/promise";
-import { requireBusinessSession } from "@/lib/auth";
+import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { withTransaction } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
@@ -9,6 +9,7 @@ import { isUuid } from "@/lib/queries";
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
     const session = await requireBusinessSession(request);
+    requireRole(session, MANAGER_ROLES);
     const { businessId } = session;
     const { id } = await ctx.params;
     if (!isUuid(id)) throw new HttpError(404, "Gasto no encontrado.");

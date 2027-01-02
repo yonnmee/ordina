@@ -568,9 +568,11 @@ export function VentaView() {
                     {voided ? (
                       <Badge tone="danger">Anulada</Badge>
                     ) : (
-                      <Button size="sm" variant="ghost" className="-mr-3" onClick={() => setVoiding(s)}>
-                        <Ban aria-hidden /> Anular
-                      </Button>
+                      canManage && (
+                        <Button size="sm" variant="ghost" className="-mr-3" onClick={() => setVoiding(s)}>
+                          <Ban aria-hidden /> Anular
+                        </Button>
+                      )
                     )}
                   </div>
                 </li>
@@ -614,9 +616,11 @@ export function VentaView() {
                     </td>
                     <td className="px-5 py-3 text-right">
                       {s.status === "paid" ? (
-                        <Button size="sm" variant="ghost" onClick={() => setVoiding(s)}>
-                          <Ban aria-hidden /> Anular
-                        </Button>
+                        canManage && (
+                          <Button size="sm" variant="ghost" onClick={() => setVoiding(s)}>
+                            <Ban aria-hidden /> Anular
+                          </Button>
+                        )
                       ) : (
                         <Badge tone="danger">Anulada</Badge>
                       )}
