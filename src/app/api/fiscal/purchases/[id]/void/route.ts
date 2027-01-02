@@ -1,3 +1,4 @@
+import { recordAudit } from "@/lib/audit";
 import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
 import { withTransaction } from "@/lib/db";
 import { requireProfile } from "@/lib/fiscal/profile";
@@ -16,6 +17,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       await requireProfile(conn, session.businessId);
       await voidPurchase(conn, session.businessId, id);
     });
+    await recordAudit(session, "fiscal.purchase_void", { entity: "fiscal_purchase", id });
     return Response.json({ ok: true });
   } catch (error) {
     return handleError(error, "POST /api/fiscal/purchases/[id]/void");

@@ -1,5 +1,6 @@
 import type { RowDataPacket } from "mysql2/promise";
 import { requireBusinessSession } from "@/lib/auth";
+import { recordAudit } from "@/lib/audit";
 import { getDb, num, withTransaction } from "@/lib/db";
 import { hasManagerPassword, isManagerPassword } from "@/lib/accounts";
 import { countAttempt } from "@/lib/attempts";
@@ -52,7 +53,8 @@ type Line = { catalog_item_id: string | null; item_name: string; unit_price_cent
  */
 export async function POST(request: Request) {
   try {
-    const { businessId, userId } = await requireBusinessSession(request);
+    const session = await requireBusinessSession(request);
+    const { businessId, userId } = session;
     const body = await readJson(request);
     const channel = body.channel;
     const activeChannels = (await getSettings(await getDb(), businessId)).active_channels;
@@ -228,6 +230,7 @@ export async function POST(request: Request) {
       return { saleId: id, receipt };
     });
     if (receipt) afterIssue(businessId, [receipt]);
+    if (discountAuthorized) await recordAudit(session, "sale.discount", { entity: "sale", id: saleId, detail: `Descuento de ${discountPercent} %, autorizado con la contraseña de un admin` });
     return Response.json(
       { id: saleId, receipt: receipt && { id: receipt.id, ncf: receipt.ncf, is_contingency: receipt.is_contingency } },
       { status: 201 },

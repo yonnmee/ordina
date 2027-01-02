@@ -1,5 +1,6 @@
 import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
 import { listCatalog, scopedId } from "@/lib/catalog";
+import { recordAudit } from "@/lib/audit";
 import { findOrCreateProductCategory } from "@/lib/categories";
 import { getDb, isDuplicateKey, withTransaction } from "@/lib/db";
 import { isIndicator } from "@/lib/fiscal/tax";
@@ -54,6 +55,7 @@ export async function POST(request: Request) {
           if (schemaFeatures().fiscal) await conn.query(`UPDATE catalog_items SET billing_indicator = ? WHERE id = ? AND business_id = ?`, [indicator, id, businessId]);
           await saveCosts(conn, businessId, id, costs);
         });
+        await recordAudit(session, "catalog.create", { entity: "catalog", id, detail: name });
         return Response.json({ id }, { status: 201 });
       } catch (error) {
         if (isDuplicateKey(error, "uq_catalog_business_sku")) throw new HttpError(409, "Ya tienes un producto con ese SKU.");

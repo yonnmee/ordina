@@ -1,3 +1,4 @@
+import { recordAudit } from "@/lib/audit";
 import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
 import { countAttempt } from "@/lib/attempts";
 import { getDb, withTransaction } from "@/lib/db";
@@ -23,6 +24,7 @@ export async function POST(request: Request) {
       await requireProfile(conn, session.businessId);
       await saveCertificate(conn, session.businessId, bytes, password);
     });
+    await recordAudit(session, "fiscal.certificate", { entity: "fiscal" });
     return Response.json({ ok: true }, { status: 201 });
   } catch (error) {
     return handleError(error, "POST /api/fiscal/certificate");

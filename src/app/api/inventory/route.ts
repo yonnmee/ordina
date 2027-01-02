@@ -1,4 +1,5 @@
 import { requireBusinessSession } from "@/lib/auth";
+import { recordAudit } from "@/lib/audit";
 import { getDb, withTransaction } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { listInventoryItems, listRecentMovements } from "@/lib/inventory";
@@ -20,7 +21,8 @@ export async function GET(request: Request) {
 /** Crea un insumo con existencia 0. Cuerpo: { name, unit, min_stock_qty } (cantidad como texto o número). */
 export async function POST(request: Request) {
   try {
-    const { businessId } = await requireBusinessSession(request);
+    const session = await requireBusinessSession(request);
+    const { businessId } = session;
     const body = await readJson(request);
     const name = text(body.name, "el nombre del insumo", { max: 120 })!;
     const unit = text(body.unit, "la unidad", { max: 20 })!;
@@ -40,6 +42,7 @@ export async function POST(request: Request) {
       );
       return newId;
     });
+    await recordAudit(session, "inventory.create", { entity: "inventory", id, detail: name });
     return Response.json({ id }, { status: 201 });
   } catch (error) {
     return handleError(error, "POST /api/inventory");

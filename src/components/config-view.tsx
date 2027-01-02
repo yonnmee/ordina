@@ -1,5 +1,6 @@
 "use client";
 
+import { AuditLog } from "./audit-log";
 import { AlertSettings } from "./alert-settings";
 import { AppearanceSettings } from "./appearance-settings";
 import { BankManager } from "./banks";
@@ -21,6 +22,7 @@ export function ConfigView() {
           <AlertSettings />
           <BankManager />
           <CategoryManager kind="expense" />
+          <AuditLog />
         </div>
       )}
       <div className="flex min-w-0 flex-col gap-4">

@@ -1,4 +1,5 @@
 import type { RowDataPacket } from "mysql2/promise";
+import { recordAudit } from "@/lib/audit";
 import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
 import { listBanks } from "@/lib/banks";
 import { getDb } from "@/lib/db";
@@ -29,6 +30,7 @@ export async function POST(request: Request) {
     if (dup.length > 0) throw new HttpError(409, "Ya tienes un banco con ese nombre.");
     const id = scopedId(name, businessId, 28);
     await db.query(`INSERT INTO bank_accounts (id, business_id, bank_name) VALUES (?, ?, ?)`, [id, businessId, name]);
+    await recordAudit(session, "bank.create", { entity: "bank", id, detail: name });
     return Response.json({ id }, { status: 201 });
   } catch (error) {
     return handleError(error, "POST /api/banks");

@@ -1,6 +1,7 @@
 import "server-only";
 import type mysql from "mysql2/promise";
 import type { RowDataPacket } from "mysql2/promise";
+import { AUDIT_LOG_TABLE } from "./audit-ddl";
 import { AUTH_DEVICES_TABLE } from "./devices-ddl";
 import { EMAIL_CODES_TABLE } from "./email-codes-ddl";
 import { FISCAL_COLUMNS, FISCAL_LINKS, FISCAL_TABLE_NAMES, FISCAL_TABLES } from "./fiscal/ddl";
@@ -337,6 +338,8 @@ async function migrate(pool: mysql.Pool): Promise<void> {
   if (!tables.has("auth_attempts")) await required("crear auth_attempts", () => pool.query(AUTH_ATTEMPTS_TABLE));
   // 019: dispositivos de cada cuenta.
   if (!tables.has("auth_devices")) await required("crear auth_devices", () => pool.query(AUTH_DEVICES_TABLE));
+  // 020: historial de quién hizo qué.
+  if (!tables.has("audit_log")) await required("crear audit_log", () => pool.query(AUDIT_LOG_TABLE));
   // 015: Google.
   await required("users.google_sub", () => addColumn(pool, "users", "google_sub", "VARCHAR(255) COLLATE utf8mb4_bin NULL"));
   await required("índice uq_users_google_sub", async () => {

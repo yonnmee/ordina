@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { sendClosingAlert } from "@/lib/alerts";
 import { requireBusinessSession } from "@/lib/auth";
+import { auditMoney, recordAudit } from "@/lib/audit";
 import { withTransaction } from "@/lib/db";
 import { storeZ } from "@/lib/fiscal/zReport";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
@@ -14,7 +15,8 @@ import { computeShiftTotals, getClosing, getShift, isUuid } from "@/lib/queries"
  */
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
-    const { businessId } = await requireBusinessSession(request);
+    const session = await requireBusinessSession(request);
+    const { businessId } = session;
     const { id } = await ctx.params;
     if (!isUuid(id)) throw new HttpError(404, "Turno no encontrado.");
     const body = await readJson(request);
@@ -63,6 +65,14 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     // Alerta silenciosa por correo si el descuadre pasa de 100.00 (en la moneda del negocio). Va después de responder:
     // el cierre ya quedó guardado y un fallo del correo no lo afecta.
     if (closing) after(() => sendClosingAlert(businessId, closing, businessDate));
+    if (closing) {
+      const diff = closing.difference_cents;
+      await recordAudit(session, "shift.close", {
+        entity: "shift",
+        id,
+        detail: `Cerró: ${closedBy}. ${diff === 0 ? "Cuadró" : `${diff < 0 ? "Faltante" : "Sobrante"} de ${await auditMoney(businessId, Math.abs(diff))}`}`,
+      });
+    }
     return Response.json({ closing });
   } catch (error) {
     return handleError(error);

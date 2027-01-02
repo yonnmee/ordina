@@ -1,5 +1,6 @@
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
+import { auditMoney, recordAudit } from "@/lib/audit";
 import { findOrCreateProductCategory } from "@/lib/categories";
 import { getDb, isDuplicateKey, withTransaction } from "@/lib/db";
 import { isIndicator } from "@/lib/fiscal/tax";
@@ -58,6 +59,16 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ id: strin
       if (isDuplicateKey(error, "uq_catalog_business_sku")) throw new HttpError(409, "Ya tienes un producto con ese SKU.");
       throw error;
     });
+    const changed = [
+      body.name !== undefined && `nombre: ${String(body.name).slice(0, 60)}`,
+      body.price_cents !== undefined && `precio: ${await auditMoney(businessId, body.price_cents as number)}`,
+      body.is_active !== undefined && (body.is_active ? "activado" : "desactivado"),
+      body.category !== undefined && "categoría",
+      body.sku !== undefined && "SKU",
+      body.billing_indicator !== undefined && "ITBIS",
+      (costs.cost !== undefined || !!costs.recipe) && "costos o receta",
+    ].filter(Boolean);
+    await recordAudit(session, "catalog.update", { entity: "catalog", id, detail: changed.join(", ") });
     return Response.json({ ok: true });
   } catch (error) {
     return handleError(error, "PATCH /api/catalog/[id]");
@@ -88,6 +99,7 @@ export async function DELETE(request: Request, ctx: { params: Promise<{ id: stri
       const [result] = await conn.query<ResultSetHeader>(`DELETE FROM catalog_items WHERE id = ? AND business_id = ?`, [id, businessId]);
       if (result.affectedRows === 0) throw new HttpError(404, "Producto no encontrado.");
     });
+    await recordAudit(session, "catalog.delete", { entity: "catalog", id });
     return Response.json({ ok: true });
   } catch (error) {
     return handleError(error, "DELETE /api/catalog/[id]");

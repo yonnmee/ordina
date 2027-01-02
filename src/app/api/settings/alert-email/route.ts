@@ -1,4 +1,5 @@
 import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
+import { recordAudit } from "@/lib/audit";
 import { getDb, withTransaction } from "@/lib/db";
 import { checkCode, redeemCode } from "@/lib/email-codes";
 import { handleError, HttpError, readJson } from "@/lib/http";
@@ -16,6 +17,7 @@ export async function POST(request: Request) {
       await redeemCode(conn, id);
       await saveAlertEmail(conn, session.businessId, email);
     });
+    await recordAudit(session, "alert_email.confirm", { entity: "settings", detail: email });
     return Response.json({ settings: await getSettings(await getDb(), session.businessId) });
   } catch (error) {
     return handleError(error, "POST /api/settings/alert-email");

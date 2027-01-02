@@ -1,3 +1,4 @@
+import { recordAudit } from "@/lib/audit";
 import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { requireAuthEmail } from "@/lib/auth-emails";
@@ -70,6 +71,12 @@ export async function PUT(request: Request) {
       if (current.includes("app")) wanted.add("app");
       await saveSetting(db, businessId, "active_channels", [...wanted].join(","));
     }
+    const changed = [
+      body.receipt_footer !== undefined && "pie del recibo",
+      body.product_costs !== undefined && `utilidades ${body.product_costs ? "con costos" : "sin costos"}`,
+      body.active_channels !== undefined && "canales de venta",
+    ].filter(Boolean);
+    if (changed.length > 0) await recordAudit(session, "settings.update", { entity: "settings", detail: changed.join(", ") });
     return Response.json({ settings: await getSettings(db, businessId), confirm });
   } catch (error) {
     return handleError(error, "PUT /api/settings");

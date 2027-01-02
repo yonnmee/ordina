@@ -1,5 +1,6 @@
 import type { RowDataPacket } from "mysql2/promise";
 import { requireBusinessSession } from "@/lib/auth";
+import { recordAudit } from "@/lib/audit";
 import { withTransaction } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { getInventoryItem } from "@/lib/inventory";
@@ -19,7 +20,8 @@ const MAX_LINES = 200;
  */
 export async function POST(request: Request) {
   try {
-    const { businessId } = await requireBusinessSession(request);
+    const session = await requireBusinessSession(request);
+    const { businessId } = session;
     const body = await readJson(request);
     if (!Array.isArray(body.lines) || body.lines.length === 0) throw new HttpError(400, "No hay líneas para registrar.");
     if (body.lines.length > MAX_LINES) throw new HttpError(400, `Máximo ${MAX_LINES} líneas por factura.`);
@@ -81,6 +83,7 @@ export async function POST(request: Request) {
       }
       return { lines: lines.length, created };
     });
+    await recordAudit(session, "inventory.import", { entity: "inventory", detail: `${result.lines} líneas, ${result.created} insumos nuevos` });
     return Response.json(result, { status: 201 });
   } catch (error) {
     return handleError(error, "POST /api/inventory/import");

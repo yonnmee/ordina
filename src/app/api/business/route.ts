@@ -1,3 +1,4 @@
+import { recordAudit } from "@/lib/audit";
 import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
 import { requireBusiness, updateBusiness } from "@/lib/accounts";
 import { getDb } from "@/lib/db";
@@ -35,6 +36,7 @@ export async function PUT(request: Request) {
     if (!CURRENCY_PATTERN.test(currency)) throw new HttpError(400, "La moneda no es válida (por ejemplo RD$, US$ o €).");
     const db = await getDb();
     await updateBusiness(db, session.businessId, { name, phone, address, currency_symbol: currency });
+    await recordAudit(session, "business.update", { entity: "business", id: session.businessId, detail: name });
     return Response.json({ business: await requireBusiness(db, session.businessId) });
   } catch (error) {
     return handleError(error, "PUT /api/business");
