@@ -11,7 +11,7 @@ import { LoginForm, type LoginNotice } from "./login-form";
 /** La única página que Google puede mostrar. Se abre en / y en /login; `canonical` le dice que la principal es /. */
 export const metadata: Metadata = {
   title: "Ordina: punto de venta para negocios en República Dominicana",
-  description: `Registra ventas, gastos, pedidos e inventario y cuadra tu caja en cada turno, desde el teléfono o la computadora. Planes desde ${planPrice(PLANS[0])} al mes + ITBIS.`,
+  description: `Registra ventas, gastos, pedidos e inventario y cuadra tu caja en cada turno, desde el teléfono o la computadora. Planes desde ${planPrice(PLANS[0].monthly_cents!)} al mes.`,
   robots: { index: true, follow: true },
   alternates: { canonical: `${SITE_URL}/` },
 };
@@ -39,7 +39,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     : (GOOGLE_NOTICES[result === "conectar" ? "vencido" : result] ?? null);
   return (
     <Landing
-      // Abierta de una vez si hay algo que explicar o si vino de un enlace de «Ingresar» (/login?entrar=1).
+      // Abierta de una vez si hay algo que explicar o si vino de un enlace de «Acceder» (/login?entrar=1).
       loginOpen={!!notice || entrar === "1"}
       form={<LoginForm google={googleReady()} notice={notice} siteKey={turnstileSiteKey()} />}
     />

@@ -1,35 +1,49 @@
 import { ChevronDown } from "lucide-react";
+import { cx } from "../base";
+import { ContactButton } from "./contact-dialog";
+import { BTN_LG, GHOST, H2, LEAD, WRAP } from "./pieces";
 
 const QUESTIONS = [
-  { q: "¿Tengo que instalar algo?", a: "No. Ordina se usa desde el navegador del teléfono, la tableta o la computadora, con internet." },
   {
-    q: "¿Cómo se paga el plan?",
-    a: "Ordina todavía no cobra en línea: para crear la cuenta no se pide tarjeta ni se hace ningún cargo automático.",
+    q: "¿Cómo funciona la prueba gratuita?",
+    a: "Agendas el día y la hora que te convengan. Te mostramos Ordina con ejemplos de tu tipo de negocio, resolvemos tus dudas y te ayudamos a crear tu cuenta. No pedimos tarjeta ni hacemos cargos automáticos.",
   },
   {
-    q: "¿Puedo dar comprobantes fiscales?",
-    a: "El plan Fiscal es para emitir comprobantes NCF y preparar los reportes 606, 607 y 608. Necesitas tus secuencias autorizadas por la DGII y conviene que tu contador revise los reportes. La facturación electrónica e-CF todavía no ha pasado la certificación de la DGII, así que no la ofrecemos.",
+    q: "¿Necesito comprar equipos especiales para usar Ordina?",
+    a: "No. Ordina abre en el navegador del celular, la tablet o la computadora que ya tienes. Solo necesitas internet.",
   },
-  { q: "¿Tengo que escribir todo mi catálogo a mano?", a: "No necesariamente. Con el plan Negocio puedes subir una foto o un PDF de tu menú o lista de precios, revisar lo que se leyó y guardarlo." },
-  { q: "¿Qué pasa si me equivoco en una venta o un gasto?", a: "Se anula escribiendo el motivo. No se borra: queda marcado como anulado y sale de los totales." },
+  // Cuando la DGII certifique a Ordina, cambia esta respuesta y quita los «Próximamente» del e-CF.
+  { q: "¿Sirve para emitir e-CF de la DGII?", a: "Próximamente." },
+  {
+    q: "¿Puedo empezar en el plan Básico y pasar luego a Empresa?",
+    a: "Sí. Cambias de plan cuando tu negocio lo necesite y conservas tus ventas, tu catálogo y tus reportes. No tienes que empezar de cero.",
+  },
+  {
+    q: "¿Mis datos y el cuadre de mi caja están seguros?",
+    a: "Cada negocio ve solo su información y cada persona entra con su propio usuario y permisos. Al entrar desde un dispositivo nuevo se pide un código, y las anulaciones y los cierres quedan registrados con el nombre de quien los hizo.",
+  },
 ];
 
 export function Faq() {
   return (
-    <section id="preguntas" aria-labelledby="titulo-preguntas" className="mx-auto w-full max-w-3xl scroll-mt-16 px-4 py-14 sm:px-6 sm:py-20">
-      <h2 id="titulo-preguntas" className="text-center text-(length:--text-title) leading-tight font-bold tracking-[-0.02em] text-pos-ink">
-        Preguntas frecuentes
-      </h2>
-      <div className="mt-8 flex flex-col gap-3">
-        {QUESTIONS.map(({ q, a }) => (
-          <details key={q} className="faq-item group rounded-card border border-pos-edge bg-pos-card open:border-pos-field">
-            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-card px-5 py-3 font-semibold text-pos-ink [&::-webkit-details-marker]:hidden">
-              {q}
-              <ChevronDown aria-hidden className="h-5 w-5 shrink-0 text-pos-brand transition-transform group-open:rotate-180" />
-            </summary>
-            <p className="px-5 pb-5 text-[0.9375rem] leading-relaxed text-pos-slate">{a}</p>
-          </details>
-        ))}
+    <section id="preguntas" aria-labelledby="titulo-preguntas" className="scroll-mt-18 bg-slate-50 py-20 sm:py-28">
+      <div className={cx(WRAP, "grid gap-10 lg:grid-cols-[1fr_1.7fr] lg:gap-16")}>
+        <div>
+          <h2 id="titulo-preguntas" className={H2}>Preguntas frecuentes</h2>
+          <p className={LEAD}>¿Tienes otra duda? Escríbenos y te respondemos por WhatsApp.</p>
+          <ContactButton request={{ mode: "contact" }} className={cx(BTN_LG, GHOST, "mt-6")}>Contáctanos</ContactButton>
+        </div>
+        <div className="divide-y divide-slate-200 self-start rounded-3xl border border-slate-200 bg-white px-5 sm:px-7">
+          {QUESTIONS.map(({ q, a }, i) => (
+            <details key={q} name="preguntas" open={i === 0} className="faq-item group">
+              <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 py-4 text-[1.125rem] leading-snug font-bold [&::-webkit-details-marker]:hidden">
+                {q}
+                <ChevronDown aria-hidden className="size-5 shrink-0 text-pos-brand transition-transform group-open:rotate-180" />
+              </summary>
+              <p className="pb-6 leading-relaxed text-pretty text-slate-600">{a}</p>
+            </details>
+          ))}
+        </div>
       </div>
     </section>
   );

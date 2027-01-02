@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { Button, Modal } from "../ui";
+import { Modal } from "../ui";
 
 const OpenLogin = createContext<() => void>(() => {});
 
@@ -11,18 +11,18 @@ export function LoginDialog({ form, initialOpen, children }: { form: ReactNode; 
   return (
     <OpenLogin value={() => setOpen(true)}>
       {children}
-      <Modal open={open} title="Ingresar" onClose={() => setOpen(false)}>
+      <Modal open={open} title="Acceder" onClose={() => setOpen(false)}>
         {form}
       </Modal>
     </OpenLogin>
   );
 }
 
-export function LoginButton({ size, className }: { size?: "md" | "lg"; className?: string }) {
+export function LoginButton({ className }: { className: string }) {
   const openLogin = useContext(OpenLogin);
   return (
-    <Button type="button" variant="primary" size={size} aria-haspopup="dialog" onClick={openLogin} className={className}>
-      Ingresar
-    </Button>
+    <button type="button" aria-haspopup="dialog" onClick={openLogin} className={className}>
+      Acceder
+    </button>
   );
 }
