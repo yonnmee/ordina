@@ -13,6 +13,7 @@ import { formatQty, parseQty } from "@/lib/quantity";
 import { formatDateTime } from "@/lib/time";
 import type { ScanResult } from "@/lib/scan-types";
 import type { CatalogItem, InventoryItem, InventoryMovement } from "@/lib/types";
+import { useBusiness } from "./business-context";
 import { ScanButton, useScanEnabled } from "./document-scan";
 import { InventoryScanReview } from "./scan-review";
 import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, Modal, MoneyInput, Segmented, Select, useToast, SearchInput } from "./ui";
@@ -72,6 +73,8 @@ const productLinkClass =
 
 export function InventarioView() {
   const toast = useToast();
+  // El cajero ve el inventario, pero solo dueño y administrador lo cambian.
+  const { canManage } = useBusiness();
   const { data, loading, error: loadError, reload: load } = useApi<{ items: InventoryItem[]; movements: InventoryMovement[] }>("/api/inventory");
   const items = data?.items ?? NO_ITEMS;
   const movements = data?.movements ?? NO_MOVEMENTS;
@@ -83,7 +86,7 @@ export function InventarioView() {
   const [creating, setCreating] = useState(false);
   const [scanned, setScanned] = useState<Extract<ScanResult, { target: "inventory" }> | null>(null);
   const scanEnabled = useScanEnabled();
-  useNewParam(() => setCreating(true));
+  useNewParam(() => canManage && setCreating(true));
 
   const activeItems = items.filter((i) => i.status === "active");
   const low = activeItems.filter(isLow);
@@ -128,10 +131,14 @@ export function InventarioView() {
               ]}
             />
           </div>
-          <ScanButton target="inventory" onResult={(r) => r.target === "inventory" && setScanned(r)} label="Escanear factura" size="md" className="whitespace-nowrap" />
-          <Button variant="primary" onClick={() => setCreating(true)} className="whitespace-nowrap">
-            <Plus aria-hidden /> Nuevo insumo
-          </Button>
+          {canManage && (
+            <>
+              <ScanButton target="inventory" onResult={(r) => r.target === "inventory" && setScanned(r)} label="Escanear factura" size="md" className="whitespace-nowrap" />
+              <Button variant="primary" onClick={() => setCreating(true)} className="whitespace-nowrap">
+                <Plus aria-hidden /> Nuevo insumo
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
@@ -219,7 +226,7 @@ export function InventarioView() {
                       </div>
                       <p className="shrink-0 text-right text-lg font-bold whitespace-nowrap text-pos-ink tabular-nums">{qtyWithUnit(i.stock_qty, i.unit)}</p>
                     </div>
-                    {!inactive && (
+                    {!inactive && canManage && (
                       <div className="grid grid-cols-3 gap-1.5">
                         <Button size="sm" variant="soft" onClick={() => setMoving({ item: i, kind: "purchase" })}>
                           <ArrowDown aria-hidden /> Entrada
@@ -279,7 +286,7 @@ export function InventarioView() {
                         <td className="px-3 py-3 text-right font-semibold whitespace-nowrap text-pos-ink tabular-nums">{formatQty(i.stock_qty)}</td>
                         <td className="px-3 py-3 text-right whitespace-nowrap text-pos-slate tabular-nums">{i.min_stock_qty > 0 ? formatQty(i.min_stock_qty) : "—"}</td>
                         <td className="px-5 py-3">
-                          {!inactive && (
+                          {!inactive && canManage && (
                             <div className="flex justify-end gap-1.5">
                               <Button size="sm" variant="soft" onClick={() => setMoving({ item: i, kind: "purchase" })}>
                                 <ArrowDown aria-hidden /> Entrada

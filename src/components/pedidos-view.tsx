@@ -27,6 +27,7 @@ import { ColumnResizer, useColumnWidths, type ColumnDef } from "./column-resize"
 import { effectiveChoice, type IssuedReceipt, IssuedNotice, NO_RECEIPT, receiptBody, ReceiptPicker, receiptProblem, useSaleFiscal } from "./fiscal-sale";
 import { ReceiptButton, ReceiptNotice } from "./sale-receipt";
 import { useShift } from "./shift-context";
+import { useBusiness } from "./business-context";
 import { Alert, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, Modal, MoneyInput, QtyInput, SearchInput, Segmented, Textarea, useToast, Amount, VoidDialog } from "./ui";
 import { updateApi, useApi } from "./use-api";
 
@@ -606,6 +607,7 @@ function DetailDialog({
   onStale: () => Promise<void>;
 }) {
   const [voiding, setVoiding] = useState<OrderDeposit | null>(null);
+  const { canManage } = useBusiness();
   if (!o) return <Modal open={false} title="" onClose={onClose}>{null}</Modal>;
   const label = orderLabel(o);
   const rows: [string, string | null][] = [
@@ -669,7 +671,7 @@ function DetailDialog({
                     {formatDateTimeShort(d.created_at)} · {d.method ? PAYMENT_METHOD_LABEL[d.method] : "Anotado antes, no entró en la caja"}
                   </span>
                 </span>
-                {d.can_void && !o.paid && (
+                {d.can_void && !o.paid && canManage && (
                   <Button size="sm" variant="ghost" onClick={() => setVoiding(d)}>
                     Anular
                   </Button>

@@ -1,5 +1,5 @@
 import type { RowDataPacket } from "mysql2/promise";
-import { requireBusinessSession } from "@/lib/auth";
+import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { withTransaction } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
@@ -21,6 +21,7 @@ const MAX_LINES = 200;
 export async function POST(request: Request) {
   try {
     const session = await requireBusinessSession(request);
+    requireRole(session, MANAGER_ROLES);
     const { businessId } = session;
     const body = await readJson(request);
     if (!Array.isArray(body.lines) || body.lines.length === 0) throw new HttpError(400, "No hay líneas para registrar.");

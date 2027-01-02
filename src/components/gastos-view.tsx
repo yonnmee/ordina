@@ -10,6 +10,7 @@ import { formatTime } from "@/lib/time";
 import type { ScanResult } from "@/lib/scan-types";
 import type { Expense } from "@/lib/types";
 import { CategoryDialog, useCategories } from "./categories";
+import { useBusiness } from "./business-context";
 import { ScanButton, ScanWarnings, useScanEnabled } from "./document-scan";
 import { useShift } from "./shift-context";
 import { Alert, Badge, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, MoneyInput, QtyInput, Segmented, Select, useToast, VoidDialog, Amount, SearchInput } from "./ui";
@@ -27,6 +28,7 @@ export function GastosView() {
   const [search, setSearch] = useState("");
   const [source, setSource] = useState<SourceFilter>("all");
   const [voiding, setVoiding] = useState<Expense | null>(null);
+  const { canManage } = useBusiness();
 
   const [description, setDescription] = useState("");
   const { categories, error: categoriesError, reload: reloadCategories } = useCategories("expense", { onlyActive: true });
@@ -159,9 +161,11 @@ export function GastosView() {
                         {voided ? (
                           <Badge tone="danger">Anulado</Badge>
                         ) : (
-                          <Button size="sm" variant="ghost" className="-mr-3" onClick={() => setVoiding(e)}>
-                            <Ban aria-hidden /> Anular
-                          </Button>
+                          canManage && (
+                            <Button size="sm" variant="ghost" className="-mr-3" onClick={() => setVoiding(e)}>
+                              <Ban aria-hidden /> Anular
+                            </Button>
+                          )
                         )}
                       </div>
                     </li>
@@ -197,9 +201,11 @@ export function GastosView() {
                         </td>
                         <td className="px-5 py-3 text-right">
                           {e.status === "active" ? (
-                            <Button size="sm" variant="ghost" onClick={() => setVoiding(e)}>
-                              <Ban aria-hidden /> Anular
-                            </Button>
+                            canManage && (
+                              <Button size="sm" variant="ghost" onClick={() => setVoiding(e)}>
+                                <Ban aria-hidden /> Anular
+                              </Button>
+                            )
                           ) : (
                             <Badge tone="danger">Anulado</Badge>
                           )}

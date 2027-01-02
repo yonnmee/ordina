@@ -1,4 +1,4 @@
-import { requireBusinessSession } from "@/lib/auth";
+import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { getDb, withTransaction } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
@@ -22,6 +22,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const session = await requireBusinessSession(request);
+    requireRole(session, MANAGER_ROLES);
     const { businessId } = session;
     const body = await readJson(request);
     const name = text(body.name, "el nombre del insumo", { max: 120 })!;

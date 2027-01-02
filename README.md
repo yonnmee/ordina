@@ -54,8 +54,10 @@ src/
   firmados con `SESSION_SECRET`. Cada ruta llama `requireBusinessSession(request)` y usa ese `businessId` en todos los
   `WHERE` / `INSERT`; nunca se acepta un `business_id` del navegador. En cada solicitud se comprueba en la base que el negocio
   esté activo, que la persona siga en él y que su sesión no se haya cerrado, y el rol que vale es el de ese momento.
-- Permisos: `OWNER` y `ADMIN` administran catálogo, bancos, categorías, ajustes e integración; `CASHIER` vende, registra
-  gastos, maneja pedidos y cierra turno.
+- Permisos: `OWNER` y `ADMIN` administran catálogo, bancos, categorías, ajustes e integración, **anulan** ventas, gastos y
+  abonos, y **cambian el inventario** (crear insumos, entradas, salidas, conteos e importar facturas). `CASHIER` vende, cobra
+  pedidos y abonos, registra gastos, cierra turno y **ve** reportes e inventario sin poder cambiarlos. Va en el servidor
+  (`requireRole`) y las pantallas esconden lo que no puede usar.
 - Nombre, teléfono, dirección, moneda (por defecto `RD$`), canales activos y pie de recibo se leen del negocio en sesión.
 - Pedidos web: cada negocio genera su `api_key` y su secreto en AJUSTES; el sitio manda `x-ordina-api-key` y
   `x-orders-webhook-secret` a `POST /api/integrations/app-orders` (y `GET /api/integrations/app-catalog`).
