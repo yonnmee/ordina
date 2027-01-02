@@ -49,7 +49,7 @@ export function FeatureTour() {
               onClick={() => setActive(i)}
               className={cx(
                 "group flex min-h-11 items-center gap-2 rounded-full px-4 text-left text-sm font-semibold transition-colors lg:items-start lg:gap-4 lg:rounded-card lg:p-4",
-                on ? "bg-pos-brand text-white lg:bg-pos-brand-soft lg:text-pos-ink" : "bg-pos-fill text-pos-brand-ink hover:bg-pos-field lg:bg-transparent lg:text-pos-ink lg:hover:bg-pos-soft",
+                on ? "bg-pos-brand text-white lg:bg-pos-brand-soft lg:text-pos-ink" : "bg-pos-fill text-pos-brand-ink hover:bg-pos-brand-soft-hover lg:bg-transparent lg:text-pos-ink lg:hover:bg-pos-hover",
               )}
             >
               <span aria-hidden className={cx("flex shrink-0 items-center justify-center transition-colors lg:h-11 lg:w-11 lg:rounded-xl", on ? "lg:bg-pos-brand lg:text-white" : "lg:bg-pos-fill lg:text-pos-brand-ink")}>
@@ -256,7 +256,7 @@ function Fiscal() {
             role="radio"
             aria-checked={i === open}
             onClick={() => setOpen(i)}
-            className={cx("h-14 rounded-xl text-xl font-bold tabular-nums transition-[color,background-color,scale] active:scale-95", i === open ? "bg-pos-brand text-white" : "bg-pos-fill text-pos-brand-ink hover:bg-pos-field")}
+            className={cx("h-14 rounded-xl text-xl font-bold tabular-nums transition-[color,background-color,scale] active:scale-95", i === open ? "bg-pos-brand text-white" : "bg-pos-fill text-pos-brand-ink hover:bg-pos-brand-soft-hover")}
           >
             {x.code}
           </button>

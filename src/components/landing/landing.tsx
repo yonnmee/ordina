@@ -26,7 +26,7 @@ export function Landing({ form, loginOpen }: { form: ReactNode; loginOpen: boole
               <OrdinaLogo className="h-8 w-auto sm:h-9" />
             </a>
             <SectionNav />
-            <Link href="/register" className="hidden h-11 items-center rounded-xl bg-pos-brand-soft px-4 text-sm font-semibold whitespace-nowrap text-pos-brand-ink transition-colors hover:bg-pos-field sm:inline-flex">
+            <Link href="/register" className="hidden h-11 items-center rounded-xl bg-pos-brand-soft px-4 text-sm font-semibold whitespace-nowrap text-pos-brand-ink transition-colors hover:bg-pos-brand-soft-hover sm:inline-flex">
               Crear cuenta
             </Link>
             <LoginButton className="sm:h-11" />

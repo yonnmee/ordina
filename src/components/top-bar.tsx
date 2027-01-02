@@ -7,7 +7,7 @@ import { useState, useSyncExternalStore, useTransition } from "react";
 import { formatBusinessDate } from "@/lib/time";
 import { openCommandSearch, useSearchShortcut } from "./command-search";
 import { OrdinaMark } from "./logo";
-import { useSectionTitle } from "./nav";
+import { useGreeting, useSectionTitle } from "./nav";
 import { NewMenu } from "./new-menu";
 import { Notifications } from "./notifications";
 import { Popover } from "./popover";
@@ -20,9 +20,10 @@ import { Alert, Button, cx } from "./ui";
 /** Vistas que en móvil siguen con sus totales dentro del mismo encabezado blanco. */
 const WITH_TOTALS = ["/dashboard", "/transacciones", "/flujo-de-caja"];
 
-/** Móvil: título, turno, buscar y avisos. Tableta y computadora: turno, actualizar, buscar, tema, avisos y crear (la cuenta va abajo en el menú lateral). */
+/** Móvil: título, turno, buscar y avisos. Tableta y computadora: saludo, turno, actualizar, buscar, tema, avisos y crear (la cuenta va abajo en el menú lateral). */
 export function TopBar() {
   const title = useSectionTitle();
+  const hello = useGreeting();
   const pathname = usePathname();
   const { setHidden } = useLayoutPrefs();
   const continues = WITH_TOTALS.includes(pathname);
@@ -47,6 +48,9 @@ export function TopBar() {
           >
             <PanelLeftOpen aria-hidden className="h-5 w-5" strokeWidth={1.8} />
           </button>
+          <p title={hello} className="min-w-0 truncate text-body font-semibold text-pos-ink">
+            {hello}
+          </p>
         </div>
         <StatusChip />
         <RefreshButton />
@@ -195,7 +199,7 @@ function StatusChip() {
           </div>
         </>
       )}
-      <Link href="/flujo-de-caja" className="flex h-11 items-center justify-center border-t border-pos-line text-sm font-medium text-pos-link hover:bg-pos-soft">
+      <Link href="/flujo-de-caja" className="flex h-11 items-center justify-center border-t border-pos-line text-sm font-medium text-pos-link hover:bg-pos-hover">
         Ver flujo de caja
       </Link>
     </Popover>

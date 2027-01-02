@@ -2,7 +2,7 @@
 
 import { CalendarDays } from "lucide-react";
 import { useState } from "react";
-import { PERIODS, periodRange, previousRange, type Period } from "@/lib/business";
+import { PERIODS, periodRange, type Period } from "@/lib/business";
 import { businessDateToday } from "@/lib/time";
 import type { RangeReport } from "@/lib/types";
 import { dailyPoints, hourlyPoints, type ChartPoint } from "./charts";
@@ -15,13 +15,6 @@ export function usePeriodReport(initial: Period = "month", reloadKey?: string) {
   const { from, to } = periodRange(period, businessDateToday());
   const { data, loading, error } = useApi<{ report: RangeReport | null }>(`/api/reports?from=${from}&to=${to}`, { keepPrevious: true, reloadKey });
   return { period, setPeriod, report: error ? null : (data?.report ?? null), loading, error };
-}
-
-/** Reporte del período anterior comparable, o null si no hay (o no se pudieron cargar: solo sirven para la tendencia). */
-export function usePreviousReport(period: Period): RangeReport | null {
-  const range = previousRange(period, businessDateToday());
-  const { data } = useApi<{ report: RangeReport | null }>(range && `/api/reports?from=${range.from}&to=${range.to}`);
-  return data?.report ?? null;
 }
 
 /** Por hora si es un solo día; por día si es un rango. */

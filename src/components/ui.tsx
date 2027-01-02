@@ -41,7 +41,7 @@ export function Button({ variant = "outline", size = "md", className, ...rest }:
         size === "lg" && "h-12 px-5 text-base",
         variant === "primary" && "bg-pos-brand font-semibold text-white shadow-[0_2px_6px_rgb(8_102_232/0.24)] hover:bg-pos-brand-hover active:shadow-none disabled:shadow-none",
         variant === "charge" && "bg-pos-mango font-semibold text-pos-on-mango shadow-[0_2px_8px_rgb(245_158_28/0.35)] hover:bg-pos-mango-hover active:shadow-none disabled:shadow-none",
-        variant === "soft" && "bg-pos-brand-soft font-semibold text-pos-brand-ink hover:bg-pos-field",
+        variant === "soft" && "bg-pos-brand-soft font-semibold text-pos-brand-ink hover:bg-pos-brand-soft-hover",
         variant === "danger" && "bg-pos-rose font-semibold text-white hover:bg-pos-rose-hover",
         variant === "outline" && "border border-pos-field bg-pos-card text-pos-ink hover:border-pos-brand hover:text-pos-brand-ink",
         variant === "ghost" && "text-pos-slate hover:bg-pos-fill hover:text-pos-brand-ink",

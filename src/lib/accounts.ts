@@ -153,12 +153,6 @@ export async function accountEmail(userId: string): Promise<string> {
   return String(rows[0].email);
 }
 
-/** Nombre de la persona, para saludarla en Inicio. null si la cuenta ya no existe. */
-export async function accountName(db: Queryable, userId: string): Promise<string | null> {
-  const [rows] = await db.query<RowDataPacket[]>(`SELECT full_name FROM users WHERE id = ? LIMIT 1`, [userId]);
-  return rows[0] ? String(rows[0].full_name) : null;
-}
-
 /** El rol de la persona en ese negocio y su versión de sesión, ahora mismo. null si ya no está o el negocio no está activo. */
 export async function activeMembership(userId: string, businessId: string, deviceId: string | null): Promise<{ role: Role; sessionVersion: number } | null> {
   const [rows] = await (await getDb()).query<RowDataPacket[]>(

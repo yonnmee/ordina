@@ -24,8 +24,6 @@ export type BusinessState = {
   productCosts: boolean;
   /** Puede cambiar catálogo, ajustes e integraciones. */
   canManage: boolean;
-  /** Nombre completo de la persona que entró (users.full_name), para el saludo de Inicio. */
-  userName: string | null;
 };
 
 const BusinessContext = createContext<BusinessState | null>(null);
@@ -36,7 +34,6 @@ export function BusinessProvider({
   channels,
   receiptFooter,
   productCosts,
-  userName = null,
   children,
 }: {
   business: BusinessInfo;
@@ -44,13 +41,12 @@ export function BusinessProvider({
   channels: Channel[];
   receiptFooter: string | null;
   productCosts: boolean;
-  userName?: string | null;
   children: ReactNode;
 }) {
   // Antes de pintar a los hijos: formatRD() usa la moneda de este negocio.
   setCurrencySymbol(business.currency_symbol);
   return (
-    <BusinessContext.Provider value={{ business, role, channels, receiptFooter, productCosts, canManage: role !== "CASHIER", userName }}>
+    <BusinessContext.Provider value={{ business, role, channels, receiptFooter, productCosts, canManage: role !== "CASHIER" }}>
       {children}
     </BusinessContext.Provider>
   );

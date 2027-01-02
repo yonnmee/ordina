@@ -246,7 +246,7 @@ function Steps({ progress }: { progress: DgiiProgress }) {
                     aria-expanded={isOpen}
                     aria-controls={`contenido-${id}`}
                     onClick={() => setChosen(isOpen ? null : id)}
-                    className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left hover:bg-pos-soft focus-visible:-outline-offset-2"
+                    className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left hover:bg-pos-hover focus-visible:-outline-offset-2"
                   >
                     <span aria-hidden className={cx("flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold tabular-nums", isDone ? "bg-pos-ok-solid text-white" : "bg-pos-brand-soft text-pos-brand-ink")}>
                       {isDone ? <Check className="h-5 w-5" strokeWidth={2.6} /> : Badge ? <Badge className="h-5 w-5" /> : (s.badge as number)}

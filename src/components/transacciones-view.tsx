@@ -253,7 +253,7 @@ function Row({ t }: { t: Transaction }) {
   const income = t.kind === "income";
   const Icon = t.icon;
   return (
-    <li className="flex items-center gap-3 px-4 py-3.5 text-sm transition-colors hover:bg-pos-soft sm:px-6 lg:grid lg:grid-cols-[2.25rem_minmax(0,2fr)_minmax(0,1fr)_8rem_8rem] lg:gap-4 lg:px-5">
+    <li className="flex items-center gap-3 px-4 py-3.5 text-sm transition-colors hover:bg-pos-hover sm:px-6 lg:grid lg:grid-cols-[2.25rem_minmax(0,2fr)_minmax(0,1fr)_8rem_8rem] lg:gap-4 lg:px-5">
       <span aria-hidden className={cx("flex h-9 w-9 shrink-0 items-center justify-center rounded-full", income ? "bg-pos-brand-soft text-pos-link" : "bg-pos-expense-soft text-pos-expense", t.voided && "opacity-40")}>
         <Icon className="h-[18px] w-[18px]" strokeWidth={1.9} />
       </span>

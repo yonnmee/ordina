@@ -6,21 +6,23 @@
   /* Marca */
   --ordina-navy: #031B3A;
   --ordina-navy-secondary: #08264A;
-  --ordina-blue: #0866E8;
-  --ordina-blue-hover: #0756C7;
+  --ordina-blue: #0066FF;
+  --ordina-blue-hover: #0052CC;
   --ordina-cyan: #16BCEB;
-  --ordina-ice: #E8F3FF;
+  --ordina-ice: #DBEAFE;
+  --ordina-ice-edge: #93C5FD; /* borde de lo marcado en azul suave */
   /* Fondos y superficies */
   --background: var(--tone-blanco-bg);
   --surface: var(--tone-blanco-card);
-  --surface-secondary: #F6F9FE;
+  --surface-secondary: #F1F5F9;
+  --surface-hover: #E2E8F0; /* al pasar el mouse */
   /* Texto. El atenuado también cumple 4.5:1 sobre blanco: se usa en los textos de ayuda de los campos. */
-  --text-primary: #082347;
-  --text-secondary: #38577E;
-  --text-muted: #5A7194;
+  --text-primary: #090D16;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
   /* Bordes y sombras */
   --border: var(--tone-blanco-edge);
-  --border-strong: #CBD9EE;
+  --border-strong: #94A3B8;
   --shadow-card: 0 1px 2px rgb(3 27 58 / 0.04), 0 6px 18px -10px rgb(3 27 58 / 0.14);
   --shadow-hover: 0 2px 4px rgb(3 27 58 / 0.05), 0 14px 28px -12px rgb(8 74 170 / 0.24);
   /* Franja intensa (planes) y fondo pálido de la bienvenida. */
@@ -42,25 +44,25 @@
   --ordina-mango-hover: #F59E1C;
   --ordina-mango-ink: #8A4B00;
   /* Tonos de Apariencia: lienzo, tarjetas, bordes y campos. La muestra de Ajustes usa estas mismas variables. */
-  --tone-blanco-bg: #F5F8FD;
+  --tone-blanco-bg: #EEF2F6;
   --tone-blanco-card: #FFFFFF;
-  --tone-blanco-edge: #E1E9F5;
+  --tone-blanco-edge: #CBD5E1;
   --tone-blanco-input: #FFFFFF;
-  --tone-piedra-bg: #EAE6DF;
-  --tone-piedra-card: #F7F5F0;
-  --tone-piedra-edge: #DCD6CC;
-  --tone-piedra-input: #F7F5F0;
-  --tone-pizarra-bg: #DFE4EC;
-  --tone-pizarra-card: #F1F4F8;
-  --tone-pizarra-edge: #CBD3DF;
+  --tone-piedra-bg: #D6CFC3;
+  --tone-piedra-card: #F3EFE8;
+  --tone-piedra-edge: #BDB3A3;
+  --tone-piedra-input: #FBF9F5;
+  --tone-pizarra-bg: #C6CFDC;
+  --tone-pizarra-card: #EDF1F6;
+  --tone-pizarra-edge: #A9B6C8;
   --tone-pizarra-input: #FFFFFF;
-  --tone-salvia-bg: #E2E8E5;
-  --tone-salvia-card: #F2F6F4;
-  --tone-salvia-edge: #C9D4CE;
+  --tone-salvia-bg: #C8D3CD;
+  --tone-salvia-card: #EDF3F0;
+  --tone-salvia-edge: #A8B9B0;
   --tone-salvia-input: #FBFDFC;
   --field-bg: var(--surface);
   --shadow-float: 0 4px 12px rgb(3 27 58 / 0.08), 0 20px 48px -12px rgb(3 27 58 / 0.28);
-  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2338577E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 /* Nombres que usan los componentes (bg-pos-card, text-pos-slate…), siempre a partir de los de arriba. */
@@ -74,12 +76,15 @@
   --pos-input: var(--field-bg); /* campos y tarjetas de producto */
   --pos-fill: var(--ordina-ice);
   --pos-shift: var(--ordina-ice); /* píldora con el turno abierto */
+  --pos-hover: var(--surface-hover);
   --pos-edge: var(--border);
   --pos-field: var(--border-strong);
-  --pos-line: #EBF0F8; /* divisores dentro de una tarjeta */
+  --pos-line: #E2E8F0; /* divisores dentro de una tarjeta */
   --pos-brand: var(--ordina-blue);
   --pos-brand-hover: var(--ordina-blue-hover);
   --pos-brand-soft: var(--ordina-ice);
+  --pos-brand-soft-hover: color-mix(in srgb, var(--pos-brand-soft) 85%, var(--ordina-blue));
+  --pos-brand-edge: var(--ordina-ice-edge);
   --pos-brand-ink: var(--ordina-blue-hover);
   --pos-link: var(--ordina-blue);
   --pos-cyan: var(--ordina-cyan);
@@ -111,9 +116,6 @@
   --pos-chart-3: var(--ordina-navy-secondary);
   --pos-chart-4: #8FC4F7;
   --pos-chart-5: var(--border-strong); /* "Otros" */
-  --pos-age-1: #A9D2FB; /* por cobrar: 30 días o menos */
-  --pos-age-2: #4B9BF5; /* 31 a 60 días */
-  --pos-age-3: var(--ordina-blue-hover); /* más de 60 días */
 }
 
 /* Menú lateral. `wide:` es el menú completo (computadora y sin contraer); sin él, la franja de iconos (tableta o "Solo iconos").
@@ -143,12 +145,15 @@
   --color-pos-input: var(--pos-input);
   --color-pos-fill: var(--pos-fill);
   --color-pos-shift: var(--pos-shift);
+  --color-pos-hover: var(--pos-hover);
   --color-pos-edge: var(--pos-edge);
   --color-pos-field: var(--pos-field);
   --color-pos-line: var(--pos-line);
   --color-pos-brand: var(--pos-brand);
   --color-pos-brand-hover: var(--pos-brand-hover);
   --color-pos-brand-soft: var(--pos-brand-soft);
+  --color-pos-brand-soft-hover: var(--pos-brand-soft-hover);
+  --color-pos-brand-edge: var(--pos-brand-edge);
   --color-pos-brand-ink: var(--pos-brand-ink);
   --color-pos-link: var(--pos-link);
   --color-pos-cyan: var(--pos-cyan);
@@ -224,48 +229,51 @@
    El tono se guarda aparte del modo: en oscuro no se aplica, pero vuelve al regresar al claro. */
 @media screen {
   :root[data-tone]:not([data-theme="dark"]):has([data-panel]) {
-    --text-muted: #48607F; /* más oscuro para leerse sobre fondos con color */
-    --pos-brand-ink: #064BAC;
-    --pos-link: #0756C7;
-    --success-ink: #045C41;
-    --danger-ink: #A81F2B;
-    --warning-ink: #704507;
+    --text-muted: #3F4E63; /* más oscuro para leerse sobre fondos con color */
+    --pos-brand-ink: #003E99;
+    --pos-link: #0047B3;
+    --success-ink: #044D37;
+    --danger-ink: #951A25;
+    --warning-ink: #5F3A05;
   }
   :root[data-tone="piedra"]:not([data-theme="dark"]):has([data-panel]) {
     --background: var(--tone-piedra-bg);
     --surface: var(--tone-piedra-card);
     --border: var(--tone-piedra-edge);
     --field-bg: var(--tone-piedra-input);
-    --border-strong: #CBC3B6;
-    --surface-secondary: #F0EDE6;
-    --pos-line: #E6E1D8;
-    --pos-fill: #E6E7E8;
+    --border-strong: #978B79;
+    --surface-secondary: #E8E2D8;
+    --surface-hover: #DED6CA;
+    --pos-line: #D9D1C5;
+    --pos-fill: #DCDFE4;
     --pos-shift: var(--pos-fill);
-    --pos-brand-soft: #E1E8F3;
+    --pos-brand-soft: #D3E0F5;
   }
   :root[data-tone="pizarra"]:not([data-theme="dark"]):has([data-panel]) {
     --background: var(--tone-pizarra-bg);
     --surface: var(--tone-pizarra-card);
     --border: var(--tone-pizarra-edge);
     --field-bg: var(--tone-pizarra-input);
-    --border-strong: #B9C4D4;
-    --surface-secondary: #E9EDF3;
-    --pos-line: #DCE2EB;
-    --pos-fill: #DEE7F3;
+    --border-strong: #7F8FA6;
+    --surface-secondary: #DFE5ED;
+    --surface-hover: #D3DBE6;
+    --pos-line: #CBD4E0;
+    --pos-fill: #D0DDEE;
     --pos-shift: #CDEFDD;
-    --pos-brand-soft: #D8E6FA;
+    --pos-brand-soft: #CADDF8;
   }
   :root[data-tone="salvia"]:not([data-theme="dark"]):has([data-panel]) {
     --background: var(--tone-salvia-bg);
     --surface: var(--tone-salvia-card);
     --border: var(--tone-salvia-edge);
     --field-bg: var(--tone-salvia-input);
-    --border-strong: #B7C5BE;
-    --surface-secondary: #EAF0ED;
-    --pos-line: #DCE4E0;
-    --pos-fill: #DEE9EA;
+    --border-strong: #7C9086;
+    --surface-secondary: #DEE7E2;
+    --surface-hover: #D2DED8;
+    --pos-line: #C9D5CE;
+    --pos-fill: #D0E0E1;
     --pos-shift: #CFEBDC;
-    --pos-brand-soft: #DBE8F6;
+    --pos-brand-soft: #CDDFF3;
   }
   /* Oscuro: azul marino, no negro. */
   :root[data-theme="dark"]:has([data-panel]) {
@@ -273,6 +281,7 @@
     --background: #0A1628;
     --surface: #12233F;
     --surface-secondary: #172B4B;
+    --surface-hover: #1C3358;
     --field-bg: #0E1D36;
     --border: #263C61;
     --border-strong: #3A5480;
@@ -280,6 +289,7 @@
     --text-secondary: #B7C8E4;
     --text-muted: #96ACCF;
     --ordina-ice: #1C345B;
+    --ordina-ice-edge: #2F5A96;
     --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 18px -10px rgb(0 0 0 / 0.6);
     --shadow-hover: 0 2px 4px rgb(0 0 0 / 0.35), 0 14px 28px -12px rgb(0 0 0 / 0.7);
     --shadow-float: 0 4px 12px rgb(0 0 0 / 0.4), 0 20px 48px -12px rgb(0 0 0 / 0.75);
@@ -304,9 +314,6 @@
     --pos-chart-3: #D5E3FA;
     --pos-chart-4: #6C8FC4;
     --pos-chart-5: #3A5480;
-    --pos-age-1: #3D6FB5;
-    --pos-age-2: #62A8F8;
-    --pos-age-3: #CBE2FF;
     --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B7C8E4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
   /* El autocompletado del navegador pinta el campo de claro: se cubre con el color del campo. */
@@ -358,7 +365,7 @@ body {
 }
 
 ::selection {
-  background: rgb(8 102 232 / 0.2);
+  background: rgb(0 102 255 / 0.2);
 }
 
 @layer base {
@@ -375,7 +382,7 @@ body {
     transition: background-color 150ms;
   }
   table:not(.table-fixed) tbody tr:hover {
-    background: var(--surface-secondary);
+    background: var(--surface-hover);
   }
 }
 
@@ -415,8 +422,8 @@ body {
   /* Curvas de luz al pie del menú lateral. */
   .navy-curves {
     background:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 246 230' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop stop-color='%230866E8' stop-opacity='.1'/%3E%3Cstop offset='1' stop-color='%230866E8' stop-opacity='.55'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%23031B3A' stop-opacity='.7'/%3E%3Cstop offset='1' stop-color='%230866E8' stop-opacity='.75'/%3E%3C/linearGradient%3E%3ClinearGradient id='c'%3E%3Cstop stop-color='%2316BCEB' stop-opacity='.15'/%3E%3Cstop offset='1' stop-color='%2316BCEB' stop-opacity='.9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 170C70 105 150 60 246 40V230H0Z' fill='url(%23a)'/%3E%3Cpath d='M0 170C70 105 150 60 246 40' fill='none' stroke='url(%23c)' stroke-width='1.5'/%3E%3Cpath d='M36 230C70 150 130 80 246 40V230Z' fill='url(%23b)'/%3E%3C/svg%3E") bottom / 100% 14.5rem no-repeat,
-      radial-gradient(18rem 14rem at 100% 100%, rgb(8 102 232 / 0.45), transparent 75%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 246 230' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop stop-color='%230066FF' stop-opacity='.1'/%3E%3Cstop offset='1' stop-color='%230066FF' stop-opacity='.55'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%23031B3A' stop-opacity='.7'/%3E%3Cstop offset='1' stop-color='%230066FF' stop-opacity='.75'/%3E%3C/linearGradient%3E%3ClinearGradient id='c'%3E%3Cstop stop-color='%2316BCEB' stop-opacity='.15'/%3E%3Cstop offset='1' stop-color='%2316BCEB' stop-opacity='.9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 170C70 105 150 60 246 40V230H0Z' fill='url(%23a)'/%3E%3Cpath d='M0 170C70 105 150 60 246 40' fill='none' stroke='url(%23c)' stroke-width='1.5'/%3E%3Cpath d='M36 230C70 150 130 80 246 40V230Z' fill='url(%23b)'/%3E%3C/svg%3E") bottom / 100% 14.5rem no-repeat,
+      radial-gradient(18rem 14rem at 100% 100%, rgb(0 102 255 / 0.45), transparent 75%),
       linear-gradient(180deg, var(--ordina-navy) 0%, var(--ordina-navy) 55%, var(--ordina-navy-secondary) 100%);
   }
 }
