@@ -452,8 +452,8 @@ export function MobileTabBar() {
               className="flex h-15 w-full flex-col items-center justify-end gap-0.5 rounded-2xl pb-2 text-label font-bold text-pos-brand-ink">
               <span
                 className={cx(
-                  "-mt-6 flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-4 border-pos-card bg-pos-mango text-pos-on-mango shadow-float",
-                  activeId === CHARGE.id && "ring-3 ring-pos-mango/50",
+                  "-mt-6 flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-4 border-pos-card bg-pos-brand text-white shadow-float",
+                  activeId === CHARGE.id && "ring-3 ring-pos-brand/40",
                 )}
               >
                 <Charge aria-hidden className="h-6 w-6" strokeWidth={2} />
