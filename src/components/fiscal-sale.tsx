@@ -136,7 +136,7 @@ const RECEIPT_ORDER: SaleKind[] = ["CREDITO_FISCAL", "GUBERNAMENTAL", "REGIMENES
 function SetupNotice({ children }: { children: ReactNode }) {
   const { canManage } = useBusiness();
   return (
-    <div role="status" className="rounded-xl bg-pos-amber-soft px-3.5 py-3 text-[13px] text-pos-amber-ink">
+    <div role="status" className="rounded-xl bg-pos-amber-soft px-3.5 py-3 text-label text-pos-amber-ink">
       <p>{children}</p>
       {canManage ? (
         <a href="/impuestos#configuracion" target="_blank" rel="noopener" className="mt-1 inline-block font-semibold underline underline-offset-2">

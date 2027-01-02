@@ -99,14 +99,14 @@ export function Recibidos({ notify, refreshSetup }: TabProps) {
                   {d.approval_status === "PENDING" ? <Badge tone="warn">Por responder</Badge> : <Badge tone={d.approval_status === "APPROVED" ? "ok" : "danger"}>{d.approval_status === "APPROVED" ? "Aprobado" : "Rechazado"}</Badge>}
                   {d.approval_status !== "PENDING" && <Badge tone={DGII_LABEL[d.dgii_status].tone}>{DGII_LABEL[d.dgii_status].label}</Badge>}
                 </p>
-                <p className="mt-0.5 text-[13px] break-words text-pos-slate">
+                <p className="mt-0.5 text-label break-words text-pos-slate">
                   {isoToText(d.issued_on)} · {d.issuer_name} · {formatTaxId(d.issuer_rnc)} · {ECF_TYPES[d.doc_type as EcfType] ?? d.doc_type}
                 </p>
-                <p className="text-[13px] text-pos-slate">
+                <p className="text-label text-pos-slate">
                   Total <span className="font-semibold text-pos-ink tabular-nums">{formatRD(d.total_cents)}</span> · ITBIS {formatRD(d.itbis_cents)}
                 </p>
-                {d.rejection_reason && <p className="text-[13px] break-words">Motivo: {d.rejection_reason}</p>}
-                {d.dgii_message && d.dgii_status !== "ACCEPTED" && <p className="text-[13px] break-words text-pos-slate">{d.dgii_message}</p>}
+                {d.rejection_reason && <p className="text-label break-words">Motivo: {d.rejection_reason}</p>}
+                {d.dgii_message && d.dgii_status !== "ACCEPTED" && <p className="text-label break-words text-pos-slate">{d.dgii_message}</p>}
               </div>
               {d.approval_status === "PENDING" ? (
                 <div className="flex gap-2">

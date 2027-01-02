@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowDownLeft, ArrowUpRight, Scale } from "lucide-react";
 import { PERIODS } from "@/lib/business";
 import { describeDifference, formatRD } from "@/lib/money";
 import { formatBusinessDate } from "@/lib/time";
@@ -39,9 +38,9 @@ export function FlujoView() {
           ) : (
             <div className={cx("flex flex-col gap-4 sm:gap-5", loading && "opacity-60")}>
               <div className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-3">
-                <Kpi tone="income" icon={ArrowDownLeft} label="Entró" value={formatRD(received)} sub={deposits === 0 ? `Efectivo ${formatRD(t.sales_cash_cents)}` : `Ventas ${formatRD(received - deposits)} · Abonos ${formatRD(deposits)}`} />
-                <Kpi tone="expense" icon={ArrowUpRight} label="Salió" value={formatRD(t.expenses_total_cents)} sub={`De caja ${formatRD(t.expenses_cash_cents)}`} />
-                <Kpi icon={Scale} label="Flujo neto" value={formatRD(received - t.expenses_total_cents)} sub="Entró menos salió" />
+                <Kpi tone="income" label="Entró" value={formatRD(received)} sub={deposits === 0 ? `Efectivo ${formatRD(t.sales_cash_cents)}` : `Ventas ${formatRD(received - deposits)} · Abonos ${formatRD(deposits)}`} />
+                <Kpi tone="expense" label="Salió" value={formatRD(t.expenses_total_cents)} sub={`De caja ${formatRD(t.expenses_cash_cents)}`} />
+                <Kpi label="Flujo neto" value={formatRD(received - t.expenses_total_cents)} sub="Entró menos salió" />
               </div>
               <Card>
                 <CardTitle action={<Legend items={[{ color: "var(--pos-brand)", label: "Ingresos" }, { color: "var(--pos-expense)", label: "Egresos" }]} />}>Ingresos y egresos</CardTitle>

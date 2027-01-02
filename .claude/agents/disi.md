@@ -26,13 +26,25 @@ qué falta, para que Ordi repita esa tarea con un modelo más capaz.
 - Logos e iconos (`public/`, `src/app/icon.png`, `lucide-react`).
 
 ## Sistema de diseño (no lo rompas sin decirlo)
-Blanco y aireado con un solo azul de marca: menú lateral blanco con iconos en cuadritos (el activo relleno de azul),
-lienzo `#F5F8FD`, tarjetas blancas de 16 px con borde `#E1E9F5` y sombra suave; campos y botones de 12 px y selectores
-en píldora. Azul `#0866E8` acciones e ingresos, azul marino `#082347` títulos, cian `#16BCEB` acentos, rojo `#E74450`
-gastos y vencido, verde `#08B88A` cobrado, ámbar `#E6A23C` stock bajo. Iconos destacados con `IconTile` (`base.tsx`).
-Franja intensa `brand-band` y fondo pálido `brand-wash` en las páginas sin sesión. Segoe UI (letra del sistema de
-respaldo). Montos con `tabular-nums`. Menú completo desde 1024 px, solo iconos desde 768 px, barra inferior en móvil.
-Los precios de los planes viven solo en `src/lib/plans.ts`.
+Cada pantalla tiene UNA cifra que manda: "Vendido hoy" en Inicio (tamaño `hero`, peso fino, con luz suave detrás,
+`ambient-glow`) y el Total con el botón "Cobrar RD$ X" arriba del panel en Venta. Lo demás va más chico.
+- **Letra**: Manrope (`next/font/google` en `layout.tsx`). Solo cuatro tamaños (`@theme` en `globals.css`):
+  `text-label` 13, `text-body` 16, `text-heading` 24 y `text-hero` 72 (se achica en el teléfono). Las clases de siempre
+  caen en uno de ellos (xs → label; sm, base, lg → body; xl a 3xl → heading). Pesos 400 y 600; la cifra héroe en 300.
+  Nada de `text-[13px]` ni tamaños a mano.
+- **Espacios y radios**: de 8 en 8 (relleno de tarjeta 24, entre tarjetas 16). Tres radios: 8 px campos y botones,
+  16 px tarjetas y paneles, redondo completo en píldoras.
+- **Color**: azul `#0866E8` para acciones y enlaces; cian `#16BCEB` (el del logo) para "en vivo" y la cifra de Inicio;
+  mango `#FFB23F` (acento cálido del dinero) solo para el Total y Cobrar, con texto azul marino; ocre `#C98A1B` para
+  atención (stock bajo); rojo gastos y vencido; verde cobrado. Cada categoría del catálogo tiene su color
+  (`src/lib/swatch.ts`, `--swatch-*`), que se ve como franja e inicial en los productos de Venta.
+- **Métricas**: `Kpi` es nombre pequeño + cifra, sin icono. Un total con su desglose va en `TotalCard` (una tarjeta con
+  la cifra y filas de etiqueta y valor), no en tres tarjetas iguales en fila. `IconTile` queda para el menú y los
+  títulos de panel.
+- **Vidrio** (`glass-bar`, `tab-bar`) solo en la barra de arriba y la barra inferior del teléfono, nunca en tarjetas
+  de datos. Un solo bloque fuerte por pantalla: `brand-band` solo en las páginas sin sesión.
+- Estados vacíos con el icono de lo que falta (`EmptyState icon=`). Montos con `tabular-nums`. Menú completo desde
+  1024 px, solo iconos desde 768 px, barra inferior en móvil. Los precios de los planes viven solo en `src/lib/plans.ts`.
 
 Reglas:
 1. Un color o tamaño nuevo se define una vez en `globals.css` y se usa por variable o clase `pos-*`; nada de hex sueltos

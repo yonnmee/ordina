@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, Ban, Check, Receipt, Wallet } from "lucide-react";
+import { Ban, Check } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
@@ -13,7 +13,7 @@ import { CategoryDialog, useCategories } from "./categories";
 import { useBusiness } from "./business-context";
 import { ScanButton, ScanWarnings, useScanEnabled } from "./document-scan";
 import { useShift } from "./shift-context";
-import { Alert, Badge, Button, Card, CardTitle, cx, Empty, Field, Input, Kpi, MoneyInput, QtyInput, Segmented, Select, useToast, VoidDialog, Amount, SearchInput } from "./ui";
+import { Alert, Badge, Button, Card, CardTitle, cx, Empty, Field, Input, TotalCard, MoneyInput, QtyInput, Segmented, Select, useToast, VoidDialog, Amount, SearchInput } from "./ui";
 import { useApi } from "./use-api";
 
 type SourceFilter = "all" | PaymentSource;
@@ -132,11 +132,16 @@ export function GastosView() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
-            <Kpi tone="expense" icon={Receipt} label="Total gastos del turno" value={formatRD(kpiTotal)} sub={`${active.length} ${active.length === 1 ? "gasto activo" : "gastos activos"}`} />
-            <Kpi icon={Wallet} label="Desde caja" value={formatRD(kpiCash)} />
-            <Kpi icon={ArrowLeftRight} label="Por transferencia" value={formatRD(kpiTransfer)} />
-          </div>
+          <TotalCard
+            label="Total gastos del turno"
+            value={formatRD(kpiTotal)}
+            sub={`${active.length} ${active.length === 1 ? "gasto activo" : "gastos activos"}`}
+            tone="expense"
+            rows={[
+              { label: "Desde caja", value: formatRD(kpiCash) },
+              { label: "Por transferencia", value: formatRD(kpiTransfer) },
+            ]}
+          />
 
           <Card className="min-w-0">
             <CardTitle>Gastos del turno</CardTitle>
@@ -151,10 +156,10 @@ export function GastosView() {
                     <li key={e.id} className={cx("flex items-start gap-3 px-5 py-3.5 text-sm", voided && "text-pos-slate")}>
                       <div className="min-w-0 flex-1">
                         <p className="leading-snug font-medium break-words">{e.description}</p>
-                        <p className="mt-0.5 text-[13px] text-pos-slate">
+                        <p className="mt-0.5 text-label text-pos-slate">
                           {formatTime(e.created_at)} · {e.category_name} · {PAYMENT_SOURCE_LABEL[e.payment_source]}
                         </p>
-                        {voided && <p className="text-[13px] break-words">Motivo: {e.void_reason}</p>}
+                        {voided && <p className="text-label break-words">Motivo: {e.void_reason}</p>}
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1">
                         <p className={cx("font-semibold whitespace-nowrap tabular-nums", voided ? "line-through" : "text-pos-ink")}>{formatRD(e.amount_cents)}</p>
@@ -225,7 +230,7 @@ export function GastosView() {
           <form className="flex flex-col gap-4 p-5" onSubmit={save}>
             {scanned ? (
               <div className="flex flex-col gap-2">
-                <div className="flex items-start justify-between gap-3 rounded-2xl bg-pos-brand-soft px-4 py-3 text-[13px] text-pos-brand-ink">
+                <div className="flex items-start justify-between gap-3 rounded-2xl bg-pos-brand-soft px-4 py-3 text-label text-pos-brand-ink">
                   <p>
                     <span className="font-semibold">Leído de la factura</span>
                     {[scanned.supplier, scanned.date].filter(Boolean).length > 0 && <> · {[scanned.supplier, scanned.date].filter(Boolean).join(" · ")}</>}
@@ -238,20 +243,20 @@ export function GastosView() {
                 <ScanWarnings warnings={scanned.warnings} />
               </div>
             ) : (
-              scanEnabled && <p className="text-[13px] text-pos-slate">¿Tienes la factura? Usa <span className="font-semibold">Escanear factura</span> y Ordina llena el formulario.</p>
+              scanEnabled && <p className="text-label text-pos-slate">¿Tienes la factura? Usa <span className="font-semibold">Escanear factura</span> y Ordina llena el formulario.</p>
             )}
             <Field label="Descripción">
               {(id) => <Input id={id} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={255} placeholder="Ej.: Harina 25 lb" />}
             </Field>
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
-                <label htmlFor="gasto-categoria" className="text-[0.8125rem] font-medium text-pos-slate">
+                <label htmlFor="gasto-categoria" className="text-label font-medium text-pos-slate">
                   Categoría
                 </label>
                 <button
                   type="button"
                   onClick={() => setNewCategoryOpen(true)}
-                  className="text-[0.8125rem] font-semibold text-pos-link underline-offset-2 hover:underline"
+                  className="text-label font-semibold text-pos-link underline-offset-2 hover:underline"
                 >
                   + Nueva categoría
                 </button>
@@ -281,7 +286,7 @@ export function GastosView() {
             </Field>
             <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-3">
               <div className="flex flex-col gap-1.5">
-                <span className="text-[0.8125rem] font-medium text-pos-slate">Cantidad</span>
+                <span className="text-label font-medium text-pos-slate">Cantidad</span>
                 <QtyInput min={1} value={qty} onChange={setQty} label="unidades del gasto" />
               </div>
               <Field label={qty > 1 ? "Monto por unidad" : `Monto (${getCurrencySymbol()})`}>{(id) => <MoneyInput id={id} value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>

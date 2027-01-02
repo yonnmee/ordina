@@ -38,7 +38,7 @@ export function PeriodSelect({ value, onChange, className }: { value: Period; on
         aria-label="Período"
         value={value}
         onChange={(e) => onChange(e.target.value as Period)}
-        className={cx(inputClass, "select-field cursor-pointer rounded-2xl border-pos-edge pl-11 font-medium shadow-card sm:h-11 sm:text-[0.9375rem]")}
+        className={cx(inputClass, "select-field cursor-pointer rounded-2xl border-pos-edge pl-11 font-medium shadow-card sm:h-11 sm:text-body")}
       >
         {PERIODS.map((p) => (
           <option key={p.value} value={p.value}>

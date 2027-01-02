@@ -33,9 +33,14 @@
   --danger: #E74450;
   --danger-bg: #FFF0F1;
   --danger-ink: #BF2734;
-  --warning: #E6A23C;
-  --warning-bg: #FFF7E7;
-  --warning-ink: #85540B;
+  /* Atención (stock bajo, vencido pronto): ocre, para no confundirse con el mango del dinero. */
+  --warning: #C98A1B;
+  --warning-bg: #FBF3E2;
+  --warning-ink: #7A4E08;
+  /* Acento cálido del dinero: el Total y el botón Cobrar. Con texto azul marino encima (contraste AA). */
+  --ordina-mango: #FFB23F;
+  --ordina-mango-hover: #F59E1C;
+  --ordina-mango-ink: #8A4B00;
   /* Tonos de Apariencia: lienzo, tarjetas, bordes y campos. La muestra de Ajustes usa estas mismas variables. */
   --tone-blanco-bg: #F5F8FD;
   --tone-blanco-card: #FFFFFF;
@@ -78,6 +83,12 @@
   --pos-brand-ink: var(--ordina-blue-hover);
   --pos-link: var(--ordina-blue);
   --pos-cyan: var(--ordina-cyan);
+  --pos-mango: var(--ordina-mango);
+  --pos-mango-hover: var(--ordina-mango-hover);
+  --pos-mango-ink: var(--ordina-mango-ink);
+  --pos-on-mango: #031B3A; /* texto sobre el botón mango, igual en claro y oscuro */
+  /* Brillo suave detrás de la cifra principal de Inicio (luz ambiental). */
+  --pos-glow: radial-gradient(60% 90% at 12% 0%, rgb(22 188 235 / 0.16), transparent 70%), radial-gradient(50% 80% at 100% 100%, rgb(255 178 63 / 0.12), transparent 70%);
   --pos-navy: var(--ordina-navy);
   --pos-navy-2: var(--ordina-navy-secondary);
   --pos-scrim: var(--ordina-navy); /* fondo detrás de una ventana */
@@ -141,6 +152,10 @@
   --color-pos-brand-ink: var(--pos-brand-ink);
   --color-pos-link: var(--pos-link);
   --color-pos-cyan: var(--pos-cyan);
+  --color-pos-mango: var(--pos-mango);
+  --color-pos-mango-hover: var(--pos-mango-hover);
+  --color-pos-mango-ink: var(--pos-mango-ink);
+  --color-pos-on-mango: var(--pos-on-mango);
   --color-pos-navy: var(--pos-navy);
   --color-pos-navy-2: var(--pos-navy-2);
   --color-pos-scrim: var(--pos-scrim);
@@ -158,17 +173,44 @@
   --color-pos-warn: var(--pos-warn);
   --color-pos-amber-soft: var(--pos-amber-soft);
   --color-pos-amber-ink: var(--pos-amber-ink);
-  /* 16 px en tarjetas, 18 px en paneles grandes, 12 px en campos y botones. */
+  /* Tres radios: 8 px campos y botones, 16 px tarjetas y paneles, redondo completo (rounded-full) en píldoras. */
   --radius-card: 16px;
-  --radius-panel: 20px;
-  --radius-2xl: 14px;
-  --radius-xl: 12px;
-  --radius-lg: 10px;
+  --radius-panel: 16px;
+  --radius-2xl: 16px;
+  --radius-xl: 8px;
+  --radius-lg: 8px;
+  --radius-md: 8px;
   --shadow-card: var(--shadow-card);
   --shadow-hover: var(--shadow-hover);
   --shadow-float: var(--shadow-float);
-  --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
-  /* Titulares de la bienvenida: crecen con la pantalla. */
+  /* Manrope (layout.tsx, servida desde nuestro propio servidor); si no carga, la del sistema. */
+  --font-sans: var(--font-manrope), "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  /* Escala de letra: solo cuatro tamaños. label 13 (etiquetas y datos secundarios), body 16 (texto),
+     heading 24 (títulos y cifras de tarjeta) y hero 72 (la cifra principal de la pantalla; más chica en el teléfono).
+     Las clases de Tailwind de siempre caen en uno de los cuatro: xs → label; sm, base, lg → body; xl a 3xl → heading. */
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.125rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-heading: 1.5rem;
+  --text-heading--line-height: 2rem;
+  --text-hero: clamp(3rem, 1.6rem + 5vw, 4.5rem);
+  --text-hero--line-height: 1;
+  --text-xs: var(--text-label);
+  --text-xs--line-height: var(--text-label--line-height);
+  --text-sm: var(--text-body);
+  --text-sm--line-height: var(--text-body--line-height);
+  --text-base: var(--text-body);
+  --text-base--line-height: var(--text-body--line-height);
+  --text-lg: var(--text-body);
+  --text-lg--line-height: var(--text-body--line-height);
+  --text-xl: var(--text-heading);
+  --text-xl--line-height: var(--text-heading--line-height);
+  --text-2xl: var(--text-heading);
+  --text-2xl--line-height: var(--text-heading--line-height);
+  --text-3xl: var(--text-heading);
+  --text-3xl--line-height: var(--text-heading--line-height);
+  /* Titulares de la bienvenida (páginas sin sesión): crecen con la pantalla. */
   --text-display: clamp(2rem, 1.2rem + 2.6vw, 3.25rem);
   --text-title: clamp(1.625rem, 1.2rem + 1.4vw, 2.25rem);
   /* Ancho del menú lateral. En rem, para que crezca si el navegador usa letra grande. */
@@ -256,6 +298,9 @@
     --pos-navy-2: #395B91;
     --pos-scrim: #020914;
     --pos-switch: #5F7DB0;
+    --pos-mango-ink: #FFC874;
+    /* De noche el brillo se nota más: es lo que da el ambiente. */
+    --pos-glow: radial-gradient(60% 90% at 12% 0%, rgb(22 188 235 / 0.28), transparent 70%), radial-gradient(50% 80% at 100% 100%, rgb(255 178 63 / 0.18), transparent 70%);
     --pos-chart-3: #D5E3FA;
     --pos-chart-4: #6C8FC4;
     --pos-chart-5: #3A5480;
@@ -276,6 +321,24 @@
   :root[data-size="90"]:has([data-panel]) { font-size: 90%; }
   :root[data-size="110"]:has([data-panel]) { font-size: 110%; }
   :root[data-size="125"]:has([data-panel]) { font-size: 125%; }
+}
+
+/* Colores de categoría (src/lib/swatch.ts): una franja y la inicial en cada producto de Venta. El fondo y la letra se mezclan
+   con la tarjeta y el texto, así se leen igual en claro, en oscuro y con cualquier tono. */
+[data-swatch-index="0"] { --sw: #F0643C; }
+[data-swatch-index="1"] { --sw: #F59E1C; }
+[data-swatch-index="2"] { --sw: #6FA80F; }
+[data-swatch-index="3"] { --sw: #12B886; }
+[data-swatch-index="4"] { --sw: #16BCEB; }
+[data-swatch-index="5"] { --sw: #3B6FE8; }
+[data-swatch-index="6"] { --sw: #8B5CF6; }
+[data-swatch-index="7"] { --sw: #E64985; }
+@layer components {
+  .swatch-stripe { background: var(--sw); }
+  .swatch-chip {
+    background: color-mix(in srgb, var(--sw) 18%, var(--surface));
+    color: color-mix(in srgb, var(--sw) 55%, var(--text-primary));
+  }
 }
 
 /* Muestra de cada tono en Ajustes: se ve con sus colores aunque haya otro puesto. */
@@ -317,13 +380,30 @@ body {
 }
 
 @layer components {
-  /* Barra inferior móvil: cápsula blanca flotante. */
+  /* Vidrio: solo en la barra de arriba y en la barra inferior del teléfono, para que el contenido pase por debajo.
+     Nunca en tarjetas con datos (baja el contraste). Donde el navegador no desenfoca, queda sólida. */
+  .glass-bar,
+  .tab-bar {
+    background: var(--surface);
+  }
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .glass-bar,
+    .tab-bar {
+      background: color-mix(in srgb, var(--surface) 80%, transparent);
+      -webkit-backdrop-filter: blur(16px) saturate(1.5);
+      backdrop-filter: blur(16px) saturate(1.5);
+    }
+  }
+  /* Barra inferior móvil: cápsula flotante. */
   .tab-bar {
     bottom: max(0.75rem, env(safe-area-inset-bottom) - 0.5rem);
     border: 1px solid var(--border-strong);
     border-radius: 1.5rem;
-    background: var(--surface);
     box-shadow: var(--shadow-float);
+  }
+  /* Luz ambiental detrás de la cifra principal de Inicio. */
+  .ambient-glow {
+    background-image: var(--pos-glow);
   }
   /* Franja de color intenso y fondo pálido de las páginas sin sesión. */
   .brand-band {

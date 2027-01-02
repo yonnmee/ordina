@@ -73,7 +73,7 @@ function ZDetail({ query }: { query: string }) {
                 <p className="font-semibold">
                   {k.type} · {k.label}
                 </p>
-                <p className="text-[13px] break-words text-pos-slate">
+                <p className="text-label break-words text-pos-slate">
                   {k.issued} {k.issued === 1 ? "emitido" : "emitidos"}{k.voided > 0 ? `, ${k.voided} ${k.voided === 1 ? "anulado" : "anulados"}` : ""} · {k.first_ncf}
                   {k.last_ncf !== k.first_ncf && ` a ${k.last_ncf}`}
                 </p>

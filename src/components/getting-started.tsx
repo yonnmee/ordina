@@ -1,6 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, DoorOpen, Package, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import type { CatalogItem, Shift } from "@/lib/types";
 import { useBusiness } from "./business-context";
@@ -21,9 +21,9 @@ export function GettingStarted() {
   if (products === null || shiftsEver === null || shiftLoading) return null;
   const hasShift = !!shift || shiftsEver > 0;
   const steps = [
-    { done: products > 0, name: "Crear tu primer producto", title: "Aún no tienes productos en tu catálogo", text: "Crea tu primer producto para empezar a vender.", href: "/catalogo", cta: canManage ? "Crear mi primer producto" : "Ver catálogo" },
-    { done: hasShift, name: "Abrir tu primer turno", title: "No hay un turno abierto", text: "Abre tu primer turno para registrar ventas.", href: "/flujo-de-caja", cta: "Abrir mi primer turno" },
-    { done: (totals?.sales_count ?? 0) > 0 || shiftsEver > 1, name: "Registrar tu primera venta", title: "Todavía no registras ventas", text: "Toca Cobrar, elige los productos y confirma el pago.", href: "/venta", cta: "Ir a Ventas" },
+    { done: products > 0, name: "Crear tu primer producto", icon: Package, title: "Aún no tienes productos en tu catálogo", text: "Crea tu primer producto para empezar a vender.", href: "/catalogo", cta: canManage ? "Crear mi primer producto" : "Ver catálogo" },
+    { done: hasShift, name: "Abrir tu primer turno", icon: DoorOpen, title: "No hay un turno abierto", text: "Abre tu primer turno para registrar ventas.", href: "/flujo-de-caja", cta: "Abrir mi primer turno" },
+    { done: (totals?.sales_count ?? 0) > 0 || shiftsEver > 1, name: "Registrar tu primera venta", icon: ShoppingBag, title: "Todavía no registras ventas", text: "Toca Cobrar, elige los productos y confirma el pago.", href: "/venta", cta: "Ir a Ventas" },
   ];
   const pending = steps.find((s) => !s.done);
   if (!pending) return null;
@@ -32,7 +32,7 @@ export function GettingStarted() {
     <Card>
       <CardTitle>Primeros pasos</CardTitle>
       <div className="p-5">
-        <EmptyState title={pending.title} text={pending.text} action={<Link href={pending.href} className={linkButtonClass}>{pending.cta}</Link>} />
+        <EmptyState icon={pending.icon} title={pending.title} text={pending.text} action={<Link href={pending.href} className={linkButtonClass}>{pending.cta}</Link>} />
       </div>
       <ol className="divide-y divide-pos-line border-t border-pos-line">
         {steps.map((s, i) => (

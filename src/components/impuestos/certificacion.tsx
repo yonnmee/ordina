@@ -252,8 +252,8 @@ function Steps({ progress }: { progress: DgiiProgress }) {
                       {isDone ? <Check className="h-5 w-5" strokeWidth={2.6} /> : Badge ? <Badge className="h-5 w-5" /> : (s.badge as number)}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[0.9375rem] leading-snug font-semibold text-pos-ink">{s.title}</span>
-                      <span className="block text-[0.8125rem] font-normal text-pos-slate">{s.where}</span>
+                      <span className="block text-body leading-snug font-semibold text-pos-ink">{s.title}</span>
+                      <span className="block text-label font-normal text-pos-slate">{s.where}</span>
                       <span className="sr-only">{isDone ? "Hecho" : "Pendiente"}</span>
                     </span>
                     <ChevronDown aria-hidden className={cx("h-5 w-5 shrink-0 text-pos-slate transition-transform", isOpen && "rotate-180")} />
@@ -264,7 +264,7 @@ function Steps({ progress }: { progress: DgiiProgress }) {
                     {s.body}
                     {s.actions && <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">{s.actions}</div>}
                     {AUTO_STEPS.includes(id) ? (
-                      <p className={cx("rounded-xl px-3 py-2 text-[0.8125rem]", isDone ? "bg-pos-ok-soft text-pos-ok-ink" : "bg-pos-soft")}>
+                      <p className={cx("rounded-xl px-3 py-2 text-label", isDone ? "bg-pos-ok-soft text-pos-ok-ink" : "bg-pos-soft")}>
                         {isDone ? "Hecho. " : ""}
                         {AUTO_NOTE[id]}
                       </p>
@@ -289,7 +289,7 @@ function Steps({ progress }: { progress: DgiiProgress }) {
           <CircleQuestionMark aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-pos-link" />
           <div>
             <p className="text-sm font-semibold text-pos-ink">¿Necesitas ayuda?</p>
-            <p className="text-[0.8125rem] text-pos-slate">Escríbenos y te orientamos con el paso en que estés.</p>
+            <p className="text-label text-pos-slate">Escríbenos y te orientamos con el paso en que estés.</p>
           </div>
         </div>
         <Support>Escribir por WhatsApp</Support>

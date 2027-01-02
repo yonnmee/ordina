@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, ChartColumn, ChartPie, ChevronRight, CircleDollarSign, HandCoins, Landmark, ReceiptText, ShoppingBag, TrendingUp, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Banknote, ChartColumn, ChartPie, ChevronRight, HandCoins, Landmark, ShoppingBag, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { accruedDaily, accruedHourly, customerTotals, orderBalance, orderDate, PERIODS, periodRange, receivablesByMonth, trendPercent, withSalesCustomers } from "@/lib/business";
@@ -23,14 +23,14 @@ const ORDERS_LIMIT = 300;
 function Panel({ title, icon: Icon, action, link, className, children }: { title: string; icon: LucideIcon; action?: ReactNode; link?: { href: string; label: string }; className?: string; children: ReactNode }) {
   return (
     <Card className={cx("flex min-w-0 flex-col", className)}>
-      <div className="mx-5 flex min-h-18 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-pos-line py-3">
+      <div className="mx-6 flex min-h-18 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-pos-line py-3">
         <h2 className="flex min-w-0 items-center gap-3 text-lg leading-snug font-semibold text-pos-ink">
           <IconTile icon={Icon} size="sm" />
           {title}
         </h2>
         {action}
       </div>
-      <div className="flex flex-1 flex-col gap-4 p-5">{children}</div>
+      <div className="flex flex-1 flex-col gap-4 p-6">{children}</div>
       {link && (
         <Link href={link.href} className="flex h-11 items-center justify-center gap-1 border-t border-pos-line text-sm font-semibold text-pos-link hover:text-pos-brand-ink">
           {link.label}
@@ -89,16 +89,15 @@ export function Details({ periodReport }: { periodReport: ReturnType<typeof useP
       {/* Columnas según el espacio que queda (@xl), no la pantalla: con "Tamaño" al 125 % los montos no caben en tres. */}
       <div className={cx("grid grid-cols-1 gap-3 @xl:grid-cols-6", loading && report && "opacity-60")}>
         <div className="@xl:col-span-2">
-          <Kpi href="/pedidos" icon={Wallet} label="Cuentas por cobrar" value={unpaid ? formatRD(unpaid.reduce((s, o) => s + orderBalance(o), 0)) : "—"} sub={pending} accent />
+          <Kpi href="/pedidos" label="Cuentas por cobrar" value={unpaid ? formatRD(unpaid.reduce((s, o) => s + orderBalance(o), 0)) : "—"} sub={pending} accent />
         </div>
         <div className="@xl:col-span-2">
-          <Kpi href="/transacciones" icon={TrendingUp} label="Ventas totales" value={money(t?.sales_total_cents)} sub={sub} trend={t && trendPercent(t.sales_total_cents, previous?.sales_total_cents)} />
+          <Kpi href="/transacciones" label="Ventas totales" value={money(t?.sales_total_cents)} sub={sub} trend={t && trendPercent(t.sales_total_cents, previous?.sales_total_cents)} />
         </div>
         <div className="@xl:col-span-2">
           {profit ? (
             <Kpi
               href="/reporte"
-              icon={CircleDollarSign}
               label="Utilidades"
               value={formatRD(profit.profit_cents)}
               sub={profit.free_sales_cents > 0 ? `${sub} · ${formatRD(profit.free_sales_cents)} vendidos sin costo` : sub}
@@ -107,7 +106,6 @@ export function Details({ periodReport }: { periodReport: ReturnType<typeof useP
           ) : (
             <Kpi
               href={uncosted > 0 ? "/catalogo" : "/reporte"}
-              icon={CircleDollarSign}
               label={productCosts ? "Balance" : "Utilidades"}
               value={money(t?.net_balance_cents)}
               sub={uncosted > 0 ? `Falta el costo de ${uncosted} ${uncosted === 1 ? "producto" : "productos"}` : productCosts ? sub : `Ventas menos gastos · ${sub}`}
@@ -116,10 +114,10 @@ export function Details({ periodReport }: { periodReport: ReturnType<typeof useP
           )}
         </div>
         <div className="@xl:col-span-3">
-          <Kpi href="/pedidos" icon={ReceiptText} label="Pedidos por cobrar" value={unpaid ? String(unpaid.length) : "—"} sub={pending} />
+          <Kpi href="/pedidos" label="Pedidos por cobrar" value={unpaid ? String(unpaid.length) : "—"} sub={pending} />
         </div>
         <div className="@xl:col-span-3">
-          <Kpi href="/pedidos" icon={Users} label="Clientes" value={customers ? `${customers.length}${partial ? "+" : ""}` : "—"} sub={`Pedidos y mostrador · ${sub}`} />
+          <Kpi href="/pedidos" label="Clientes" value={customers ? `${customers.length}${partial ? "+" : ""}` : "—"} sub={`Pedidos y mostrador · ${sub}`} />
         </div>
       </div>
 

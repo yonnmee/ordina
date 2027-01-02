@@ -200,7 +200,7 @@ export function IncomeExpenseChart({ report }: { report: Report }) {
 
 export function Legend({ items }: { items: { color: string; label: string }[] }) {
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem] text-pos-ink">
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-label text-pos-ink">
       {items.map((i) => (
         <li key={i.label} className="flex items-center gap-1.5">
           <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: i.color }} />
@@ -316,7 +316,7 @@ export function Ring({
       </svg>
       <ul className="flex max-w-72 min-w-0 flex-1 flex-col gap-2.5">
         {top.map((p, i) => (
-          <li key={p.label} className="flex items-start gap-2 text-[13px] leading-tight">
+          <li key={p.label} className="flex items-start gap-2 text-label leading-tight">
             <span className="mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: CATEGORY_COLORS[i] }} />
             <span className="min-w-0 flex-1">
               <span className="flex flex-wrap items-baseline justify-between gap-x-2 whitespace-nowrap tabular-nums">
