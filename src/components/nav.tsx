@@ -39,19 +39,18 @@ export function useSectionTitle(): string {
   return TITLES.find(([path]) => isUnder(pathname, path))?.[1] ?? "Ordina";
 }
 
-/** "Buenas tardes, Ana": saluda a la persona que entró a Ordina (o, si no se sabe, a quien abrió el turno). */
+/** "Buenas tardes, Ana": saluda a quien abrió el turno o, sin turno, a la cuenta (el negocio), igual que abajo en el menú. */
 export function useGreeting(): string {
-  const { shift } = useShift();
-  const { userName } = useBusiness();
+  const { shift, loading } = useShift();
+  const { business } = useBusiness();
   const [text, setText] = useState(() => greeting());
   // La pantalla puede quedar abierta todo el día: el saludo cambia con la hora.
   useEffect(() => {
     const id = setInterval(() => setText(greeting()), 60_000);
     return () => clearInterval(id);
   }, []);
-  // El nombre de quien entró; si no se sabe, el de quien abrió el turno.
-  const name = userName?.trim().split(/\s+/)[0] || shift?.opened_by;
-  return name ? `${text}, ${name}` : text;
+  // Mientras se consulta el turno no se pone nombre, para que no cambie a la vista.
+  return loading ? text : `${text}, ${shift?.opened_by ?? business.name}`;
 }
 
 const ROLE_LABEL = { OWNER: "Dueño", ADMIN: "Administrador", CASHIER: "Cajero" } as const;
@@ -64,7 +63,7 @@ export function useWho() {
   return { name, initial: name.trim().charAt(0).toUpperCase(), role: ROLE_LABEL[role] };
 }
 
-/** En Inicio no sale: el saludo va dentro de la franja de esa vista. */
+/** En Inicio no sale: ahí basta el saludo de la barra de arriba. */
 export function PageTitle() {
   const title = useSectionTitle();
   if (usePathname() === HOME.href) return null;
@@ -78,7 +77,7 @@ type Where = "side" | "drawer";
 
 const ITEM = "group flex min-h-12 w-full shrink-0 items-center rounded-xl text-body transition-colors";
 const itemShape = (where: Where) => (where === "drawer" ? "gap-3 px-2" : "justify-center wide:justify-start wide:gap-3 wide:px-2");
-const itemTone = (active: boolean) => (active ? "bg-pos-brand-soft font-bold text-pos-brand-ink" : "font-medium text-pos-slate hover:bg-pos-soft hover:text-pos-ink");
+const itemTone = (active: boolean) => (active ? "bg-pos-brand-soft font-bold text-pos-brand-ink ring-1 ring-pos-brand-edge ring-inset" : "font-medium text-pos-slate hover:bg-pos-hover hover:text-pos-ink");
 const labelShape = (where: Where) => (where === "drawer" ? "min-w-0 flex-1 text-left" : "sr-only wide:not-sr-only wide:min-w-0 wide:flex-1 wide:text-left");
 
 /** El icono en su cuadro: azul lleno en la sección actual. */
@@ -226,7 +225,7 @@ function Entries({ entries, activeId, where, onDone }: { entries: NavEntry[]; ac
             "font-medium",
             holds ? "text-pos-brand-ink" : "text-pos-slate hover:text-pos-ink",
             where === "side" && holds && "bg-pos-brand-soft wide:bg-transparent",
-            flying ? "bg-pos-soft" : "hover:bg-pos-soft",
+            flying ? "bg-pos-soft" : "hover:bg-pos-hover",
           )}
         >
           <NavIcon id={group.id} active={holds} />
@@ -297,7 +296,7 @@ function Avatar({ initial }: { initial: string }) {
 
 /* ───────────── Menú lateral (tableta y computadora) ───────────── */
 
-const HEAD_BUTTON = "h-11 w-11 shrink-0 items-center justify-center rounded-lg text-pos-slate transition-colors hover:bg-pos-soft hover:text-pos-ink";
+const HEAD_BUTTON = "h-11 w-11 shrink-0 items-center justify-center rounded-lg text-pos-slate transition-colors hover:bg-pos-hover hover:text-pos-ink";
 
 /** Completo en computadora; franja de iconos en tableta o con "Solo iconos". Se puede ocultar del todo. */
 export function Sidebar() {
@@ -347,7 +346,7 @@ export function Sidebar() {
         <div className="hidden shrink-0 pt-1 wide:block">
           <SizeRow />
         </div>
-        <button type="button" aria-label="Tamaño" title="Tamaño" aria-expanded={!!sizeAt} onClick={(e) => setSizeAt(sizeAt ? null : e.currentTarget)} className={cx(ITEM, "justify-center text-pos-slate hover:bg-pos-soft hover:text-pos-ink wide:hidden")}>
+        <button type="button" aria-label="Tamaño" title="Tamaño" aria-expanded={!!sizeAt} onClick={(e) => setSizeAt(sizeAt ? null : e.currentTarget)} className={cx(ITEM, "justify-center text-pos-slate hover:bg-pos-hover hover:text-pos-ink wide:hidden")}>
           <ALargeSmall aria-hidden className="h-5 w-5" strokeWidth={1.8} />
         </button>
         {sizeAt && (
@@ -362,7 +361,7 @@ export function Sidebar() {
         <Popover
           label={`Cuenta de ${business.name}`}
           className="flex min-w-0 justify-center wide:flex-1"
-          buttonClassName="flex w-full min-w-0 items-center gap-2 rounded-lg p-0.5 text-left transition-colors hover:bg-pos-soft wide:pr-1.5"
+          buttonClassName="flex w-full min-w-0 items-center gap-2 rounded-lg p-0.5 text-left transition-colors hover:bg-pos-hover wide:pr-1.5"
           button={
             <>
               <Avatar initial={who.initial} />
@@ -379,11 +378,11 @@ export function Sidebar() {
             <p className="truncate text-sm font-semibold">{business.name}</p>
             <p className="text-xs text-pos-slate">{who.name === business.name ? "Sin turno abierto" : `Turno de ${who.name}`}</p>
           </div>
-          <Link href="/ajustes" className="flex h-11 items-center gap-3 px-4 text-sm font-medium hover:bg-pos-soft">
+          <Link href="/ajustes" className="flex h-11 items-center gap-3 px-4 text-sm font-medium hover:bg-pos-hover">
             <Settings aria-hidden className="h-[18px] w-[18px] text-pos-slate" strokeWidth={1.8} />
             Ajustes
           </Link>
-          <SupportButton className="flex h-11 w-full items-center gap-3 px-4 text-sm font-medium hover:bg-pos-soft" />
+          <SupportButton className="flex h-11 w-full items-center gap-3 px-4 text-sm font-medium hover:bg-pos-hover" />
         </Popover>
         <LogoutButton
           label="Salir"
@@ -515,13 +514,13 @@ function Drawer({ refDialog, open, onClose, activeId }: { refDialog: RefObject<H
           <nav aria-label="Secciones" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-3">
             <MenuEntries activeId={activeId} where="drawer" onDone={onClose} />
             <hr className="mx-2 my-2 shrink-0 border-pos-edge" />
-            <SupportButton className={cx(ITEM, "gap-3 px-3 font-medium text-pos-slate hover:bg-pos-soft")} />
+            <SupportButton className={cx(ITEM, "gap-3 px-3 font-medium text-pos-slate hover:bg-pos-hover")} />
             <SizeRow />
             <div className="flex shrink-0 items-center justify-between pl-3">
               <span className="text-sm text-pos-muted">Modo oscuro</span>
               <ThemeToggle />
             </div>
-            <LogoutButton label="Salir" className={cx(ITEM, "gap-3 px-3 font-medium text-pos-slate hover:bg-pos-soft")} />
+            <LogoutButton label="Salir" className={cx(ITEM, "gap-3 px-3 font-medium text-pos-slate hover:bg-pos-hover")} />
           </nav>
         </div>
       )}

@@ -111,7 +111,7 @@ export function Comprobantes({ period, notify, refreshSetup }: TabProps) {
         <ul className="divide-y divide-pos-line">
           {data.receipts.map((r) => (
             <li key={r.id}>
-              <button type="button" onClick={() => setOpenId(r.id)} className="flex w-full items-center gap-3 px-5 py-3.5 text-left text-sm transition-colors hover:bg-pos-soft">
+              <button type="button" onClick={() => setOpenId(r.id)} className="flex w-full items-center gap-3 px-5 py-3.5 text-left text-sm transition-colors hover:bg-pos-hover">
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="font-semibold">{r.ncf}</span>

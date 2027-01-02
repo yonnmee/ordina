@@ -5,6 +5,7 @@ import type { DgiiProgress } from "@/lib/dgii-steps";
 import { businessDateToday } from "@/lib/time";
 import { useBusiness } from "../business-context";
 import { useGreeting } from "../nav";
+import { useShift } from "../shift-context";
 import { useApi } from "../use-api";
 
 /** "martes 29 de diciembre" (en minúscula: va después del saludo). */
@@ -13,14 +14,16 @@ function longDate(date: string): string {
 }
 
 /**
- * Saludo con el nombre y la fecha, pequeño y pegado a "Vendido hoy" (live.tsx), que es lo que manda en Inicio.
- * El buscador de funciones está en la barra de arriba, en todas las pantallas.
+ * Saludo de Inicio, solo en teléfono: ahí la barra de arriba lleva el título y no le queda espacio. En tableta y
+ * computadora va en esa barra (top-bar.tsx). Sin turno abierto, solo el saludo; con turno, también la fecha.
  */
 export function Hero() {
   const hello = useGreeting();
+  const { shift } = useShift();
   return (
-    <p className="no-print text-label text-pos-slate">
-      <span className="font-semibold text-pos-ink">{hello}</span> · {longDate(businessDateToday())}
+    <p className="no-print text-label text-pos-slate md:hidden">
+      <span className="font-semibold text-pos-ink">{hello}</span>
+      {shift && ` · ${longDate(businessDateToday())}`}
     </p>
   );
 }

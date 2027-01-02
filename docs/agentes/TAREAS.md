@@ -22,6 +22,9 @@ en su informe; no lo arregla por su cuenta.
 
 ## Disi — diseño y UI
 
+- [x] **D9. Inicio más corto y más contraste.** Fuera "Más detalles" (tarjetas y selector de período) y los cuadros "Cuentas por cobrar" y
+  "Ventas" de las gráficas, que ahora son siempre del mes. El saludo va en la barra de arriba (en teléfono, sobre "Vendido hoy"): nombre de quien
+  abrió el turno o, sin turno, el del negocio. Blanco Ordina con más contraste y Piedra, Gris pizarra y Salvia más oscuros (`globals.css`).
 - [x] **D8. Inicio nuevo y página de Certificación DGII.** Inicio: franja azul (fecha, saludo, Nueva venta, buscador y
   aviso de la DGII), "En vivo" (vendido hoy/ayer/7 días, este mes, te deben), "Para atender",
   "Últimas ventas" y "Más detalles" con todo lo que ya había (`src/components/home/*`). Nueva `/certificacion` con los

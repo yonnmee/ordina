@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { formatRD } from "@/lib/money";
-import type { ReceivableMonth } from "@/lib/business";
 import { axisRD, niceMax, useChartWidth, type ChartPoint } from "./charts";
 
 const SLATE = "var(--pos-slate)";
@@ -81,76 +80,6 @@ export function PointsChart({ points, label }: { points: ChartPoint[]; label: st
           </p>
         </div>
       )}
-    </div>
-  );
-}
-
-export const AGES = [
-  { label: "30 días o menos", color: "var(--pos-age-1)" },
-  { label: "31 a 60 días", color: "var(--pos-age-2)" },
-  { label: "Más de 60 días", color: "var(--pos-age-3)" },
-];
-
-const monthName = (month: string, style: "short" | "long") => new Intl.DateTimeFormat("es-DO", { timeZone: "UTC", month: style }).format(new Date(`${month}-01T00:00:00Z`)).replace(".", "");
-
-/** Saldo por cobrar de cada mes, en barras apiladas por antigüedad. */
-export function ReceivablesChart({ rows }: { rows: ReceivableMonth[] }) {
-  const [box, W] = useChartWidth(320);
-  const H = 210;
-  const total = (r: ReceivableMonth) => r.ages.reduce((s, c) => s + c, 0);
-  const max = niceMax(Math.max(...rows.map(total)));
-  const pad = { ...PAD, t: 20 };
-  const ih = H - pad.t - pad.b;
-  const slot = (W - pad.l - pad.r) / rows.length;
-  const bar = Math.min(44, slot * 0.56);
-  const y = (v: number) => pad.t + ih - (v / max) * ih;
-  return (
-    <div ref={box}>
-      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block" role="img" aria-label="Por cobrar de cada mes, según antigüedad">
-        {[0, 0.5, 1].map((f) => (
-          <g key={f}>
-            <line x1={pad.l} x2={W - pad.r} y1={y(f * max)} y2={y(f * max)} stroke={LINE} />
-            <text x={pad.l - 8} y={y(f * max) + 4} textAnchor="end" fontSize="10.5" fill={SLATE} className="tabular-nums">
-              {axisRD(f * max)}
-            </text>
-          </g>
-        ))}
-        {rows.map((r, i) => {
-          const cx = pad.l + slot * (i + 0.5);
-          const x0 = cx - bar / 2;
-          const last = r.ages.findLastIndex((c) => c > 0);
-          let sum = 0;
-          return (
-            <g key={r.month || "antes"}>
-              {r.ages.map((cents, k) => {
-                if (cents === 0) return null;
-                const bottom = y(sum) - (sum > 0 ? 1.5 : 0); // separación blanca entre partes
-                sum += cents;
-                const height = Math.max(1.5, bottom - y(sum));
-                const top = bottom - height;
-                const radius = k === last ? Math.min(6, height, bar / 2) : 0;
-                return (
-                  <path
-                    key={k}
-                    fill={AGES[k].color}
-                    d={`M${x0},${bottom} V${top + radius} Q${x0},${top} ${x0 + radius},${top} H${x0 + bar - radius} Q${x0 + bar},${top} ${x0 + bar},${top + radius} V${bottom} Z`}
-                  >
-                    <title>{`${r.older ? "Meses anteriores" : monthName(r.month, "long")} · ${AGES[k].label}: ${formatRD(cents)}`}</title>
-                  </path>
-                );
-              })}
-              {sum > 0 && (
-                <text x={cx} y={y(sum) - 6} textAnchor="middle" fontSize="10.5" fontWeight="600" fill="var(--pos-ink)" className="tabular-nums">
-                  {axisRD(sum)}
-                </text>
-              )}
-              <text x={cx} y={H - 5} textAnchor="middle" fontSize="11" fill={SLATE}>
-                {r.older ? "Antes" : monthName(r.month, "short")}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
     </div>
   );
 }

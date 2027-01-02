@@ -524,7 +524,7 @@ export function VentaView() {
                 aria-controls="venta-mas-opciones"
                 onClick={() => setMoreOpen((o) => !o)}
                 disabled={needsAuth}
-                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl px-4 py-2 text-left text-body font-semibold text-pos-ink hover:bg-pos-soft disabled:cursor-default disabled:hover:bg-transparent"
+                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl px-4 py-2 text-left text-body font-semibold text-pos-ink hover:bg-pos-hover disabled:cursor-default disabled:hover:bg-transparent"
               >
                 <span className="min-w-0">
                   Más opciones

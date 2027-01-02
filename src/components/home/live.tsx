@@ -145,7 +145,7 @@ function SoldCard() {
                 className="group flex max-w-8 min-w-0 flex-1 items-end rounded-md"
               >
                 <span
-                  className={cx("min-h-1 w-full transition-[height,background-color] duration-500 ease-out", many ? "rounded-t-sm" : "rounded-t-md", lit ? "bg-pos-cyan" : "bg-pos-field group-enabled:group-hover:bg-pos-cyan/50")}
+                  className={cx("min-h-1 w-full transition-[height,background-color] duration-500 ease-out", many ? "rounded-t-sm" : "rounded-t-md", lit ? "bg-pos-cyan" : "bg-pos-edge group-enabled:group-hover:bg-pos-cyan/50")}
                   style={{ height: `${known ? (perDay[i] / max) * 100 : 0}%` }}
                 />
               </button>
@@ -177,7 +177,7 @@ function OwedKpi({ orders, failed }: { orders: Order[] | null; failed: boolean }
 /**
  * Utilidades del mes, frente a los mismos días del mes pasado. Con el costo de cada producto (AJUSTES): ventas menos el
  * costo de lo vendido y los gastos (sin las compras de insumos); sin él, ventas menos gastos. Si a algún producto vendido le
- * falta el costo, se muestra el balance, como en "Más detalles".
+ * falta el costo, se muestra el balance.
  */
 function ProfitKpi() {
   const { shift } = useShift();

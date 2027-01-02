@@ -6,7 +6,7 @@ import { CommandSearch } from "@/components/command-search";
 import { MobileTabBar, PageTitle, Sidebar } from "@/components/nav";
 import { ShiftProvider } from "@/components/shift-context";
 import { TopBar } from "@/components/top-bar";
-import { accountName, getBusiness } from "@/lib/accounts";
+import { getBusiness } from "@/lib/accounts";
 import { getDb } from "@/lib/db";
 import { pageSession } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
@@ -16,9 +16,9 @@ const loadPanelContext = cache(async () => {
   const session = await pageSession();
   if (!session) return null;
   const db = await getDb();
-  const [business, settings, userName] = await Promise.all([getBusiness(db, session.businessId), getSettings(db, session.businessId), accountName(db, session.userId)]);
+  const [business, settings] = await Promise.all([getBusiness(db, session.businessId), getSettings(db, session.businessId)]);
   if (!business || !business.is_active) return null;
-  return { session, business, settings, userName };
+  return { session, business, settings };
 });
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -33,9 +33,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const ctx = await loadPanelContext();
   if (!ctx) redirect("/api/auth/logout");
-  const { session, business, settings, userName } = ctx;
+  const { session, business, settings } = ctx;
   return (
-    <BusinessProvider business={business} role={session.role} channels={settings.active_channels} receiptFooter={settings.receipt_footer} productCosts={settings.product_costs} userName={userName}>
+    <BusinessProvider business={business} role={session.role} channels={settings.active_channels} receiptFooter={settings.receipt_footer} productCosts={settings.product_costs}>
     <ShiftProvider>
       {/* En móvil toda sección mide más que la pantalla. Si una casi cabe justa (Catálogo con pocos productos), el iPhone
           esconde la barra del navegador al abrirla y a veces deja la página corrida: los toques caen en otro botón. */}

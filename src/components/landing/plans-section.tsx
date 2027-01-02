@@ -34,7 +34,7 @@ export function PlansSection() {
                   href="/register"
                   className={cx(
                     "mt-5 flex h-12 items-center justify-center rounded-xl text-base font-semibold transition-colors",
-                    plan.recommended ? "bg-pos-brand text-white hover:bg-pos-brand-hover" : "bg-pos-brand-soft text-pos-brand-ink hover:bg-pos-field",
+                    plan.recommended ? "bg-pos-brand text-white hover:bg-pos-brand-hover" : "bg-pos-brand-soft text-pos-brand-ink hover:bg-pos-brand-soft-hover",
                   )}
                 >
                   Crear cuenta

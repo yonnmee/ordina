@@ -7,7 +7,7 @@ import { LiveSection } from "./home/live";
 import { usePeriodReport } from "./period-report";
 
 export function DashboardView() {
-  // El período se elige en "Más detalles"; los totales de arriba en el teléfono siguen ese mismo período.
+  // Las gráficas y los totales de arriba en el teléfono son siempre del mes en curso.
   const periodReport = usePeriodReport();
   const { report, loading, error } = periodReport;
   // Sin turnos en el período el reporte llega vacío: eso es cero, no "sin dato".

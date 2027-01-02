@@ -26,7 +26,7 @@ export function NewMenu() {
       <ul className="py-1.5">
         {OPTIONS.filter((o) => canManage || !o.manager).map(({ href, label, icon: Icon }) => (
           <li key={href}>
-            <Link href={href} className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium hover:bg-pos-soft">
+            <Link href={href} className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium hover:bg-pos-hover">
               <Icon aria-hidden className="h-[18px] w-[18px] text-pos-slate" strokeWidth={1.8} />
               {label}
             </Link>

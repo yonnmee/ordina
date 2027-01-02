@@ -53,7 +53,7 @@ export function Notifications() {
         <ul className="divide-y divide-pos-line">
           {items.map((i) => (
             <li key={i.title}>
-              <Link href={i.href} className="block px-4 py-3 hover:bg-pos-soft">
+              <Link href={i.href} className="block px-4 py-3 hover:bg-pos-hover">
                 <span className="block text-sm font-semibold">{i.title}</span>
                 <span className="block text-xs text-pos-slate">{i.detail}</span>
               </Link>
