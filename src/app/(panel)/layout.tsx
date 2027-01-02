@@ -6,7 +6,7 @@ import { CommandSearch } from "@/components/command-search";
 import { MobileTabBar, PageTitle, Sidebar } from "@/components/nav";
 import { ShiftProvider } from "@/components/shift-context";
 import { TopBar } from "@/components/top-bar";
-import { getBusiness } from "@/lib/accounts";
+import { accountName, getBusiness } from "@/lib/accounts";
 import { getDb } from "@/lib/db";
 import { pageSession } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
@@ -16,9 +16,9 @@ const loadPanelContext = cache(async () => {
   const session = await pageSession();
   if (!session) return null;
   const db = await getDb();
-  const [business, settings] = await Promise.all([getBusiness(db, session.businessId), getSettings(db, session.businessId)]);
+  const [business, settings, userName] = await Promise.all([getBusiness(db, session.businessId), getSettings(db, session.businessId), accountName(db, session.userId)]);
   if (!business || !business.is_active) return null;
-  return { session, business, settings };
+  return { session, business, settings, userName };
 });
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -33,16 +33,16 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const ctx = await loadPanelContext();
   if (!ctx) redirect("/api/auth/logout");
-  const { session, business, settings } = ctx;
+  const { session, business, settings, userName } = ctx;
   return (
-    <BusinessProvider business={business} role={session.role} channels={settings.active_channels} receiptFooter={settings.receipt_footer} productCosts={settings.product_costs}>
+    <BusinessProvider business={business} role={session.role} channels={settings.active_channels} receiptFooter={settings.receipt_footer} productCosts={settings.product_costs} userName={userName}>
     <ShiftProvider>
       {/* En móvil toda sección mide más que la pantalla. Si una casi cabe justa (Catálogo con pocos productos), el iPhone
           esconde la barra del navegador al abrirla y a veces deja la página corrida: los toques caen en otro botón. */}
       <div data-panel className="min-h-dvh max-md:min-h-[calc(100lvh+6rem)] print:min-h-0 md:pl-rail wide:pl-sidebar menu-off:pl-0 print:pl-0">
         <Sidebar />
         <TopBar />
-        <div className="mx-auto flex max-w-[1600px] flex-col gap-4 px-4 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 md:pb-10 lg:px-8 xl:px-10">
+        <div className="mx-auto flex max-w-[1600px] flex-col gap-4 px-4 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 md:px-4 md:pb-10 lg:px-5 xl:px-6">
           <PageTitle />
           <main className="min-w-0">{children}</main>
         </div>

@@ -78,7 +78,7 @@ export function Details({ periodReport }: { periodReport: ReturnType<typeof useP
   const pending = ordersError ? "Sin conexión" : "Ahora mismo";
 
   return (
-    <section aria-label="Más detalles" className="@container flex flex-col gap-4 sm:gap-5">
+    <section aria-label="Más detalles" className="@container flex flex-col gap-3 sm:gap-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <SectionTitle>Más detalles</SectionTitle>
         <PeriodSelect value={period} onChange={setPeriod} className="sm:w-52" />
@@ -123,7 +123,7 @@ export function Details({ periodReport }: { periodReport: ReturnType<typeof useP
 
       <IncomePanel report={report} orders={orders} from={from} to={to} loading={loading} known={known} />
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:gap-5 @xl:grid-cols-2 xl:grid-cols-5">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:gap-4 @xl:grid-cols-2 xl:grid-cols-5">
         <Panel icon={HandCoins} title="Cuentas por cobrar" link={{ href: "/pedidos", label: "Ver pedidos" }} className="xl:col-span-3">
           {!orders ? <Nothing>{ordersError ? "No se pudo cargar." : "Cargando…"}</Nothing> : unpaid!.length === 0 ? <Nothing>No hay pedidos por cobrar.</Nothing> : <Receivables orders={orders} today={today} />}
         </Panel>

@@ -1,21 +1,18 @@
 "use client";
 
-import { ChevronDown, Lock, PanelLeftOpen, Play, RefreshCw, Search, Settings } from "lucide-react";
+import { ChevronDown, Lock, PanelLeftOpen, Play, RefreshCw, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, useTransition } from "react";
 import { formatBusinessDate } from "@/lib/time";
-import { useBusiness } from "./business-context";
 import { openCommandSearch, useSearchShortcut } from "./command-search";
 import { OrdinaMark } from "./logo";
-import { LogoutButton } from "./logout-button";
-import { useSectionTitle, useWho } from "./nav";
+import { useSectionTitle } from "./nav";
 import { NewMenu } from "./new-menu";
 import { Notifications } from "./notifications";
 import { Popover } from "./popover";
 import { useShift } from "./shift-context";
 import { ThemeToggle } from "./theme-toggle";
-import { SupportButton } from "./support";
 import { refreshApi } from "./use-api";
 import { useLayoutPrefs } from "./use-appearance";
 import { Alert, Button, cx } from "./ui";
@@ -23,7 +20,7 @@ import { Alert, Button, cx } from "./ui";
 /** Vistas que en móvil siguen con sus totales dentro del mismo encabezado blanco. */
 const WITH_TOTALS = ["/dashboard", "/transacciones", "/flujo-de-caja"];
 
-/** Móvil: título, turno, buscar y avisos. Tableta y computadora: negocio, turno, actualizar, buscar, tema, avisos y crear. */
+/** Móvil: título, turno, buscar y avisos. Tableta y computadora: turno, actualizar, buscar, tema, avisos y crear (la cuenta va abajo en el menú lateral). */
 export function TopBar() {
   const title = useSectionTitle();
   const pathname = usePathname();
@@ -36,7 +33,7 @@ export function TopBar() {
         !continues && "border-b",
       )}
     >
-      <div className="mx-auto flex h-15 max-w-[1600px] items-center gap-1 px-4 sm:gap-2 sm:px-6 md:h-topbar lg:px-8 xl:gap-3 xl:px-10">
+      <div className="mx-auto flex h-15 max-w-[1600px] items-center gap-1 px-4 sm:gap-2 sm:px-6 md:h-topbar md:px-4 lg:px-5 xl:gap-3 xl:px-6">
         <OrdinaMark className="hidden h-7 w-7 shrink-0 sm:block md:hidden" />
         <h1 className="line-clamp-2 min-w-0 flex-1 text-lg leading-tight font-bold tracking-tight text-pos-ink min-[400px]:text-xl md:hidden">{title}</h1>
         <div className="hidden min-w-0 flex-1 items-center gap-2 md:flex">
@@ -50,7 +47,6 @@ export function TopBar() {
           >
             <PanelLeftOpen aria-hidden className="h-5 w-5" strokeWidth={1.8} />
           </button>
-          <AccountMenu />
         </div>
         <StatusChip />
         <RefreshButton />
@@ -203,43 +199,5 @@ function StatusChip() {
         Ver flujo de caja
       </Link>
     </Popover>
-  );
-}
-
-/** Negocio y rol; al tocarlo: Ajustes, Soporte y Salir (en móvil están en el cajón "Más"). */
-function AccountMenu() {
-  const { business } = useBusiness();
-  const who = useWho();
-  return (
-    <div className="min-w-0">
-      <Popover
-        label={`Cuenta de ${business.name}`}
-        buttonClassName="flex h-12 max-w-full items-center gap-2 rounded-xl border border-pos-edge py-1 pr-2 pl-1 text-left transition-colors hover:border-pos-field"
-        button={
-          <>
-            <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-pos-navy text-sm font-semibold text-white">
-              {business.name.trim().charAt(0).toUpperCase()}
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate text-sm leading-tight font-semibold">{business.name}</span>
-              <span className="block truncate text-xs text-pos-slate">{who.role}</span>
-            </span>
-            <ChevronDown aria-hidden className="hidden h-4 w-4 shrink-0 text-pos-slate lg:block" />
-          </>
-        }
-        panelClassName="top-full left-0 mt-1.5 w-56"
-      >
-        <div className="border-b border-pos-line px-4 py-3">
-          <p className="text-sm font-semibold">{business.name}</p>
-          <p className="text-xs text-pos-slate">{who.name === business.name ? "Sin turno abierto" : `Turno de ${who.name}`}</p>
-        </div>
-        <Link href="/ajustes" className="flex h-11 items-center gap-3 px-4 text-sm font-medium hover:bg-pos-soft">
-          <Settings aria-hidden className="h-[18px] w-[18px] text-pos-slate" strokeWidth={1.8} />
-          Ajustes
-        </Link>
-        <SupportButton className="flex h-11 w-full items-center gap-3 px-4 text-sm font-medium hover:bg-pos-soft" />
-        <LogoutButton className="flex h-11 w-full items-center gap-3 px-4 text-sm font-medium hover:bg-pos-soft" />
-      </Popover>
-    </div>
   );
 }

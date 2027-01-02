@@ -1,12 +1,9 @@
 "use client";
 
 import { BusinessTabs } from "./business-tabs";
-import { GettingStarted } from "./getting-started";
-import { Attention } from "./home/attention";
 import { Details } from "./home/details";
-import { Hero } from "./home/hero";
+import { DgiiNotice, Hero } from "./home/hero";
 import { LiveSection } from "./home/live";
-import { RecentSales } from "./home/recent-sales";
 import { usePeriodReport } from "./period-report";
 
 export function DashboardView() {
@@ -16,16 +13,14 @@ export function DashboardView() {
   // Sin turnos en el período el reporte llega vacío: eso es cero, no "sin dato".
   const known = !!report || (!loading && !error);
   return (
-    <div className="flex flex-col gap-4 sm:gap-6">
+    <div className="flex flex-col gap-3 sm:gap-4">
       <BusinessTabs income={known ? (report?.totals.sales_total_cents ?? 0) : null} expenses={known ? (report?.totals.expenses_total_cents ?? 0) : null} />
-      <Hero />
-      {/* Lo primero que se ve es "Vendido hoy". */}
-      <LiveSection />
-      <GettingStarted />
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:gap-5 xl:grid-cols-3">
-        <Attention />
-        <RecentSales className="xl:col-span-2" />
+      {/* El saludo va pegado a "Vendido hoy", lo primero que se ve; debajo, Cuentas por cobrar y Utilidades, y luego el aviso de la DGII. */}
+      <div className="flex flex-col gap-2">
+        <Hero />
+        <LiveSection />
       </div>
+      <DgiiNotice />
       <Details periodReport={periodReport} />
     </div>
   );

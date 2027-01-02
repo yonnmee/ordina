@@ -7,27 +7,28 @@ import { useBusiness } from "../business-context";
 import { useGreeting } from "../nav";
 import { useApi } from "../use-api";
 
-/** "Martes 29 de diciembre". */
+/** "martes 29 de diciembre" (en minúscula: va después del saludo). */
 function longDate(date: string): string {
-  const text = new Intl.DateTimeFormat("es-DO", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${date}T00:00:00Z`)).replace(",", "");
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  return new Intl.DateTimeFormat("es-DO", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${date}T00:00:00Z`)).replace(",", "");
 }
 
 /**
- * Línea de arriba de Inicio: fecha y saludo, pequeños, y el avance con la DGII. Lo que manda en Inicio es "Vendido hoy"
- * (live.tsx); el buscador de funciones está en la barra de arriba, en todas las pantallas.
+ * Saludo con el nombre y la fecha, pequeño y pegado a "Vendido hoy" (live.tsx), que es lo que manda en Inicio.
+ * El buscador de funciones está en la barra de arriba, en todas las pantallas.
  */
 export function Hero() {
-  const { canManage } = useBusiness();
   const hello = useGreeting();
   return (
-    <section aria-label="Saludo" className="no-print flex flex-col gap-2">
-      <p className="text-label text-pos-slate">
-        <span className="font-semibold text-pos-ink">{hello}</span> · {longDate(businessDateToday())}
-      </p>
-      {canManage && <DgiiPill />}
-    </section>
+    <p className="no-print text-label text-pos-slate">
+      <span className="font-semibold text-pos-ink">{hello}</span> · {longDate(businessDateToday())}
+    </p>
   );
+}
+
+/** Avance con la DGII, debajo de las cifras de Inicio. Solo para quien administra, y solo mientras falten pasos. */
+export function DgiiNotice() {
+  const { canManage } = useBusiness();
+  return canManage ? <DgiiPill /> : null;
 }
 
 function DgiiPill() {

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, ChevronsLeft, ChevronsRight, LayoutGrid, Menu, Minus, PanelLeftClose, Plus, ALargeSmall, X, type LucideIcon } from "lucide-react";
+import { ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, LayoutGrid, Menu, Minus, PanelLeftClose, Plus, ALargeSmall, Settings, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
@@ -11,6 +11,7 @@ import { useBusiness } from "./business-context";
 import { OrdinaLogo, OrdinaMark } from "./logo";
 import { LogoutButton } from "./logout-button";
 import { navIcon } from "./nav-icons";
+import { Popover } from "./popover";
 import { isUnder, useActiveId, useTabClick } from "./nav-state";
 import { useShift } from "./shift-context";
 import { SupportButton } from "./support";
@@ -38,16 +39,19 @@ export function useSectionTitle(): string {
   return TITLES.find(([path]) => isUnder(pathname, path))?.[1] ?? "Ordina";
 }
 
-/** "Buenas tardes, Ana": saluda a quien abrió el turno; sin turno abierto, solo el saludo. */
+/** "Buenas tardes, Ana": saluda a la persona que entró a Ordina (o, si no se sabe, a quien abrió el turno). */
 export function useGreeting(): string {
   const { shift } = useShift();
+  const { userName } = useBusiness();
   const [text, setText] = useState(() => greeting());
   // La pantalla puede quedar abierta todo el día: el saludo cambia con la hora.
   useEffect(() => {
     const id = setInterval(() => setText(greeting()), 60_000);
     return () => clearInterval(id);
   }, []);
-  return shift ? `${text}, ${shift.opened_by}` : text;
+  // El nombre de quien entró; si no se sabe, el de quien abrió el turno.
+  const name = userName?.trim().split(/\s+/)[0] || shift?.opened_by;
+  return name ? `${text}, ${name}` : text;
 }
 
 const ROLE_LABEL = { OWNER: "Dueño", ADMIN: "Administrador", CASHIER: "Cajero" } as const;
@@ -300,6 +304,7 @@ export function Sidebar() {
   const activeId = useActiveId();
   const { setIcons, setHidden } = useLayoutPrefs();
   const who = useWho();
+  const { business } = useBusiness();
   const tabClick = useTabClick();
   const [sizeAt, setSizeAt] = useState<HTMLElement | null>(null);
   const Charge = navIcon(CHARGE.id);
@@ -353,13 +358,33 @@ export function Sidebar() {
       </nav>
 
       <div className="mx-2 flex shrink-0 flex-col items-center gap-2 border-t border-pos-edge py-3 wide:mx-3 wide:flex-row">
-        <span title={`${who.name} · ${who.role}`} className="flex min-w-0 items-center gap-2 wide:flex-1">
-          <Avatar initial={who.initial} />
-          <span className="sr-only wide:not-sr-only wide:min-w-0">
-            <span className="block truncate text-sm font-semibold">{who.name}</span>
-            <span className="block truncate text-xs text-pos-slate">{who.role}</span>
-          </span>
-        </span>
+        {/* La cuenta vive solo aquí abajo, junto a Salir: al tocarla, Ajustes y Soporte. */}
+        <Popover
+          label={`Cuenta de ${business.name}`}
+          className="flex min-w-0 justify-center wide:flex-1"
+          buttonClassName="flex w-full min-w-0 items-center gap-2 rounded-lg p-0.5 text-left transition-colors hover:bg-pos-soft wide:pr-1.5"
+          button={
+            <>
+              <Avatar initial={who.initial} />
+              <span className="sr-only wide:not-sr-only wide:min-w-0 wide:flex-1">
+                <span className="block truncate text-sm font-semibold">{who.name}</span>
+                <span className="block truncate text-xs text-pos-slate">{who.role}</span>
+              </span>
+              <ChevronsUpDown aria-hidden className="hidden h-4 w-4 shrink-0 text-pos-slate wide:block" />
+            </>
+          }
+          panelClassName="bottom-full left-0 mb-2 w-56"
+        >
+          <div className="border-b border-pos-line px-4 py-3">
+            <p className="truncate text-sm font-semibold">{business.name}</p>
+            <p className="text-xs text-pos-slate">{who.name === business.name ? "Sin turno abierto" : `Turno de ${who.name}`}</p>
+          </div>
+          <Link href="/ajustes" className="flex h-11 items-center gap-3 px-4 text-sm font-medium hover:bg-pos-soft">
+            <Settings aria-hidden className="h-[18px] w-[18px] text-pos-slate" strokeWidth={1.8} />
+            Ajustes
+          </Link>
+          <SupportButton className="flex h-11 w-full items-center gap-3 px-4 text-sm font-medium hover:bg-pos-soft" />
+        </Popover>
         <LogoutButton
           label="Salir"
           labelClassName="sr-only wide:not-sr-only"
