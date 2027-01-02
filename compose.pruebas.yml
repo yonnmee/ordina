@@ -1,0 +1,17 @@
+# Base MySQL SOLO para pruebas, con la misma versión que producción. Vive en memoria: al apagarla no queda nada.
+#   npm run base:pruebas                              la enciende
+#   docker compose -f compose.pruebas.yml down        la apaga
+name: ordina-pruebas
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: pruebas
+    ports: ["127.0.0.1:3307:3306"]
+    tmpfs: [/var/lib/mysql]
+    healthcheck:
+      # Por TCP: durante la preparación inicial MySQL solo responde por socket, y todavía no está lista.
+      test: ["CMD", "mysqladmin", "ping", "-h127.0.0.1", "-uroot", "-ppruebas", "--silent"]
+      interval: 2s
+      timeout: 5s
+      retries: 60

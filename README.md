@@ -229,6 +229,15 @@ No se usa una API key porque Google no las acepta para leer PDF.
 
    Otros comandos: `npm run build`, `npm start`, `npm run typecheck`, `npm test`.
 
+   Pruebas con base y con pantallas (necesitan Docker; nunca usan `DATABASE_URL`):
+
+   ```bash
+   npm run base:pruebas     # MySQL de pruebas en el puerto 3307
+   npm run test:db          # ventas, turnos y permisos contra esa base
+   npx playwright install chromium   # solo la primera vez
+   npm run test:pantallas   # cada pantalla en teléfono y computadora
+   ```
+
 4. **(Opcional) Sandra como negocio demo.** Genera el hash, pégalo en el seed y córrelo:
 
    ```bash
