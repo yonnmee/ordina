@@ -131,12 +131,12 @@ export function Envios({ profile, notify, refreshSetup }: TabProps) {
                     <span className="font-semibold">{q.ncf}</span>
                     <Badge tone={QUEUE_STATUS[q.status].tone}>{QUEUE_STATUS[q.status].label}</Badge>
                   </p>
-                  <p className="mt-0.5 text-[13px] text-pos-slate">
+                  <p className="mt-0.5 text-label text-pos-slate">
                     {formatDateTime(q.created_at)}
                     {q.result_ncf ? ` · Reemplazado por ${q.result_ncf}` : ""}
                     {q.attempts > 1 ? ` · ${q.attempts} intentos` : ""}
                   </p>
-                  {q.last_error && q.status !== "DONE" && q.status !== "CANCELLED" && <p className="text-[13px] break-words">{q.last_error}</p>}
+                  {q.last_error && q.status !== "DONE" && q.status !== "CANCELLED" && <p className="text-label break-words">{q.last_error}</p>}
                 </div>
                 <span className="shrink-0 font-semibold tabular-nums">{formatRD(Number(q.total_cents))}</span>
               </li>
@@ -158,10 +158,10 @@ export function Envios({ profile, notify, refreshSetup }: TabProps) {
                   </span>
                   {v.series === "E" && <Badge tone={v.dgii_status === "ACCEPTED" ? "ok" : v.dgii_status === "REJECTED" ? "danger" : "warn"}>{DGII_STATUS_LABEL[v.dgii_status]}</Badge>}
                 </p>
-                <p className="mt-0.5 text-[13px] text-pos-slate">
+                <p className="mt-0.5 text-label text-pos-slate">
                   {isoToText(v.voided_on)} · {VOID_CODES[v.void_code]}
                 </p>
-                {v.dgii_message && v.dgii_status !== "ACCEPTED" && <p className="text-[13px] break-words">{v.dgii_message}</p>}
+                {v.dgii_message && v.dgii_status !== "ACCEPTED" && <p className="text-label break-words">{v.dgii_message}</p>}
               </li>
             ))}
           </ul>

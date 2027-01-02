@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, Ban, Banknote, Check, Plus, Printer, Trash2, TrendingUp, X } from "lucide-react";
+import { Ban, Check, ChevronDown, DoorOpen, Plus, Printer, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
@@ -10,6 +10,7 @@ import type { Indicator } from "@/lib/fiscal/tax";
 import type { VoidCode } from "@/lib/fiscal/types";
 import { centsToPlain, formatRD, getCurrencySymbol, parseRdToCents } from "@/lib/money";
 import { formatTime } from "@/lib/time";
+import { categorySwatches, productInitial } from "@/lib/swatch";
 import type { CatalogItem, Sale } from "@/lib/types";
 import { BankPicker, useBanks } from "./banks";
 import { useBusiness } from "./business-context";
@@ -29,7 +30,7 @@ import {
   Field,
   Input,
   inputClass,
-  Kpi,
+  TotalCard,
   linkButtonClass,
   Modal,
   MoneyInput,
@@ -110,6 +111,14 @@ export function VentaView() {
   const [saleError, setSaleError] = useState<string | null>(null);
 
   const [freeOpen, setFreeOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  // Monto recién cobrado: el botón se pone verde con "Cobrado RD$ X" un momento, para confirmar sin leer el aviso.
+  const [charged, setCharged] = useState<number | null>(null);
+  useEffect(() => {
+    if (charged === null) return;
+    const t = setTimeout(() => setCharged(null), 1400);
+    return () => clearTimeout(t);
+  }, [charged]);
   const { data: salesData, reload: loadSales } = useApi<{ sales: Sale[] }>(shift && `/api/sales?shift_id=${shift.id}`);
   const sales = salesData?.sales ?? NO_SALES;
   const [voiding, setVoiding] = useState<Sale | null>(null);
@@ -120,6 +129,7 @@ export function VentaView() {
     setLines((prev) => syncLines(prev, catalog));
   }, [catalog]);
 
+  const swatches = useMemo(() => categorySwatches(catalog.map((c) => c.category)), [catalog]);
   const categories = useMemo(() => {
     const map = new Map<string, string>();
     for (const c of catalog) map.set(c.category, c.category_name);
@@ -151,7 +161,25 @@ export function VentaView() {
   // Con factura fiscal, el nombre del comprador ya sirve como cliente: no se escribe dos veces.
   const customerName = customer.trim() || receipt.party.name.trim().slice(0, 120);
   const customerMissing = needsCustomer && !customerName;
+  const moreShown = moreOpen || needsAuth;
+  const moreSummary = [
+    channels.includes("whatsapp") ? CHANNEL_LABEL[channel] : null,
+    note.trim() ? "Con nota" : null,
+    discountPercent > 0 ? `Descuento ${discountPercent} %` : "Sin descuento",
+  ].filter(Boolean).join(" · ");
   const needsBank = (method === "transfer" || (method === "mixed" && (transferCents ?? 0) > 0)) && banks.some((b) => b.is_active);
+  // El botón de cobrar está arriba y los campos debajo: si no deja cobrar, dice qué falta.
+  const chargeHint = !shift
+    ? "Abre un turno para cobrar."
+    : customerMissing
+      ? "Falta el nombre del cliente."
+      : needsBank && !bank
+        ? "Elige el banco de la transferencia."
+        : !mixedOk
+          ? `Efectivo + transferencia debe sumar ${formatRD(total)}.`
+          : needsAuth && !adminPassword
+            ? "Falta la contraseña del admin para el descuento."
+            : null;
 
   function addItem(item: CatalogItem) {
     setIssued(null);
@@ -221,6 +249,9 @@ export function VentaView() {
         },
       });
       toast.show(`Venta registrada · ${formatRD(total)}`);
+      setCharged(total);
+      // En el teléfono, una vibración corta (si el equipo la tiene y no se pidió menos movimiento).
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) navigator.vibrate?.(40);
       setIssued(sale.receipt);
       setSoldId(sale.id);
       resetCart();
@@ -239,6 +270,7 @@ export function VentaView() {
     <div className="flex flex-col gap-4">
       {!shift && (
         <EmptyState
+          icon={DoorOpen}
           title="Abre tu primer turno para registrar ventas"
           text="Sin un turno abierto no se pueden cobrar ventas. Indica quién abre y con cuánto efectivo empieza la caja."
           action={
@@ -300,7 +332,10 @@ export function VentaView() {
             {grouped.length === 0 && !catalogError && catalog.length > 0 && <Empty>No hay productos que coincidan.</Empty>}
             {grouped.map(([cat, items]) => (
               <section key={cat}>
-                <h3 className="mb-2.5 text-sm font-semibold text-pos-slate">{items[0].category_name}</h3>
+                <h3 data-swatch-index={swatches.get(cat) ?? 0} className="mb-3 flex items-center gap-2 text-label font-semibold text-pos-slate">
+                  <span aria-hidden className="swatch-stripe h-2 w-2 rounded-full" />
+                  {items[0].category_name}
+                </h3>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-4">
                   {items.map((item) => {
                     const inCart = lines.find((l) => l.catalog_item_id === item.id)?.quantity ?? 0;
@@ -309,19 +344,25 @@ export function VentaView() {
                         key={item.id}
                         type="button"
                         onClick={() => addItem(item)}
+                        data-swatch-index={swatches.get(item.category) ?? 0}
                         className={cx(
-                          "relative flex min-h-28 flex-col justify-between rounded-card border p-4 text-left shadow-card transition-[border-color,box-shadow,background-color,scale] hover:border-pos-brand hover:shadow-hover active:scale-[0.97] active:bg-pos-brand-soft",
+                          "relative flex min-h-28 flex-col justify-between gap-3 overflow-hidden rounded-card border p-4 pt-5 text-left shadow-card transition-[border-color,box-shadow,background-color,scale] hover:border-pos-brand hover:shadow-hover active:scale-[0.97] active:bg-pos-brand-soft",
                           inCart ? "border-pos-brand bg-pos-brand-soft/60 ring-1 ring-pos-brand" : "border-pos-edge bg-pos-input",
                         )}
                       >
-                        <span>
-                          <span className="block text-sm leading-snug font-semibold text-pos-ink">{item.name}</span>
+                        {/* Franja y la inicial en el color de su categoría: se reconoce antes de leer. */}
+                        <span aria-hidden className="swatch-stripe absolute inset-x-0 top-0 h-1" />
+                        <span className="flex items-start gap-3">
+                          <span aria-hidden className="swatch-chip flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-label font-semibold">
+                            {productInitial(item.name)}
+                          </span>
+                          <span className="min-w-0 text-sm leading-snug font-semibold text-pos-ink">{item.name}</span>
                         </span>
-                        <span className="mt-3 text-lg font-bold text-pos-brand-ink">
+                        <span className="text-body font-semibold text-pos-ink">
                           <Amount value={formatRD(item.price_cents)} />
                         </span>
                         {inCart > 0 && (
-                          <span key={inCart} className="anim-pop absolute -top-2 -right-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-pos-brand px-1.5 text-xs font-semibold text-white tabular-nums">
+                          <span key={inCart} className="anim-pop absolute top-2 right-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-pos-brand px-1.5 text-xs font-semibold text-white tabular-nums">
                             {inCart}
                           </span>
                         )}
@@ -347,36 +388,35 @@ export function VentaView() {
           >
             Detalle de venta
           </CardTitle>
-          <div className="flex flex-col gap-4 p-5">
-            {channels.includes("whatsapp") && (
-              <Field label="Canal">
-                {() => (
-                  <Segmented<Channel>
-                    label="Canal"
-                    value={channel}
-                    onChange={setChannel}
-                    options={[
-                      { value: "counter", label: CHANNEL_LABEL.counter },
-                      { value: "whatsapp", label: CHANNEL_LABEL.whatsapp },
-                    ]}
-                  />
-                )}
-              </Field>
-            )}
-
-            <Field label={needsCustomer ? "Cliente" : "Cliente (opcional)"}>
-              {(id) => (
-                <Input
-                  id={id}
-                  value={customer}
-                  onChange={(e) => setCustomer(e.target.value)}
-                  maxLength={120}
-                  autoComplete="off"
-                  required={needsCustomer}
-                  placeholder="Nombre del cliente"
-                />
+          <div className="flex flex-col gap-4 p-6">
+            {/* Lo que manda en Venta: el total y el botón de cobrar, arriba y siempre a la vista (en el teléfono quedan fijos
+                al bajar por el detalle). */}
+            <div className="sticky top-[calc(3.75rem+env(safe-area-inset-top))] z-10 -mx-6 -mt-6 flex flex-col gap-3 border-b border-pos-line bg-pos-card/95 px-6 pt-6 pb-4 backdrop-blur-sm md:top-[calc(var(--spacing-topbar)+env(safe-area-inset-top))] lg:static lg:bg-pos-card">
+              <div className="@container flex items-baseline justify-between gap-4">
+                <span className="text-label font-semibold text-pos-slate">Total</span>
+                <span className="min-w-0 text-[length:min(var(--text-hero),15cqi)] leading-none font-light tracking-[-0.02em] text-pos-ink" aria-live="polite">
+                  <Amount value={formatRD(total)} />
+                </span>
+              </div>
+              {discount > 0 && (
+                <p className="flex justify-between gap-4 text-label text-pos-slate tabular-nums">
+                  <span>Subtotal {formatRD(subtotal)}</span>
+                  <span>Descuento ({discountPercent} %) −{formatRD(discount)}</span>
+                </p>
               )}
-            </Field>
+              {charged !== null ? (
+                <p role="status" className="anim-line flex h-12 w-full items-center justify-center gap-1.5 rounded-xl bg-pos-ok-solid px-5 text-base font-semibold text-white">
+                  <Check aria-hidden className="h-[1.15em] w-[1.15em]" /> Cobrado {formatRD(charged)}
+                </p>
+              ) : (
+              <Button variant="charge" size="lg" disabled={!shift || saving || lines.length === 0 || customerMissing || !mixedOk || (needsBank && !bank) || (needsAuth && !adminPassword)} onClick={confirmSale} className="w-full">
+                <Check aria-hidden /> {saving ? "Guardando…" : total > 0 ? `Cobrar ${formatRD(total)}` : "Cobrar"}
+              </Button>
+              )}
+              {lines.length > 0 && !saving && chargeHint && <p className="text-center text-label text-pos-slate">{chargeHint}</p>}
+              {saleError && <Alert tone="error">{saleError}</Alert>}
+              {issued ? <IssuedNotice receipt={issued} /> : soldId && <ReceiptNotice saleId={soldId} />}
+            </div>
 
             <div className="flex flex-col divide-y divide-pos-line rounded-2xl border border-pos-edge">
               {lines.length === 0 ? (
@@ -401,6 +441,20 @@ export function VentaView() {
                 ))
               )}
             </div>
+
+            <Field label={needsCustomer ? "Cliente" : "Cliente (opcional)"}>
+              {(id) => (
+                <Input
+                  id={id}
+                  value={customer}
+                  onChange={(e) => setCustomer(e.target.value)}
+                  maxLength={120}
+                  autoComplete="off"
+                  required={needsCustomer}
+                  placeholder="Nombre del cliente"
+                />
+              )}
+            </Field>
 
             {fiscal.available && <ReceiptPicker fiscal={fiscal} value={receiptChoice} onChange={setReceiptChoice} totalCents={total} />}
 
@@ -462,82 +516,98 @@ export function VentaView() {
 
             {(method === "transfer" || method === "mixed") && <BankPicker banks={banks} value={bank} onChange={setBank} error={banksError} />}
 
-            <Field label="Nota (opcional)">
-              {(id) => <Textarea id={id} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder={channel === "whatsapp" ? "Dirección, hora de entrega…" : ""} />}
-            </Field>
-
-            <Field
-              label="Descuento"
-              hint={needsAuth ? "Más de 5 %: necesita la autorización del admin." : "Hasta 5 % sin autorización. Máximo 10 %."}
-            >
-              {(id) => (
-                <Select id={id} value={discountPercent} onChange={(e) => changeDiscount(Number(e.target.value))}>
-                  {DISCOUNT_OPTIONS.map((p) => (
-                    <option key={p} value={p}>
-                      {p === 0 ? "Sin descuento" : `${p} %${discountNeedsAuthorization(p) ? " · requiere admin" : ""}`}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-
-            {needsAuth && (
-              <Field label="Contraseña del admin">
-                {(id) => (
-                  <Input
-                    id={id}
-                    type="password"
-                    autoComplete="off"
-                    value={adminPassword}
-                    onChange={(e) => setAdminPassword(e.target.value)}
-                    maxLength={200}
-                    placeholder="El admin la escribe para autorizar"
-                  />
-                )}
-              </Field>
-            )}
-
-            <div className="flex flex-col gap-1.5 border-t border-pos-line pt-4">
-              {discount > 0 && (
-                <>
-                  <div className="flex items-baseline justify-between text-sm">
-                    <span className="text-pos-slate">Subtotal</span>
-                    <span className="tabular-nums">{formatRD(subtotal)}</span>
-                  </div>
-                  <div className="flex items-baseline justify-between text-sm">
-                    <span className="text-pos-slate">Descuento ({discountPercent} %)</span>
-                    <span className="tabular-nums">−{formatRD(discount)}</span>
-                  </div>
-                </>
-              )}
-              <div className="flex items-baseline justify-between">
-                <span className="text-sm text-pos-slate">Total</span>
-                <span className="text-[28px] leading-tight font-bold">
-                  <Amount value={formatRD(total)} />
+            {/* Canal, nota y descuento: se usan poco, van plegados. Se abren solos si el descuento pide la contraseña del admin. */}
+            <div className="rounded-2xl border border-pos-edge">
+              <button
+                type="button"
+                aria-expanded={moreShown}
+                aria-controls="venta-mas-opciones"
+                onClick={() => setMoreOpen((o) => !o)}
+                disabled={needsAuth}
+                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl px-4 py-2 text-left text-body font-semibold text-pos-ink hover:bg-pos-soft disabled:cursor-default disabled:hover:bg-transparent"
+              >
+                <span className="min-w-0">
+                  Más opciones
+                  <span className="block truncate text-label font-normal text-pos-slate">{moreSummary}</span>
                 </span>
-              </div>
+                <ChevronDown aria-hidden className={cx("h-5 w-5 shrink-0 text-pos-slate transition-transform", moreShown && "rotate-180")} />
+              </button>
+              {moreShown && (
+                <div id="venta-mas-opciones" className="flex flex-col gap-4 border-t border-pos-line p-4">
+                {channels.includes("whatsapp") && (
+                  <Field label="Canal">
+                    {() => (
+                      <Segmented<Channel>
+                        label="Canal"
+                        value={channel}
+                        onChange={setChannel}
+                        options={[
+                          { value: "counter", label: CHANNEL_LABEL.counter },
+                          { value: "whatsapp", label: CHANNEL_LABEL.whatsapp },
+                        ]}
+                      />
+                    )}
+                  </Field>
+                )}
+
+                <Field label="Nota (opcional)">
+                  {(id) => <Textarea id={id} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder={channel === "whatsapp" ? "Dirección, hora de entrega…" : ""} />}
+                </Field>
+
+                <Field
+                  label="Descuento"
+                  hint={needsAuth ? "Más de 5 %: necesita la autorización del admin." : "Hasta 5 % sin autorización. Máximo 10 %."}
+                >
+                  {(id) => (
+                    <Select id={id} value={discountPercent} onChange={(e) => changeDiscount(Number(e.target.value))}>
+                      {DISCOUNT_OPTIONS.map((p) => (
+                        <option key={p} value={p}>
+                          {p === 0 ? "Sin descuento" : `${p} %${discountNeedsAuthorization(p) ? " · requiere admin" : ""}`}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+
+                {needsAuth && (
+                  <Field label="Contraseña del admin">
+                    {(id) => (
+                      <Input
+                        id={id}
+                        type="password"
+                        autoComplete="off"
+                        value={adminPassword}
+                        onChange={(e) => setAdminPassword(e.target.value)}
+                        maxLength={200}
+                        placeholder="El admin la escribe para autorizar"
+                      />
+                    )}
+                  </Field>
+                )}
+
+                </div>
+              )}
             </div>
 
-            {saleError && <Alert tone="error">{saleError}</Alert>}
-            {issued ? <IssuedNotice receipt={issued} /> : soldId && <ReceiptNotice saleId={soldId} />}
-
-            <Button variant="primary" size="lg" disabled={!shift || saving || lines.length === 0 || customerMissing || !mixedOk || (needsBank && !bank) || (needsAuth && !adminPassword)} onClick={confirmSale} className="w-full">
-              <Check aria-hidden /> {saving ? "Guardando…" : "Confirmar venta"}
-            </Button>
           </div>
         </Card>
       </div>
 
       {/* Ventas del turno */}
       {shift && totals && (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          <Kpi icon={TrendingUp} label="Ventas del turno" value={formatRD(totals.sales_total_cents)} sub={`${totals.sales_count} ${totals.sales_count === 1 ? "venta pagada" : "ventas pagadas"}`} accent />
-          <Kpi icon={Banknote} label="En efectivo" value={formatRD(totals.sales_cash_cents)} />
-          <Kpi icon={ArrowLeftRight} label="Por transferencia" value={formatRD(totals.sales_transfer_cents)} />
-        </div>
+        <TotalCard
+          label="Ventas del turno"
+          value={formatRD(totals.sales_total_cents)}
+          sub={`${totals.sales_count} ${totals.sales_count === 1 ? "venta pagada" : "ventas pagadas"}`}
+          tone="income"
+          rows={[
+            { label: "En efectivo", value: formatRD(totals.sales_cash_cents) },
+            { label: "Por transferencia", value: formatRD(totals.sales_transfer_cents) },
+          ]}
+        />
       )}
       <Card>
-        <CardTitle action={<span className="text-[0.8125rem] text-pos-slate">{sales.filter((s) => s.status === "paid").length} pagadas</span>}>
+        <CardTitle action={<span className="text-label text-pos-slate">{sales.filter((s) => s.status === "paid").length} pagadas</span>}>
           Ventas del turno
         </CardTitle>
         {sales.length === 0 ? (
@@ -551,17 +621,17 @@ export function VentaView() {
                 <li key={s.id} className={cx("flex items-start gap-3 px-5 py-3.5 text-sm", voided && "text-pos-slate")}>
                   <div className="min-w-0 flex-1">
                     <p className="leading-snug font-medium break-words">{s.items.map((i) => `${i.quantity}× ${i.item_name}`).join(", ")}</p>
-                    <p className="mt-0.5 text-[13px] text-pos-slate">
+                    <p className="mt-0.5 text-label text-pos-slate">
                       {formatTime(s.created_at)} · {CHANNEL_LABEL[s.channel]}{s.customer_name ? ` · ${s.customer_name}` : ""} · {paymentLabel(s, bankName)}
                     </p>
                     {s.discount_cents > 0 && (
-                      <p className="text-[13px] text-pos-slate">
+                      <p className="text-label text-pos-slate">
                         Desc. {s.discount_percent} %{s.discount_authorized ? " · admin" : ""}
                       </p>
                     )}
-                    {s.note && <p className="text-[13px] break-words text-pos-slate">Nota: {s.note}</p>}
+                    {s.note && <p className="text-label break-words text-pos-slate">Nota: {s.note}</p>}
                     <SaleReceipt sale={s} />
-                    {voided && <p className="text-[13px] break-words">Motivo: {s.void_reason}</p>}
+                    {voided && <p className="text-label break-words">Motivo: {s.void_reason}</p>}
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
                     <p className={cx("font-semibold whitespace-nowrap tabular-nums", voided ? "line-through" : "text-pos-ok-ink")}>{formatRD(s.total_cents)}</p>

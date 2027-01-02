@@ -36,7 +36,7 @@ export function Attention({ className }: { className?: string }) {
             <li key={i.href}>
               <Link href={i.href} className="block rounded-xl bg-pos-amber-soft px-4 py-3 text-pos-amber-ink">
                 <span className="block text-sm font-bold">{i.title}</span>
-                <span className="block text-[0.8125rem]">{i.detail}</span>
+                <span className="block text-label">{i.detail}</span>
                 <span className="mt-1 flex items-center gap-1 text-sm font-semibold underline underline-offset-2">
                   {i.cta}
                   <ChevronRight aria-hidden className="h-4 w-4" />

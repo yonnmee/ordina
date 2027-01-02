@@ -57,7 +57,7 @@ export function Compras({ period, notify, refreshSetup }: TabProps) {
       >
         Compras y gastos con comprobante
       </CardTitle>
-      <p className="border-b border-pos-line px-5 py-3 text-[13px] text-pos-slate">
+      <p className="border-b border-pos-line px-5 py-3 text-label text-pos-slate">
         Con esto se arma el 606 y se descuenta el ITBIS en el IT-1. No cambia la caja: el dinero que sale se sigue anotando en Gastos.
       </p>
       {error ? (
@@ -77,10 +77,10 @@ export function Compras({ period, notify, refreshSetup }: TabProps) {
                   <span className="font-semibold">{p.ncf}</span>
                   <Badge>{SOURCE_LABEL[p.source]}</Badge>
                 </p>
-                <p className="mt-0.5 text-[13px] break-words text-pos-slate">
+                <p className="mt-0.5 text-label break-words text-pos-slate">
                   {isoToText(p.invoice_date)} · {p.supplier_name ?? "Proveedor"} · {formatTaxId(p.supplier_id)} · {PURCHASE_TYPES[p.purchase_type]}
                 </p>
-                <p className="text-[13px] text-pos-slate">
+                <p className="text-label text-pos-slate">
                   ITBIS {formatRD(p.itbis_cents)}
                   {p.itbis_withheld_cents > 0 && ` · Retenido ${formatRD(p.itbis_withheld_cents)}`}
                   {p.isr_withheld_cents > 0 && ` · ISR retenido ${formatRD(p.isr_withheld_cents)}`}

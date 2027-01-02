@@ -16,11 +16,12 @@ export function DashboardView() {
   // Sin turnos en el período el reporte llega vacío: eso es cero, no "sin dato".
   const known = !!report || (!loading && !error);
   return (
-    <div className="flex flex-col gap-4 sm:gap-5">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <BusinessTabs income={known ? (report?.totals.sales_total_cents ?? 0) : null} expenses={known ? (report?.totals.expenses_total_cents ?? 0) : null} />
       <Hero />
-      <GettingStarted />
+      {/* Lo primero que se ve es "Vendido hoy". */}
       <LiveSection />
+      <GettingStarted />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:gap-5 xl:grid-cols-3">
         <Attention />
         <RecentSales className="xl:col-span-2" />

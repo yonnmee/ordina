@@ -64,7 +64,7 @@ export function useWho() {
 export function PageTitle() {
   const title = useSectionTitle();
   if (usePathname() === HOME.href) return null;
-  return <h1 className="no-print hidden text-[2rem] leading-tight font-bold tracking-tight text-pos-ink md:block md:truncate md:pr-56">{title}</h1>;
+  return <h1 className="no-print hidden text-heading leading-tight font-bold tracking-tight text-pos-ink md:block md:truncate md:pr-56">{title}</h1>;
 }
 
 /* ───────────── Piezas compartidas por el menú lateral y el cajón del móvil ───────────── */
@@ -72,7 +72,7 @@ export function PageTitle() {
 /** `drawer`: siempre con texto. `side`: solo el icono salvo en el menú completo (`wide:`). */
 type Where = "side" | "drawer";
 
-const ITEM = "group flex min-h-12 w-full shrink-0 items-center rounded-xl text-[0.9375rem] transition-colors";
+const ITEM = "group flex min-h-12 w-full shrink-0 items-center rounded-xl text-body transition-colors";
 const itemShape = (where: Where) => (where === "drawer" ? "gap-3 px-2" : "justify-center wide:justify-start wide:gap-3 wide:px-2");
 const itemTone = (active: boolean) => (active ? "bg-pos-brand-soft font-bold text-pos-brand-ink" : "font-medium text-pos-slate hover:bg-pos-soft hover:text-pos-ink");
 const labelShape = (where: Where) => (where === "drawer" ? "min-w-0 flex-1 text-left" : "sr-only wide:not-sr-only wide:min-w-0 wide:flex-1 wide:text-left");
@@ -181,7 +181,7 @@ function Flyout({ anchor, label, onClose, children }: { anchor: HTMLElement; lab
   }, [anchor]);
   return (
     <div ref={panel} role="group" aria-label={label} className="fixed z-50 max-h-[calc(100dvh-1rem)] w-60 overflow-y-auto rounded-card border border-pos-edge bg-pos-card p-2 text-pos-ink shadow-float">
-      <p className="px-3 pt-1 pb-2 text-[0.8125rem] font-semibold text-pos-muted">{label}</p>
+      <p className="px-3 pt-1 pb-2 text-label font-semibold text-pos-muted">{label}</p>
       {children}
     </div>
   );
@@ -250,7 +250,7 @@ function MenuEntries({ activeId, where, onDone }: { activeId: string | null; whe
     <>
       <Entries entries={MAIN} activeId={activeId} where={where} onDone={onDone} />
       <hr className="mx-2 mt-3 mb-2 shrink-0 border-pos-edge" />
-      <p className={cx("shrink-0 px-2 pb-1 text-[0.8125rem] font-semibold text-pos-muted", where === "side" && "sr-only wide:not-sr-only wide:px-2 wide:pb-1")}>Operaciones</p>
+      <p className={cx("shrink-0 px-2 pb-1 text-label font-semibold text-pos-muted", where === "side" && "sr-only wide:not-sr-only wide:px-2 wide:pb-1")}>Operaciones</p>
       <Entries entries={OPERATIONS} activeId={activeId} where={where} onDone={onDone} />
     </>
   );
@@ -390,7 +390,7 @@ export function MobileTabBar() {
   const inMore = activeId !== null && !IN_BAR.includes(activeId);
   const item = (active: boolean) =>
     cx(
-      "flex h-15 w-full flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] transition-colors",
+      "flex h-15 w-full flex-col items-center justify-center gap-0.5 rounded-2xl text-label transition-colors",
       active ? "font-bold text-pos-brand-ink [&>span]:bg-pos-brand [&>span]:text-white" : "font-medium text-pos-slate",
     );
   const chip = "flex h-7 w-11 items-center justify-center rounded-full transition-colors";
@@ -425,11 +425,11 @@ export function MobileTabBar() {
                 e.preventDefault();
                 detail.scrollIntoView({ block: "start", behavior: "smooth" });
               }}
-              className="flex h-15 w-full flex-col items-center justify-end gap-0.5 rounded-2xl pb-2 text-[11px] font-bold text-pos-brand-ink">
+              className="flex h-15 w-full flex-col items-center justify-end gap-0.5 rounded-2xl pb-2 text-label font-bold text-pos-brand-ink">
               <span
                 className={cx(
-                  "-mt-6 flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-4 border-pos-card bg-pos-brand text-white shadow-float",
-                  activeId === CHARGE.id && "ring-3 ring-pos-brand/40",
+                  "-mt-6 flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-4 border-pos-card bg-pos-mango text-pos-on-mango shadow-float",
+                  activeId === CHARGE.id && "ring-3 ring-pos-mango/50",
                 )}
               >
                 <Charge aria-hidden className="h-6 w-6" strokeWidth={2} />

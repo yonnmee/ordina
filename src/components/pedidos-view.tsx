@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Clock, HandCoins, Plus, RefreshCw, Truck } from "lucide-react";
+import { HandCoins, Plus, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useNewParam } from "./new-menu";
@@ -259,8 +259,8 @@ export function PedidosView() {
           }}
         />
         {o.paid && o.sale_id && <ReceiptButton saleId={o.sale_id} />}
-        {o.paid && !o.sale_id && <p className="text-[11px] text-pos-slate">Cobrado aparte</p>}
-        {voidedSale && !o.paid && <p className="text-[11px] text-pos-slate">Venta anulada</p>}
+        {o.paid && !o.sale_id && <p className="text-label text-pos-slate">Cobrado aparte</p>}
+        {voidedSale && !o.paid && <p className="text-label text-pos-slate">Venta anulada</p>}
       </div>
     );
   }
@@ -298,8 +298,8 @@ export function PedidosView() {
           })}
           onChange={(to) => changeState(o, to)}
         />
-        {busy && <p className="mt-1 text-[11px] text-pos-slate">Guardando…</p>}
-        {state === "delivered" && !o.paid && <p className="mt-1 text-[11px] text-pos-slate">Falta cobrar</p>}
+        {busy && <p className="mt-1 text-label text-pos-slate">Guardando…</p>}
+        {state === "delivered" && !o.paid && <p className="mt-1 text-label text-pos-slate">Falta cobrar</p>}
       </>
     );
   }
@@ -340,7 +340,7 @@ export function PedidosView() {
               )}
             >
               {f.label}
-              <span className={cx("text-[13px] tabular-nums", on ? "text-white" : "text-pos-slate")}>
+              <span className={cx("text-label tabular-nums", on ? "text-white" : "text-pos-slate")}>
                 {counts.get(f.value) ?? 0}
               </span>
             </button>
@@ -349,9 +349,9 @@ export function PedidosView() {
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Kpi icon={Clock} label="Pedidos pendientes" value={String(pending.length)} sub="Por entregar" />
-        <Kpi icon={Truck} label="Entregados sin cobrar" value={String(deliveredUnpaid.length)} />
-        <Kpi tone="amber" icon={HandCoins} label="Por cobrar" value={formatRD(unpaidCents)} sub="Pedidos sin pagar, menos abonos" />
+        <Kpi label="Pedidos pendientes" value={String(pending.length)} sub="Por entregar" />
+        <Kpi label="Entregados sin cobrar" value={String(deliveredUnpaid.length)} />
+        <Kpi tone="amber" label="Por cobrar" value={formatRD(unpaidCents)} sub="Pedidos sin pagar, menos abonos" />
       </div>
 
       <Card className="min-w-0">
@@ -400,7 +400,7 @@ export function PedidosView() {
                       <button type="button" onClick={() => setDetailId(o.id)} className="text-left text-base leading-snug font-semibold break-words text-pos-link underline-offset-2">
                         {o.customer_name}
                       </button>
-                      <p className="mt-0.5 text-[13px] text-pos-slate">{[label, o.taken_by].filter(Boolean).join(" · ")}</p>
+                      <p className="mt-0.5 text-label text-pos-slate">{[label, o.taken_by].filter(Boolean).join(" · ")}</p>
                     </div>
                     <div className="shrink-0 text-right">
                       <p className={cx("text-lg font-bold", cancelled ? "line-through" : "text-pos-ink")}>
@@ -419,7 +419,7 @@ export function PedidosView() {
                       </li>
                     ))}
                   </ul>
-                  <div className="grid grid-cols-2 gap-3 text-[13px]">
+                  <div className="grid grid-cols-2 gap-3 text-label">
                     <div>
                       <p className="text-xs text-pos-slate">Entró</p>
                       {formatDateTimeShort(o.created_at)}
@@ -446,7 +446,7 @@ export function PedidosView() {
             })}
           </ul>
           <div className="hidden overflow-x-auto md:block">
-            <table className="w-full table-fixed border-collapse text-[13px]" style={{ minWidth: columns.total }}>
+            <table className="w-full table-fixed border-collapse text-label" style={{ minWidth: columns.total }}>
               <colgroup>
                 {COLUMNS.map((c) => (
                   <col key={c.key} style={{ width: columns.widthOf(c) }} />

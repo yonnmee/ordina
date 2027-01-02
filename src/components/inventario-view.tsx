@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ClipboardCheck, Package, PackageX, Plus, RefreshCw, Tag, TriangleAlert } from "lucide-react";
+import { ArrowDown, ArrowUp, ClipboardCheck, Plus, RefreshCw, Tag, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useNewParam } from "./new-menu";
@@ -69,7 +69,7 @@ function ProductStock({ units }: { units: number | null | undefined }) {
 }
 
 const productLinkClass =
-  "inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-medium whitespace-nowrap text-pos-link transition-colors hover:bg-pos-fill hover:text-pos-brand-ink";
+  "inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-3 text-label font-medium whitespace-nowrap text-pos-link transition-colors hover:bg-pos-fill hover:text-pos-brand-ink";
 
 export function InventarioView() {
   const toast = useToast();
@@ -143,9 +143,9 @@ export function InventarioView() {
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Kpi icon={Package} label="Insumos activos" value={String(activeItems.length)} />
-        <Kpi tone={low.length ? "amber" : "neutral"} icon={TriangleAlert} label="En o bajo el mínimo" value={String(low.length)} sub={low.length ? "Conviene reponer" : "Todo en orden"} />
-        <Kpi icon={PackageX} label="Sin existencias" value={String(empty.length)} />
+        <Kpi label="Insumos activos" value={String(activeItems.length)} />
+        <Kpi tone={low.length ? "amber" : "neutral"} label="En o bajo el mínimo" value={String(low.length)} sub={low.length ? "Conviene reponer" : "Todo en orden"} />
+        <Kpi label="Sin existencias" value={String(empty.length)} />
       </div>
 
       {low.length > 0 && (
@@ -216,7 +216,7 @@ export function InventarioView() {
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="font-semibold text-pos-ink">{i.name}</p>
-                          {inactive && <span className="rounded-full border border-pos-edge px-2 py-0.5 text-[11px]">Inactivo</span>}
+                          {inactive && <span className="rounded-full border border-pos-edge px-2 py-0.5 text-label">Inactivo</span>}
                         </div>
                         <p className="mt-0.5 text-xs text-pos-slate tabular-nums">
                           Mínimo {i.min_stock_qty > 0 ? qtyWithUnit(i.min_stock_qty, i.unit) : "—"}
@@ -277,7 +277,7 @@ export function InventarioView() {
                         <td className="max-w-[240px] px-5 py-3">
                           <div className="flex items-center gap-2">
                             <p className="truncate font-semibold text-pos-ink">{i.name}</p>
-                            {inactive && <span className="shrink-0 rounded-full border border-pos-edge px-2 py-0.5 text-[11px]">Inactivo</span>}
+                            {inactive && <span className="shrink-0 rounded-full border border-pos-edge px-2 py-0.5 text-label">Inactivo</span>}
                           </div>
                           <StockBar item={i} />
                           <Oversold item={i} />

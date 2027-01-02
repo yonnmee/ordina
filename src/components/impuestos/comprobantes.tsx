@@ -117,7 +117,7 @@ export function Comprobantes({ period, notify, refreshSetup }: TabProps) {
                     <span className="font-semibold">{r.ncf}</span>
                     <ReceiptBadges receipt={r} />
                   </span>
-                  <span className="mt-0.5 block text-[13px] break-words text-pos-slate">
+                  <span className="mt-0.5 block text-label break-words text-pos-slate">
                     {formatDateTime(r.issued_at)} · {RECEIPT_KINDS[r.kind].label}
                     {r.party_name ? ` · ${r.party_name}` : ""}
                   </span>

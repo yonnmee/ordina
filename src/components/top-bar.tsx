@@ -32,7 +32,7 @@ export function TopBar() {
   return (
     <header
       className={cx(
-        "no-print sticky top-0 z-30 border-pos-edge bg-pos-card pt-[env(safe-area-inset-top)] md:border-b",
+        "glass-bar no-print sticky top-0 z-30 border-pos-edge pt-[env(safe-area-inset-top)] md:border-b",
         !continues && "border-b",
       )}
     >
@@ -149,7 +149,7 @@ function StatusChip() {
     <Popover
       label={online || error ? state : `Sin conexión. ${state}`}
       buttonClassName={cx(
-        "flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-full border border-pos-edge px-3 text-[0.8125rem] font-medium whitespace-nowrap text-pos-ink transition-colors hover:border-pos-field xl:px-4 xl:text-sm",
+        "flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-full border border-pos-edge px-3 text-label font-medium whitespace-nowrap text-pos-ink transition-colors hover:border-pos-field xl:px-4 xl:text-sm",
         shift && online ? "bg-pos-shift" : "bg-pos-fill",
       )}
       button={

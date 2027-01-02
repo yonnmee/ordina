@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, Banknote, CircleDollarSign, Download, Lock, Printer, Scale, TrendingDown, TrendingUp, Wallet } from "lucide-react";
+import { Download, Lock, Printer } from "lucide-react";
 import { useState, type Ref } from "react";
 import { api } from "@/lib/client";
 import { depositRows } from "@/lib/deposit-rows";
@@ -159,7 +159,6 @@ export function ReporteView() {
           <div className={cx("grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4", loading && "opacity-60")}>
             <div className={cx("sm:col-span-2", !report.profit?.complete && "xl:col-span-4")}>
               <Kpi
-                icon={Scale}
                 label={report.kind === "shift" ? "Balance neto del día" : "Balance neto del rango"}
                 value={formatRD(t.net_balance_cents)}
                 sub="Ventas pagadas menos gastos"
@@ -168,22 +167,21 @@ export function ReporteView() {
             </div>
             {report.profit?.complete && (
               <div className="sm:col-span-2">
-                <Kpi icon={CircleDollarSign} label="Utilidades" value={formatRD(report.profit.profit_cents)} sub="Ventas menos costo y gastos" />
+                <Kpi label="Utilidades" value={formatRD(report.profit.profit_cents)} sub="Ventas menos costo y gastos" />
               </div>
             )}
-            <Kpi tone="income" icon={TrendingUp} label="Ventas totales" value={formatRD(f.total_cents)} sub={`${f.count} ${f.count === 1 ? "venta pagada" : "ventas pagadas"}`} />
-            <Kpi tone="expense" icon={TrendingDown} label="Gastos totales" value={formatRD(t.expenses_total_cents)} sub={`Caja ${formatRD(t.expenses_cash_cents)}`} />
+            <Kpi tone="income" label="Ventas totales" value={formatRD(f.total_cents)} sub={`${f.count} ${f.count === 1 ? "venta pagada" : "ventas pagadas"}`} />
+            <Kpi tone="expense" label="Gastos totales" value={formatRD(t.expenses_total_cents)} sub={`Caja ${formatRD(t.expenses_cash_cents)}`} />
             {report.kind === "shift" ? (
               <Kpi
-                icon={Wallet}
                 label="Efectivo esperado en caja"
                 value={formatRD(report.totals.expected_cash_cents)}
                 sub={`Fondo inicial ${formatRD(report.totals.opening_cash_cents)}`}
               />
             ) : (
-              <Kpi icon={Banknote} label="Ventas en efectivo" value={formatRD(f.cash_cents)} />
+              <Kpi label="Ventas en efectivo" value={formatRD(f.cash_cents)} />
             )}
-            <Kpi icon={ArrowLeftRight} label="Ventas por transferencia" value={formatRD(f.transfer_cents)} />
+            <Kpi label="Ventas por transferencia" value={formatRD(f.transfer_cents)} />
           </div>
 
           <Card className="print-card">

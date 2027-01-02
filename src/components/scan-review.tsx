@@ -115,7 +115,7 @@ export function CatalogScanReview({
                   <input className={cx(cell, "col-span-2 sm:col-span-1")} value={r.name} maxLength={150} onChange={(e) => update(i, { name: e.target.value })} aria-label="Nombre" />
                   <input className={cell} list="scan-categorias" value={r.category} maxLength={80} onChange={(e) => update(i, { category: e.target.value })} aria-label="Categoría" placeholder="Categoría" />
                   <input className={cx(cell, "text-right tabular-nums")} inputMode="decimal" value={r.price} onChange={(e) => update(i, { price: e.target.value })} aria-label="Precio" placeholder="0.00" />
-                  <div className="col-span-2 flex flex-wrap items-center gap-2 text-[12px] text-pos-slate sm:col-span-3">
+                  <div className="col-span-2 flex flex-wrap items-center gap-2 text-label text-pos-slate sm:col-span-3">
                     {r.existing ? (
                       <Badge tone="brand">Ya existe · actualiza precio (antes {formatRD(r.existing.price_cents)})</Badge>
                     ) : (
@@ -233,7 +233,7 @@ export function InventoryScanReview({
                 <li key={i} className={cx("flex gap-3 px-3 py-3", !r.include && "opacity-55")}>
                   <input type="checkbox" checked={r.include} onChange={(e) => update(i, { include: e.target.checked })} className="mt-2.5 accent-pos-brand" aria-label={`Registrar ${r.docName}`} />
                   <div className="flex min-w-0 flex-1 flex-col gap-2">
-                    <p className="text-[13px] font-medium break-words text-pos-ink">{r.docName}</p>
+                    <p className="text-label font-medium break-words text-pos-ink">{r.docName}</p>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1.5fr)_6rem_6.5rem]">
                       <select className={cx(cell, "col-span-2 sm:col-span-1")} value={r.itemId} onChange={(e) => update(i, { itemId: e.target.value })} aria-label="Insumo">
                         <option value={NEW}>+ Crear insumo nuevo</option>
@@ -259,7 +259,7 @@ export function InventoryScanReview({
                       </div>
                     ) : (
                       target && (
-                        <p className="text-[12px] text-pos-slate tabular-nums">
+                        <p className="text-label text-pos-slate tabular-nums">
                           Existencia: {formatQty(target.stock_qty)} {unitLabel(target.unit)}
                           {parseQty(r.qty) ? ` → ${formatQty(target.stock_qty + (parseQty(r.qty) ?? 0))} ${unitLabel(target.unit)}` : ""}
                         </p>
@@ -270,7 +270,7 @@ export function InventoryScanReview({
               );
             })}
           </ul>
-          <p className="text-[12px] text-pos-slate">El costo es solo de referencia: no crea un gasto. Si pagaste la factura, regístrala también en Gastos.</p>
+          <p className="text-label text-pos-slate">El costo es solo de referencia: no crea un gasto. Si pagaste la factura, regístrala también en Gastos.</p>
           {error && <Alert tone="error">{error}</Alert>}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={onClose}>

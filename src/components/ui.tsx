@@ -18,15 +18,16 @@ export function Card({ className, children, ...rest }: React.HTMLAttributes<HTML
 
 export function CardTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-pos-line px-5 py-3">
-      <h2 className="text-[1.0625rem] leading-snug font-semibold text-pos-ink">{children}</h2>
+    <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-pos-line px-6 py-3">
+      <h2 className="text-body leading-snug font-semibold text-pos-ink">{children}</h2>
       {action}
     </div>
   );
 }
 
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "soft" | "danger" | "ghost" | "outline";
+  /** `charge`: el botón de cobrar, en el acento cálido del dinero (uno por pantalla). */
+  variant?: "primary" | "charge" | "soft" | "danger" | "ghost" | "outline";
   size?: "sm" | "md" | "lg";
 };
 
@@ -35,10 +36,11 @@ export function Button({ variant = "outline", size = "md", className, ...rest }:
     <button
       className={cx(
         "inline-flex items-center justify-center gap-1.5 rounded-xl font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,scale] active:scale-[0.97] [&_svg]:h-[1.15em] [&_svg]:w-[1.15em] [&_svg]:shrink-0 disabled:cursor-not-allowed disabled:opacity-50",
-        size === "sm" && "h-9 px-3 text-[13px]",
+        size === "sm" && "h-9 px-3 text-label",
         size === "md" && "h-11 px-4 text-sm sm:h-10",
         size === "lg" && "h-12 px-5 text-base",
         variant === "primary" && "bg-pos-brand font-semibold text-white shadow-[0_2px_6px_rgb(8_102_232/0.24)] hover:bg-pos-brand-hover active:shadow-none disabled:shadow-none",
+        variant === "charge" && "bg-pos-mango font-semibold text-pos-on-mango shadow-[0_2px_8px_rgb(245_158_28/0.35)] hover:bg-pos-mango-hover active:shadow-none disabled:shadow-none",
         variant === "soft" && "bg-pos-brand-soft font-semibold text-pos-brand-ink hover:bg-pos-field",
         variant === "danger" && "bg-pos-rose font-semibold text-white hover:bg-pos-rose-hover",
         variant === "outline" && "border border-pos-field bg-pos-card text-pos-ink hover:border-pos-brand hover:text-pos-brand-ink",
@@ -54,7 +56,7 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[0.8125rem] font-medium text-pos-slate">
+      <label htmlFor={id} className="text-label font-medium text-pos-slate">
         {label}
       </label>
       {children(id)}
@@ -211,7 +213,7 @@ export function Segmented<T extends string>({
             className={cx(
               // El ancho sigue al texto: con tres opciones en una columna angosta, la más larga toma más espacio.
               "min-w-0 flex-auto truncate rounded-full px-1.5 font-medium transition-colors sm:px-2.5",
-              size === "md" ? "h-10 text-[13px] sm:h-9 sm:text-sm" : "h-8 text-xs",
+              size === "md" ? "h-10 text-label sm:h-9 sm:text-sm" : "h-8 text-xs",
               active ? "bg-pos-brand font-semibold text-white shadow-[0_1px_4px_rgb(8_102_232/0.3)]" : "text-pos-slate hover:text-pos-brand-ink",
             )}
           >
@@ -244,13 +246,17 @@ export function Amount({ value, className }: { value: string; className?: string
   );
 }
 
-/** Tarjeta de métrica: icono, nombre, cifra y contexto. Con `href` toda la tarjeta es un enlace; `trend` es el cambio en % y `accent` pinta la cifra de azul. */
+const KPI_DOT: Record<KpiTone, string | null> = { neutral: null, income: "bg-pos-brand", expense: "bg-pos-expense", amber: "bg-pos-warn" };
+
+/**
+ * Tarjeta de métrica: nombre pequeño arriba y la cifra debajo, sin icono (la cifra es lo que manda). El tono se marca con un
+ * punto junto al nombre. Con `href` toda la tarjeta es un enlace; `trend` es el cambio en % y `accent` pinta la cifra de azul.
+ */
 export function Kpi({
   label,
   value,
   sub,
   tone = "neutral",
-  icon: Icon,
   href,
   trend,
   accent,
@@ -259,36 +265,80 @@ export function Kpi({
   value: string;
   sub?: string;
   tone?: KpiTone;
-  icon: LucideIcon;
   href?: string;
   trend?: number | null;
   accent?: boolean;
 }) {
+  const dot = KPI_DOT[tone];
   const body = (
-    <span className="flex items-start gap-3 @min-[17rem]:gap-4">
-      <IconTile icon={Icon} tone={tone} className="@min-[17rem]:h-13 @min-[17rem]:w-13" />
-      <span className="min-w-0 flex-1">
-        <span className="block text-[0.9375rem] leading-snug font-medium text-pos-slate">{label}</span>
-        {/* La cifra se ajusta al ancho de la tarjeta, para que un monto de millones no se salga. */}
-        <span className={cx("mt-1 block text-[clamp(1.125rem,8cqi,1.75rem)] leading-tight font-bold", accent ? "text-pos-link" : "text-pos-ink")}>
-          <Amount value={value} />
-        </span>
-        {(sub || (trend !== null && trend !== undefined)) && (
-          <span className="mt-1.5 flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-pos-slate">
-            {sub}
-            {trend !== null && trend !== undefined && <Trend value={trend} />}
-          </span>
-        )}
+    <span className="flex flex-col gap-2">
+      <span className="flex items-center gap-2 text-label font-semibold text-pos-slate">
+        {dot && <span aria-hidden className={cx("h-2 w-2 shrink-0 rounded-full", dot)} />}
+        {label}
       </span>
+      {/* La cifra se ajusta al ancho de la tarjeta, para que un monto de millones no se salga. */}
+      <span className={cx("block text-[length:min(var(--text-heading),9cqi)] leading-tight font-semibold", accent ? "text-pos-link" : "text-pos-ink")}>
+        <Amount value={value} />
+      </span>
+      {(sub || (trend !== null && trend !== undefined)) && (
+        <span className="flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1 text-label text-pos-slate">
+          {sub}
+          {trend !== null && trend !== undefined && <Trend value={trend} />}
+        </span>
+      )}
     </span>
   );
-  const box = "print-card @container block h-full min-w-0 rounded-card border border-pos-edge bg-pos-card p-4 sm:p-5 shadow-card";
+  const box = "print-card @container block h-full min-w-0 rounded-card border border-pos-edge bg-pos-card p-6 shadow-card";
   return href ? (
     <Link href={href} className={cx(box, "transition-[border-color,box-shadow,translate] hover:-translate-y-0.5 hover:border-pos-field hover:shadow-hover")}>
       {body}
     </Link>
   ) : (
     <div className={box}>{body}</div>
+  );
+}
+
+/**
+ * Un total con su desglose: la cifra principal arriba y, debajo, filas de etiqueta a la izquierda y valor a la derecha.
+ * Reemplaza a varias tarjetas iguales en fila (por ejemplo: Ventas del turno, En efectivo, Por transferencia).
+ */
+export function TotalCard({
+  label,
+  value,
+  sub,
+  rows,
+  tone = "neutral",
+  className,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  rows: { label: string; value: string }[];
+  tone?: KpiTone;
+  className?: string;
+}) {
+  const dot = KPI_DOT[tone];
+  return (
+    <div className={cx("print-card @container grid min-w-0 gap-x-8 gap-y-4 rounded-card border border-pos-edge bg-pos-card p-6 shadow-card @xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] @xl:items-center", className)}>
+      <div className="flex min-w-0 flex-col gap-2">
+        <p className="flex items-center gap-2 text-label font-semibold text-pos-slate">
+          {dot && <span aria-hidden className={cx("h-2 w-2 shrink-0 rounded-full", dot)} />}
+          {label}
+        </p>
+        <p className="text-heading font-semibold text-pos-ink">
+          <Amount value={value} />
+        </p>
+        {sub && <p className="text-label text-pos-slate">{sub}</p>}
+      </div>
+      <dl className="flex min-w-0 flex-col divide-y divide-pos-line border-t border-pos-line @xl:border-t-0">
+        {rows.map((r) => (
+          <div key={r.label} className="flex items-baseline justify-between gap-4 py-2">
+            <dt className="text-body text-pos-slate">{r.label}</dt>
+            <dd className="text-body font-semibold whitespace-nowrap tabular-nums">{r.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 
@@ -345,14 +395,16 @@ export function Alert({ children, tone = "info" }: { children: ReactNode; tone?:
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="px-5 py-10 text-center text-sm text-pos-slate">{children}</p>;
+  return <p className="px-6 py-12 text-center text-sm text-pos-slate">{children}</p>;
 }
 
-/** Estado vacío con una acción clara: dice qué falta y cómo seguir. */
-export function EmptyState({ title, text, action }: { title: string; text: string; action?: ReactNode }) {
+/** Estado vacío con una acción clara: dice qué falta y cómo seguir. Cada uno lleva el icono de lo que falta. */
+export function EmptyState({ title, text, action, icon: Icon = Package }: { title: string; text: string; action?: ReactNode; icon?: LucideIcon }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-pos-field bg-pos-soft px-6 py-10 text-center">
-      <IconTile icon={Package} />
+    <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-pos-field bg-pos-soft px-6 py-12 text-center">
+      <span aria-hidden className="flex h-16 w-16 items-center justify-center rounded-full bg-pos-card text-pos-brand-ink shadow-card">
+        <Icon className="h-7 w-7" strokeWidth={1.6} />
+      </span>
       <div className="flex flex-col gap-1">
         <p className="text-base font-semibold text-pos-ink">{title}</p>
         <p className="max-w-sm text-sm text-pos-slate">{text}</p>

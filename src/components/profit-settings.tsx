@@ -47,7 +47,7 @@ export function ProfitSettings() {
             <input type="radio" name="calculo-utilidades" checked={selected === o.value} onChange={() => choose(o.value)} className="mt-1 accent-pos-brand" />
             <span className="min-w-0">
               <span className="block text-sm font-semibold text-pos-ink">{o.title}</span>
-              <span className="block text-[0.8125rem] text-pos-slate">{o.text}</span>
+              <span className="block text-label text-pos-slate">{o.text}</span>
             </span>
           </label>
         ))}

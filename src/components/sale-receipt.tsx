@@ -55,7 +55,7 @@ function ReceiptDialog({ saleId, onClose }: { saleId: string; onClose: () => voi
       {data && (
         <div className="flex flex-col gap-4">
           {data.fiscal && <Alert>Esta venta tiene el comprobante fiscal {data.fiscal.ncf}. Al imprimir sale el comprobante.</Alert>}
-          <pre className="max-h-64 overflow-y-auto rounded-2xl bg-pos-soft p-4 font-sans text-[13px] leading-relaxed break-words whitespace-pre-wrap text-pos-ink">{data.text.replace(/^[*_](.*)[*_]$/gm, "$1")}</pre>
+          <pre className="max-h-64 overflow-y-auto rounded-2xl bg-pos-soft p-4 font-sans text-label leading-relaxed break-words whitespace-pre-wrap text-pos-ink">{data.text.replace(/^[*_](.*)[*_]$/gm, "$1")}</pre>
           <div className="grid grid-cols-2 gap-2">
             <FileLink print href={`${base}?print=1`}>
               <Printer aria-hidden /> Imprimir

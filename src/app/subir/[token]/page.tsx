@@ -39,7 +39,7 @@ export default async function Page({ params }: { params: Promise<{ token: string
             </div>
           ) : (
             <>
-              <p className="text-center text-[13px] font-medium text-pos-slate">
+              <p className="text-center text-label font-medium text-pos-slate">
                 {scan.businessName} · {SCAN_TARGET_LABEL[scan.target]}
               </p>
               <h1 className="mt-1 text-center text-xl font-bold tracking-tight">Sube la factura</h1>

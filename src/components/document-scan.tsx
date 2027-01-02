@@ -180,7 +180,7 @@ function FileUpload({ target, onResult }: { target: ScanTarget; onResult: (r: Sc
         </span>
         <div>
           <p className="font-semibold text-pos-ink">Arrastra aquí una foto o un PDF</p>
-          <p className="mt-0.5 text-[13px] text-pos-slate">JPG, PNG, WEBP o PDF · máximo 4 MB</p>
+          <p className="mt-0.5 text-label text-pos-slate">JPG, PNG, WEBP o PDF · máximo 4 MB</p>
         </div>
         <Button type="button" variant="primary" onClick={() => inputRef.current?.click()}>
           <Upload aria-hidden /> Elegir archivo
@@ -204,7 +204,7 @@ function Reading({ fileName, text = "Ordina está leyendo tu documento…" }: { 
     <div role="status" className="flex flex-col items-center gap-3 rounded-2xl bg-pos-soft px-6 py-12 text-center">
       <LoaderCircle aria-hidden className="h-8 w-8 animate-spin text-pos-link" />
       <p className="font-semibold text-pos-ink">{text}</p>
-      <p className="text-[13px] text-pos-slate">{fileName ? `${fileName} · ` : ""}Suele tardar unos segundos.</p>
+      <p className="text-label text-pos-slate">{fileName ? `${fileName} · ` : ""}Suele tardar unos segundos.</p>
     </div>
   );
 }
@@ -322,16 +322,16 @@ function PhoneUpload({ target, onResult }: { target: ScanTarget; onResult: (r: S
             </Button>
           </div>
         ) : (
-          <p className="flex items-center gap-2 text-[13px] text-pos-slate">
+          <p className="flex items-center gap-2 text-label text-pos-slate">
             <Smartphone aria-hidden className="h-4 w-4" /> Esperando la foto · vence en {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}
           </p>
         )}
         {session.lan && (
-          <p className="rounded-xl bg-pos-amber-soft px-3 py-2 text-[12px] text-pos-amber-ink">
+          <p className="rounded-xl bg-pos-amber-soft px-3 py-2 text-label text-pos-amber-ink">
             Modo local: el teléfono debe estar en la misma red Wi-Fi que esta computadora.
           </p>
         )}
-        <p className="truncate text-[12px] text-pos-muted" title={session.url}>
+        <p className="truncate text-label text-pos-muted" title={session.url}>
           {session.url.replace(/\/subir\/.+$/, "/subir/…")}
         </p>
       </div>
@@ -341,7 +341,7 @@ function PhoneUpload({ target, onResult }: { target: ScanTarget; onResult: (r: S
 
 function Step({ n }: { n: number }) {
   return (
-    <span aria-hidden className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-pos-brand-soft text-[11px] font-bold text-pos-link">
+    <span aria-hidden className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-pos-brand-soft text-label font-bold text-pos-link">
       {n}
     </span>
   );
@@ -351,7 +351,7 @@ function Step({ n }: { n: number }) {
 export function ScanWarnings({ warnings }: { warnings: string[] }) {
   if (!warnings.length) return null;
   return (
-    <div className="rounded-2xl bg-pos-amber-soft px-4 py-3 text-[13px] text-pos-amber-ink">
+    <div className="rounded-2xl bg-pos-amber-soft px-4 py-3 text-label text-pos-amber-ink">
       <p className="font-semibold">Revisa con cuidado:</p>
       <ul className="mt-1 list-disc pl-5">
         {warnings.map((w, i) => (

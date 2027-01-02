@@ -55,7 +55,7 @@ function ExportCard({ format, title, period }: TabProps & { format: Format; titl
               </Alert>
             )}
             {data.warnings.map((w) => (
-              <p key={w} className="text-[13px] text-pos-slate">
+              <p key={w} className="text-label text-pos-slate">
                 {w}
               </p>
             ))}
@@ -67,7 +67,7 @@ function ExportCard({ format, title, period }: TabProps & { format: Format; titl
             {summary && summary.count > 0 && (
               <details className="rounded-2xl border border-pos-edge px-4 py-3">
                 <summary className="cursor-pointer font-medium">Resumen de consumo ({summary.count} facturas)</summary>
-                <p className="mt-2 text-[13px] text-pos-slate">Las de menos de RD$ 250,000 se escriben sumadas en la Oficina Virtual, no van en el archivo.</p>
+                <p className="mt-2 text-label text-pos-slate">Las de menos de RD$ 250,000 se escriben sumadas en la Oficina Virtual, no van en el archivo.</p>
                 <Rows
                   rows={[
                     { label: "Monto sin ITBIS", cents: summary.amount_cents },
@@ -129,7 +129,7 @@ function It1({ period, notify }: TabProps) {
         <Empty>Cargando…</Empty>
       ) : (
         <div className="flex flex-col gap-6 p-5">
-          <ul className="flex flex-col gap-1 text-[13px] text-pos-slate">
+          <ul className="flex flex-col gap-1 text-label text-pos-slate">
             {data.notes.map((n) => (
               <li key={n}>{n}</li>
             ))}
@@ -199,7 +199,7 @@ function It1({ period, notify }: TabProps) {
                 ]}
               />
               {data.settlement.withheld_to_suppliers_cents > 0 && (
-                <p className="mt-3 text-[13px] text-pos-slate">Retuviste {formatRD(data.settlement.withheld_to_suppliers_cents)} de ITBIS a proveedores: se paga aparte y no entra en esta cuenta.</p>
+                <p className="mt-3 text-label text-pos-slate">Retuviste {formatRD(data.settlement.withheld_to_suppliers_cents)} de ITBIS a proveedores: se paga aparte y no entra en esta cuenta.</p>
               )}
             </section>
           </div>

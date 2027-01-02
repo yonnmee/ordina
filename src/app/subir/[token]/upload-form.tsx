@@ -63,7 +63,7 @@ export function PhoneUploadForm({ token, target, busyAtStart }: { token: string;
         {preview && <img src={preview} alt="" className="max-h-48 rounded-2xl border border-pos-edge object-contain" />}
         <LoaderCircle aria-hidden className="h-8 w-8 animate-spin text-pos-brand" />
         <p className="font-semibold">Ordina está leyendo tu documento…</p>
-        <p className="text-[13px] text-pos-slate">No cierres esta página. Suele tardar unos segundos.</p>
+        <p className="text-label text-pos-slate">No cierres esta página. Suele tardar unos segundos.</p>
       </div>
     );
   }

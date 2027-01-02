@@ -154,7 +154,7 @@ export function CommandSearch() {
                 className={cx("flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-3 py-1.5", i === active ? "bg-pos-brand-soft text-pos-brand-ink" : "text-pos-ink")}
               >
                 <o.icon aria-hidden className="h-5 w-5 shrink-0" strokeWidth={1.8} />
-                <span className="min-w-0 flex-1 text-[0.9375rem] font-medium break-words">{o.label}</span>
+                <span className="min-w-0 flex-1 text-body font-medium break-words">{o.label}</span>
                 {o.group && <span className="hidden shrink-0 text-xs text-pos-slate sm:block">{o.group}</span>}
                 {i === active && <CornerDownLeft aria-hidden className="h-4 w-4 shrink-0" />}
               </li>

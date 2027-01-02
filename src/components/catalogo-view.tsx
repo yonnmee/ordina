@@ -76,7 +76,7 @@ export function CatalogoView() {
           action={
             canManage && (
               <div className="flex flex-wrap items-center justify-end gap-2">
-                <label className="flex items-center gap-2 text-[0.8125rem] text-pos-slate">
+                <label className="flex items-center gap-2 text-label text-pos-slate">
                   <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} className="accent-pos-brand" />
                   Ver inactivos
                 </label>

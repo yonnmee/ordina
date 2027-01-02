@@ -207,12 +207,12 @@ function SequencesCard({ setup, notify, refreshSetup }: Props) {
                       {s.series}
                       {s.doc_type} · {s.kind ? RECEIPT_KINDS[s.kind].label : "Otro"}
                     </p>
-                    <p className="mt-0.5 text-[13px] text-pos-slate">
+                    <p className="mt-0.5 text-label text-pos-slate">
                       Del {s.range_from} al {s.range_to}
                       {s.expires_on ? ` · vence ${isoToText(s.expires_on)}` : ""}
                       {s.dgii_environment ? ` · ${s.dgii_environment}` : ""}
                     </p>
-                    <p className="text-[13px] text-pos-slate">
+                    <p className="text-label text-pos-slate">
                       Quedan <span className="font-semibold text-pos-ink">{s.remaining.toLocaleString("es-DO")}</span>
                       {s.next_ncf && ` · sigue el ${s.next_ncf}`}
                     </p>
@@ -390,7 +390,7 @@ function CertificateCard({ setup, notify, refreshSetup }: Props) {
               <span className="min-w-0 font-semibold break-words">{c.subject}</span>
               <Badge tone={!c.is_valid ? "danger" : c.days_left <= 30 ? "warn" : "ok"}>{c.is_valid ? "Vigente" : "Vencido"}</Badge>
             </p>
-            <p className="mt-0.5 text-[13px] text-pos-slate">Vence el {formatDateTime(c.valid_to)}</p>
+            <p className="mt-0.5 text-label text-pos-slate">Vence el {formatDateTime(c.valid_to)}</p>
           </div>
         ) : (
           <p className="text-pos-slate">Solo hace falta para el modo electrónico. Es el archivo .p12 que te entrega la entidad certificadora.</p>
@@ -461,7 +461,7 @@ function CustomersCard({ notify }: Props) {
         Clientes con RNC
       </CardTitle>
       <div className="flex flex-col gap-3 border-b border-pos-line p-4 sm:px-5">
-        <p className="text-[13px] text-pos-slate">Aquí decides quién compra sin ITBIS. En Venta, el nombre se completa solo al escribir el RNC.</p>
+        <p className="text-label text-pos-slate">Aquí decides quién compra sin ITBIS. En Venta, el nombre se completa solo al escribir el RNC.</p>
         <SearchInput label="Buscar cliente" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
       {error ? (
@@ -478,7 +478,7 @@ function CustomersCard({ notify }: Props) {
             <li key={c.id} className="flex items-center gap-2 px-5 py-3 text-sm">
               <div className="min-w-0 flex-1">
                 <p className="font-medium break-words">{c.name}</p>
-                <p className="text-[13px] text-pos-slate">
+                <p className="text-label text-pos-slate">
                   {formatTaxId(c.tax_id)} · {CUSTOMER_TYPES[c.customer_type].label}
                   {c.itbis_exempt ? " · sin ITBIS" : ""}
                 </p>
