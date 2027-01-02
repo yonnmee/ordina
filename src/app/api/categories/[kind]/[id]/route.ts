@@ -1,4 +1,5 @@
 import type { ResultSetHeader } from "mysql2/promise";
+import { recordAudit } from "@/lib/audit";
 import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
 import { CATEGORY_TABLE, parseKind } from "@/lib/categories";
 import { getDb, isDuplicateKey } from "@/lib/db";
@@ -43,6 +44,7 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ kind: str
       if (isDuplicateKey(error)) throw new HttpError(409, "Ya existe una categoría con ese nombre.");
       throw error;
     }
+    await recordAudit(session, "category.update", { entity: "category", id, detail: `${kind === "expense" ? "Gastos" : "Productos"}: ${[body.name !== undefined && "nombre", body.is_active !== undefined && (body.is_active ? "activada" : "desactivada"), body.is_supply !== undefined && "insumos"].filter(Boolean).join(", ")}` });
     return Response.json({ ok: true });
   } catch (error) {
     return handleError(error);

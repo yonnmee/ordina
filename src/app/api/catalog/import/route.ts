@@ -2,6 +2,7 @@ import type { RowDataPacket } from "mysql2/promise";
 import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
 import { scopedId } from "@/lib/catalog";
 import { findOrCreateProductCategory } from "@/lib/categories";
+import { recordAudit } from "@/lib/audit";
 import { withTransaction } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { isCents } from "@/lib/money";
@@ -60,6 +61,7 @@ export async function POST(request: Request) {
       }
       return { created, updated };
     });
+    await recordAudit(session, "catalog.import", { entity: "catalog", detail: `${summary.created} nuevos, ${summary.updated} con precio actualizado` });
     return Response.json(summary, { status: 201 });
   } catch (error) {
     return handleError(error, "POST /api/catalog/import");

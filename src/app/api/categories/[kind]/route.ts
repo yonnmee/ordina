@@ -1,3 +1,4 @@
+import { recordAudit } from "@/lib/audit";
 import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
 import { CATEGORY_TABLE, listCategories, parseKind } from "@/lib/categories";
 import { scopedId } from "@/lib/catalog";
@@ -33,6 +34,7 @@ export async function POST(request: Request, ctx: Ctx) {
       const id = attempt === 0 ? scopedId(name, businessId, 60) : `${scopedId(name, businessId, 50)}-${crypto.randomUUID().slice(0, 4)}`;
       try {
         await db.query(`INSERT INTO ${CATEGORY_TABLE[kind]} (id, business_id, name) VALUES (?, ?, ?)`, [id, businessId, name]);
+        await recordAudit(session, "category.create", { entity: "category", id, detail: `${kind === "expense" ? "Gastos" : "Productos"}: ${name}` });
         return Response.json({ category: { id, name, is_active: true, usage_count: 0 } }, { status: 201 });
       } catch (error) {
         if (isDuplicateKey(error, "name")) throw new HttpError(409, "Ya existe una categoría con ese nombre.");

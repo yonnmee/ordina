@@ -1,4 +1,5 @@
 import type { ResultSetHeader } from "mysql2/promise";
+import { recordAudit } from "@/lib/audit";
 import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
@@ -30,6 +31,7 @@ export async function PUT(request: Request, ctx: { params: Promise<{ id: string 
       [holder, number, type, holderId, body.is_active, id, businessId],
     );
     if (result.affectedRows === 0) throw new HttpError(404, "Banco no encontrado.");
+    await recordAudit(session, "bank.update", { entity: "bank", id, detail: body.is_active === false ? "Desactivado" : "Cambió los datos de la cuenta" });
     return Response.json({ ok: true });
   } catch (error) {
     return handleError(error, "PUT /api/banks/[id]");

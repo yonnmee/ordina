@@ -429,6 +429,22 @@ CREATE TABLE IF NOT EXISTS auth_devices (
   INDEX idx_auth_devices_user (user_id, revoked_at)
 ) ENGINE=InnoDB;
 
+-- Solo se agrega, nunca se edita ni se borra. Guarda el nombre y el rol de quien actuó en ese momento.
+-- No guarda contraseñas, códigos, claves ni direcciones IP.
+CREATE TABLE IF NOT EXISTS audit_log (
+  id CHAR(36) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
+  business_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
+  user_id CHAR(36) COLLATE utf8mb4_bin NOT NULL,
+  actor_name VARCHAR(120) NOT NULL,
+  actor_role VARCHAR(10) NOT NULL,
+  action VARCHAR(40) NOT NULL,
+  entity VARCHAR(30) NULL,
+  entity_id VARCHAR(80) NULL,
+  detail VARCHAR(300) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_audit_log_business (business_id, created_at)
+) ENGINE=InnoDB;
+
 -- Documentos leídos por día. scope: id del negocio, o "*" para el total de Ordina.
 CREATE TABLE IF NOT EXISTS scan_usage (
   scope VARCHAR(36) COLLATE utf8mb4_bin NOT NULL,

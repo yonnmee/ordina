@@ -1,5 +1,6 @@
 import type { RowDataPacket } from "mysql2/promise";
 import { requireBusinessSession } from "@/lib/auth";
+import { recordAudit } from "@/lib/audit";
 import { withTransaction } from "@/lib/db";
 import { afterIssue } from "@/lib/fiscal/contingency";
 import { voidForSale } from "@/lib/fiscal/saleReceipts";
@@ -14,7 +15,8 @@ import { restoreSaleStock } from "@/lib/recipes";
  */
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
-    const { businessId, userId } = await requireBusinessSession(request);
+    const session = await requireBusinessSession(request);
+    const { businessId, userId } = session;
     const { id } = await ctx.params;
     if (!isUuid(id)) throw new HttpError(404, "Venta no encontrada.");
     const body = await readJson(request);
@@ -37,6 +39,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       return voidForSale(conn, businessId, id, { code, reason, created_by: userId });
     });
     if (fiscal) afterIssue(businessId, [fiscal.note ?? fiscal.receipt]);
+    await recordAudit(session, "sale.void", { entity: "sale", id, detail: `Motivo: ${reason}` });
     return Response.json({ ok: true, credit_note: fiscal?.note?.ncf ?? null });
   } catch (error) {
     return handleError(error);

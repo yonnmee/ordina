@@ -1,3 +1,4 @@
+import { recordAudit } from "@/lib/audit";
 import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
 import { withTransaction } from "@/lib/db";
 import { afterIssue } from "@/lib/fiscal/contingency";
@@ -27,6 +28,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       return voidReceipt(conn, profile, id, { code, reason, created_by: session.userId });
     });
     afterIssue(session.businessId, [result.note ?? result.receipt]);
+    await recordAudit(session, "fiscal.receipt_void", { entity: "fiscal_receipt", id, detail: `Motivo: ${reason}` });
     return Response.json({ action: result.action, note_ncf: result.note?.ncf ?? null });
   } catch (error) {
     return handleError(error, "POST /api/fiscal/receipts/[id]/void");

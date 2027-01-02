@@ -1,4 +1,5 @@
 import { requireBusinessSession } from "@/lib/auth";
+import { auditMoney, recordAudit } from "@/lib/audit";
 import { getDb, isDuplicateKey } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { isCents } from "@/lib/money";
@@ -18,7 +19,8 @@ export async function GET(request: Request) {
 /** Abre un turno nuevo. */
 export async function POST(request: Request) {
   try {
-    const { businessId } = await requireBusinessSession(request);
+    const session = await requireBusinessSession(request);
+    const { businessId } = session;
     const body = await readJson(request);
     const openedBy = text(body.opened_by, "quién abre el turno", { max: 100 })!;
     if (!isCents(body.opening_cash_cents)) throw new HttpError(400, "El fondo inicial no es válido.");
@@ -34,6 +36,7 @@ export async function POST(request: Request) {
       }
       throw error;
     }
+    await recordAudit(session, "shift.open", { entity: "shift", id, detail: `Abrió: ${openedBy}. Fondo inicial: ${await auditMoney(businessId, body.opening_cash_cents)}` });
     return Response.json({ shift: await getShift(await getDb(), businessId, id) }, { status: 201 });
   } catch (error) {
     return handleError(error, "POST /api/shifts");

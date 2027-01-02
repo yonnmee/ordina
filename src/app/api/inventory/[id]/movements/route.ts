@@ -1,4 +1,5 @@
 import { requireBusinessSession } from "@/lib/auth";
+import { recordAudit } from "@/lib/audit";
 import { withTransaction } from "@/lib/db";
 import { handleError, HttpError, readJson, text } from "@/lib/http";
 import { getInventoryItem } from "@/lib/inventory";
@@ -20,7 +21,8 @@ type Kind = (typeof KINDS)[number];
  */
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
-    const { businessId } = await requireBusinessSession(request);
+    const session = await requireBusinessSession(request);
+    const { businessId } = session;
     const { id } = await ctx.params;
     if (!isUuid(id)) throw new HttpError(404, "Insumo no encontrado.");
     const body = await readJson(request);
@@ -54,7 +56,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
         delta = -qty;
       } else delta = qty - item.stock_qty;
 
-      if (delta === 0) return { changed: false, stock_qty: item.stock_qty };
+      if (delta === 0) return { changed: false, stock_qty: item.stock_qty, name: item.name };
       const next = item.stock_qty + delta;
       if (next > MAX_QTY_HUNDREDTHS * 10) throw new HttpError(400, "La existencia sería demasiado alta.");
 
@@ -66,8 +68,12 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       );
       await conn.query(`UPDATE inventory_items SET stock_qty = ? WHERE id = ? AND business_id = ?`, [hundredthsToDecimal(next), id, businessId]);
       await setSupplyCost(conn, businessId, id, unitCost);
-      return { changed: true, stock_qty: next };
+      return { changed: true, stock_qty: next, name: item.name };
     });
+    if (result.changed) {
+      const label = { purchase: "Entrada", waste: "Salida", adjustment: "Conteo físico" }[kind];
+      await recordAudit(session, "inventory.movement", { entity: "inventory", id, detail: `${label} de ${result.name}: ${formatQty(qty)}${notes ? `. ${notes}` : ""}` });
+    }
     return Response.json({ ok: true, ...result });
   } catch (error) {
     return handleError(error, "POST /api/inventory/[id]/movements");

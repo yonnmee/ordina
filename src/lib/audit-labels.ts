@@ -1,0 +1,32 @@
+/** Historial de actividad: qué acciones se anotan y cómo se leen. Sin dependencias del servidor, para la pantalla también. */
+export const AUDIT_LABELS = {
+  "sale.void": "Anuló una venta",
+  "sale.discount": "Autorizó un descuento",
+  "expense.void": "Anuló un gasto",
+  "deposit.void": "Anuló un abono",
+  "shift.open": "Abrió el turno",
+  "shift.close": "Cerró el turno",
+  "inventory.create": "Creó un insumo",
+  "inventory.movement": "Movió el inventario",
+  "inventory.import": "Importó inventario",
+  "catalog.create": "Creó un producto",
+  "catalog.update": "Cambió un producto",
+  "catalog.delete": "Borró un producto",
+  "catalog.import": "Importó productos",
+  "business.update": "Cambió los datos del negocio",
+  "settings.update": "Cambió los ajustes",
+  "alert_email.confirm": "Confirmó el correo de alertas",
+  "integration.keys": "Generó la llave de pedidos web",
+  "bank.create": "Agregó un banco",
+  "bank.update": "Cambió un banco",
+  "category.create": "Creó una categoría",
+  "category.update": "Cambió una categoría",
+  "fiscal.certificate": "Subió el certificado fiscal",
+  "fiscal.receipt_void": "Anuló un comprobante fiscal",
+  "fiscal.sequence_void": "Anuló una secuencia de comprobantes",
+  "fiscal.purchase_void": "Anuló una compra con comprobante",
+  "security.device_closed": "Cerró la sesión de un dispositivo",
+  "security.all_closed": "Cerró todas sus sesiones",
+} as const;
+
+export type AuditAction = keyof typeof AUDIT_LABELS;

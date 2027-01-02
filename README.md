@@ -82,6 +82,12 @@ y con él se crea una contraseña nueva; las sesiones que estaban abiertas se ci
   de antes, la primera vez que entran. Las cuentas que entran con Google no pasan por el código, pero sí reciben el aviso.
 - **Si el correo falla** y los dueños no pueden entrar: pon `ORDINA_LOGIN_CODE=off` en `.env.local` y `pm2 restart ordina`.
   Sin `RESEND_API_KEY` el código tampoco se pide.
+- **Historial de actividad** (AJUSTES, solo dueño y administrador, `GET /api/audit`): quién anuló una venta, un gasto, un abono o
+  un comprobante, autorizó un descuento, abrió o cerró turno, movió inventario, cambió productos, datos, ajustes, bancos o
+  categorías, generó la llave de pedidos web, subió el certificado, o cerró sesiones. Tabla `audit_log` (migración 020): solo se
+  agrega, ninguna ruta edita ni borra; guarda el nombre y el rol de ese momento, el motivo o un resumen corto, y nunca contraseñas,
+  códigos, claves ni la IP. Se anota con `recordAudit` (`src/lib/audit.ts`), que no lanza errores; las acciones están en
+  `src/lib/audit-labels.ts`. Una ruta nueva que anule, borre o configure algo debe anotarse.
 - **AJUSTES → Seguridad de tu cuenta** lista los dispositivos (`GET /api/auth/devices`) y cierra uno (`DELETE /api/auth/devices/<id>`,
   vale desde la siguiente solicitud) o todos a la vez (`POST /api/auth/logout/all`, también del que lo pide). Cambiar la contraseña
   o cerrar todas las sesiones olvida los dispositivos: al volver a entrar se pide el código. Las sesiones abiertas antes de existir
@@ -361,6 +367,7 @@ Todas las rutas piden sesión (`requireBusinessSession`), salvo `/api/auth/*` y 
 |---|---|
 | `POST /api/auth/login` · `POST /api/auth/logout` | Entrada y salida (cookie `HttpOnly` firmada, 7 días). |
 | `POST /api/auth/login/verify` | Entrada desde un dispositivo nuevo: con el código del correo abre la sesión y registra el dispositivo. |
+| `GET /api/audit?offset=0` | Historial de actividad del negocio, de 30 en 30. Solo OWNER y ADMIN. |
 | `GET /api/auth/devices` · `DELETE /api/auth/devices/<id>` | Dispositivos de la cuenta · cierra uno. Piden sesión. |
 | `POST /api/auth/logout/all` | Cierra la sesión de la cuenta en todos los equipos. Pide sesión. |
 | `POST /api/auth/register` · `POST /api/auth/register/verify` | Alta de negocio: envía el código · con el código crea la cuenta y entra. |

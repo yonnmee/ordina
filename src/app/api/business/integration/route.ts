@@ -1,3 +1,4 @@
+import { recordAudit } from "@/lib/audit";
 import { MANAGER_ROLES, requireBusinessSession, requireRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { handleError } from "@/lib/http";
@@ -26,6 +27,7 @@ export async function POST(request: Request) {
     const channels = new Set((await getSettings(db, session.businessId)).active_channels);
     channels.add("app");
     await saveSetting(db, session.businessId, "active_channels", [...channels].join(","));
+    await recordAudit(session, "integration.keys", { entity: "integration" });
     return Response.json({ ...keys, created_at: new Date().toISOString() }, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return handleError(error, "POST /api/business/integration");
