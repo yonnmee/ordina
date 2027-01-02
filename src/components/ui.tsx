@@ -260,6 +260,7 @@ export function Kpi({
   href,
   trend,
   accent,
+  compact,
 }: {
   label: string;
   value: string;
@@ -268,6 +269,8 @@ export function Kpi({
   href?: string;
   trend?: number | null;
   accent?: boolean;
+  /** Menos relleno, para filas de tarjetas más juntas (Inicio). */
+  compact?: boolean;
 }) {
   const dot = KPI_DOT[tone];
   const body = (
@@ -288,7 +291,7 @@ export function Kpi({
       )}
     </span>
   );
-  const box = "print-card @container block h-full min-w-0 rounded-card border border-pos-edge bg-pos-card p-6 shadow-card";
+  const box = cx("print-card @container block h-full min-w-0 rounded-card border border-pos-edge bg-pos-card shadow-card", compact ? "p-4 sm:p-5" : "p-6");
   return href ? (
     <Link href={href} className={cx(box, "transition-[border-color,box-shadow,translate] hover:-translate-y-0.5 hover:border-pos-field hover:shadow-hover")}>
       {body}

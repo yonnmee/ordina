@@ -9,12 +9,15 @@ export function Popover({
   button,
   buttonClassName,
   panelClassName,
+  className,
   children,
 }: {
   label: string;
   button: ReactNode;
   buttonClassName?: string;
   panelClassName?: string;
+  /** Clases del contenedor (por ejemplo, para que ocupe el ancho que sobra). */
+  className?: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -33,7 +36,7 @@ export function Popover({
     };
   }, [open]);
   return (
-    <div ref={box} className="relative">
+    <div ref={box} className={cx("relative", className)}>
       <button type="button" aria-label={label} aria-expanded={open} onClick={() => setOpen((v) => !v)} className={buttonClassName}>
         {button}
       </button>
