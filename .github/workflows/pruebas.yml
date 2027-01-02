@@ -1,0 +1,56 @@
+# Revisa cada pull request y cada cambio en main. No usa secretos ni toca el servidor.
+name: Pruebas
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  codigo:
+    name: Tipos, cálculos y compilación
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npx next typegen && npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  base:
+    name: Base de datos
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npm run base:pruebas
+      - run: npm run test:db
+
+  pantallas:
+    name: Pantallas
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run base:pruebas
+      - run: npm run test:pantallas
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with: { name: pantallas, path: playwright-report, retention-days: 7 }
